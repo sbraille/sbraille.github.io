@@ -1902,62 +1902,79 @@ function sanitizeUserForClient(user: RegisteredSBrailleUser): RegisteredSBraille
   delete copy.passwordHash;
   delete copy.passwordSalt;
   delete copy.emailVerificationCode;
+  delete copy.passwordResetCodeHash;
+  delete copy.passwordResetCodeSalt;
+  delete copy.passwordResetExpiresAt;
+  delete copy.passwordResetAttempts;
   return copy;
 }
 
-function createMathChallenge(): { challengeToken: string; questionText: string } {
+function createMathChallenge(): {
+  challengeToken: string;
+  questionText: string;
+  question: string;
+  expiresAt: number;
+} {
   const ops = ['+', '-', '×'] as const;
   const op = ops[Math.floor(Math.random() * ops.length)];
   let a = 0;
   let b = 0;
   let answer = 0;
   if (op === '+') {
-    a = Math.floor(6 + Math.random() * 19);
-    b = Math.floor(4 + Math.random() * 15);
+    a = Math.floor(4 + Math.random() * 14);
+    b = Math.floor(2 + Math.random() * 10);
     answer = a + b;
   } else if (op === '-') {
-    a = Math.floor(14 + Math.random() * 18);
-    b = Math.floor(3 + Math.random() * 11);
+    a = Math.floor(12 + Math.random() * 14);
+    b = Math.floor(2 + Math.random() * 9);
     answer = a - b;
   } else {
-    a = Math.floor(3 + Math.random() * 9);
-    b = Math.floor(2 + Math.random() * 8);
+    a = Math.floor(2 + Math.random() * 8);
+    b = Math.floor(2 + Math.random() * 6);
     answer = a * b;
   }
-  const expMs = Date.now() + 30 * 60 * 1000;
+  // Generous 60-minute window so screen-reader and low-vision users never lose their form progress
+  const expMs = Date.now() + 60 * 60 * 1000;
   const payload = JSON.stringify({ ans: String(answer), exp: expMs, nonce: crypto.randomBytes(6).toString('hex') });
   const payloadB64 = Buffer.from(payload, 'utf8').toString('base64url');
   const sigB64 = crypto.createHmac('sha256', ADMIN_SESSION_SECRET).update(payloadB64).digest('base64url');
+  const questionText = `What is ${a} ${op} ${b}?`;
   return {
     challengeToken: `${payloadB64}.${sigB64}`,
-    questionText: `What is ${a} ${op} ${b}?`,
+    questionText,
+    question: questionText,
+    expiresAt: expMs,
   };
 }
 
 function verifyMathChallenge(challengeToken: string, userAnswerRaw: string): { valid: boolean; error?: string } {
   if (!challengeToken || !challengeToken.includes('.')) {
-    return { valid: false, error: 'Mathematical challenge expired. Please solve the new challenge.' };
+    return { valid: false, error: 'Security check expired or missing. A fresh math question has been loaded — please solve it and try again.' };
   }
   const cleanAns = String(userAnswerRaw || '').trim();
   if (!cleanAns) {
     return { valid: false, error: 'Please enter the answer to the mathematical security challenge.' };
   }
-  const [payloadB64, sigB64] = challengeToken.split('.');
+  const parts = challengeToken.split('.');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) {
+    return { valid: false, error: 'Security check could not be verified. A new math question has been loaded.' };
+  }
+  const [payloadB64, sigB64] = parts;
   const expectedSig = crypto.createHmac('sha256', ADMIN_SESSION_SECRET).update(payloadB64).digest('base64url');
-  if (sigB64 !== expectedSig) {
-    return { valid: false, error: 'Invalid mathematical challenge token. Please refresh the challenge and try again.' };
+  if (!timingSafeStringMatch(sigB64, expectedSig)) {
+    return { valid: false, error: 'Security check expired because the server restarted. Please solve the fresh math question below.' };
   }
   try {
     const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
     if (!parsed || typeof parsed.exp !== 'number' || parsed.exp < Date.now()) {
-      return { valid: false, error: 'Mathematical challenge expired. Please solve the refreshed challenge.' };
+      return { valid: false, error: 'Mathematical challenge expired. Please solve the fresh math question below.' };
     }
-    if (String(parsed.ans).trim() !== cleanAns) {
-      return { valid: false, error: 'Incorrect mathematical challenge answer. Please check your calculation and try again.' };
+    if (!timingSafeStringMatch(String(parsed.ans).trim(), cleanAns)) {
+      return { valid: false, error: 'Incorrect mathematical challenge answer. Please solve the new math question below.' };
     }
     return { valid: true };
   } catch {
-    return { valid: false, error: 'Could not verify mathematical challenge.' };
+    return { valid: false, error: 'Could not verify mathematical challenge. Please solve the new question below.' };
   }
 }
 
@@ -2446,6 +2463,7 @@ async function startServer() {
   app.use(express.json({ limit: '25mb' }));
 
   const ALLOWED_USER_CORS_ORIGINS = new Set([
+    'https://sbraille.ai.studio',
     'https://sbraille.github.io',
     'https://localhost',
     'http://localhost',
@@ -2453,7 +2471,7 @@ async function startServer() {
     'http://localhost:3000',
     'http://127.0.0.1:3000',
   ]);
-  app.use('/api/user', (req, res, next) => {
+  app.use('/api', (req, res, next) => {
     const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
     if (origin && ALLOWED_USER_CORS_ORIGINS.has(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
@@ -3573,6 +3591,7 @@ async function startServer() {
     if (!captchaCheck.valid) {
       res.status(400).json({
         error: captchaCheck.error || 'Incorrect mathematical challenge answer.',
+        captchaError: true,
         newChallenge: createMathChallenge(),
       });
       return;
@@ -3942,6 +3961,229 @@ async function startServer() {
           : undefined,
       deliveryStatus: deliveryResult.deliveryStatus,
       deliveryDetail: deliveryResult.deliveryDetail,
+    });
+  });
+
+  app.post('/api/user/forgot-password', async (req, res) => {
+    const rawIdentifier =
+      typeof req.body?.emailOrUsername === 'string'
+        ? req.body.emailOrUsername.trim().slice(0, 140)
+        : '';
+    const challengeToken = typeof req.body?.challengeToken === 'string' ? req.body.challengeToken : '';
+    const challengeAnswer = typeof req.body?.challengeAnswer === 'string' ? req.body.challengeAnswer : '';
+
+    if (!rawIdentifier) {
+      res.status(400).json({ error: 'Please enter your registered Username or E-Mail address.' });
+      return;
+    }
+
+    const captchaCheck = verifyMathChallenge(challengeToken, challengeAnswer);
+    if (!captchaCheck.valid) {
+      res.status(400).json({
+        error: captchaCheck.error || 'Incorrect mathematical challenge answer.',
+        captchaError: true,
+        newChallenge: createMathChallenge(),
+      });
+      return;
+    }
+
+    const normEmail = rawIdentifier.toLowerCase();
+    const normUser = normalizeUsername(rawIdentifier);
+    const matchedUser = registeredUsers.find(
+      (u) =>
+        u.email.toLowerCase() === normEmail ||
+        (typeof u.username === 'string' && normalizeUsername(u.username) === normUser)
+    );
+
+    const providerStatus = getEmailProviderConfigStatus();
+    const isExternalProviderLive =
+      providerStatus.smtpConfigured || providerStatus.resendConfigured || providerStatus.webhookConfigured;
+
+    // Generic response prevents account enumeration
+    const genericMsg =
+      'If an SBraille account matches that email or username, we have sent a 6-digit password reset code to its registered email address. The code is valid for 20 minutes.';
+
+    if (!matchedUser) {
+      res.json({
+        ok: true,
+        message: genericMsg,
+        emailConfigured: isExternalProviderLive,
+        newChallenge: createMathChallenge(),
+      });
+      return;
+    }
+
+    const resetCode = String(crypto.randomInt(100000, 1000000));
+    const resetSalt = crypto.randomBytes(16).toString('hex');
+    matchedUser.passwordResetCodeSalt = resetSalt;
+    matchedUser.passwordResetCodeHash = scryptHashPassword(resetCode, resetSalt);
+    matchedUser.passwordResetExpiresAt = new Date(Date.now() + 20 * 60 * 1000).toISOString();
+    matchedUser.passwordResetAttempts = 0;
+    persistUsersStore();
+
+    const adminEmail = adminSystemConfig.alertRecipientEmail || 'rjssz@live.com';
+    const subject = `SBraille Password Reset Code`;
+    const bodyText = [
+      `Dear ${matchedUser.fullName},`,
+      `Assalam-o-Alaikum!`,
+      ``,
+      `We received a request to reset the password for your SBraille account (@${matchedUser.username || matchedUser.email}).`,
+      ``,
+      `• Password Reset Code: ${resetCode}`,
+      `• Valid For: 20 minutes`,
+      ``,
+      `Enter this 6-digit code on the Forgot Password screen in SBraille along with your new password.`,
+      `If you did not request a password reset, you can safely ignore this email — your password will stay unchanged.`,
+      ``,
+      `Warm regards,\nShahid Sohail Zafar & the SBraille Team\nSBraille v1.0 · sbraille.ai.studio\nE-Mail: rjssz@live.com · WhatsApp: +92 300 5155202`,
+    ].join('\n');
+    const bodyHtml = buildExecutiveHtmlEmail(
+      subject,
+      bodyText,
+      resetCode,
+      `Password Reset for @${matchedUser.username || matchedUser.email}`
+    );
+
+    const deliveryResult = await deliverEmailThroughConfiguredProviders({
+      recipients: [matchedUser.email],
+      adminEmail,
+      userEmail: matchedUser.email,
+      userFullName: matchedUser.fullName,
+      userWhatsapp: matchedUser.fullWhatsapp,
+      signCode: 'RESET',
+      planName: 'Password Reset Code',
+      subject,
+      bodyText,
+      bodyHtml,
+      eventType: 'email-verification',
+    });
+
+    appendAdminAudit(
+      matchedUser.username || matchedUser.email,
+      'Password Reset Code Requested',
+      `Issued 6-digit reset code for ${matchedUser.email} via ${deliveryResult.providerUsed} (${deliveryResult.deliveryStatus}).`,
+      'warning'
+    );
+
+    res.json({
+      ok: true,
+      message:
+        deliveryResult.deliveryStatus === 'dispatched'
+          ? genericMsg
+          : `${genericMsg} If the email does not arrive, please contact support on WhatsApp (+92 300 5155202).`,
+      emailConfigured: isExternalProviderLive && deliveryResult.deliveryStatus === 'dispatched',
+      newChallenge: createMathChallenge(),
+    });
+  });
+
+  app.post('/api/user/reset-password', (req, res) => {
+    const rawIdentifier =
+      typeof req.body?.emailOrUsername === 'string'
+        ? req.body.emailOrUsername.trim().slice(0, 140)
+        : '';
+    const resetCode =
+      typeof req.body?.resetCode === 'string'
+        ? req.body.resetCode.replace(/[^0-9]/g, '').slice(0, 6)
+        : '';
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+    const confirmPassword = typeof req.body?.confirmPassword === 'string' ? req.body.confirmPassword : '';
+
+    if (!rawIdentifier || resetCode.length !== 6) {
+      res.status(400).json({ error: 'Please enter your email or username and the 6-digit reset code.' });
+      return;
+    }
+    if (!newPassword || newPassword.length < 6) {
+      res.status(400).json({ error: 'Your new password must be at least 6 characters long.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      res.status(400).json({ error: 'New Password and Confirm Password do not match.' });
+      return;
+    }
+
+    const normEmail = rawIdentifier.toLowerCase();
+    const normUser = normalizeUsername(rawIdentifier);
+    const matchedUser = registeredUsers.find(
+      (u) =>
+        u.email.toLowerCase() === normEmail ||
+        (typeof u.username === 'string' && normalizeUsername(u.username) === normUser)
+    );
+
+    if (
+      !matchedUser ||
+      !matchedUser.passwordResetCodeHash ||
+      !matchedUser.passwordResetCodeSalt ||
+      !matchedUser.passwordResetExpiresAt
+    ) {
+      res.status(400).json({ error: 'Invalid or expired reset code. Please request a new code.' });
+      return;
+    }
+
+    const expiresMs = new Date(matchedUser.passwordResetExpiresAt).getTime();
+    if (!Number.isFinite(expiresMs) || expiresMs < Date.now()) {
+      delete matchedUser.passwordResetCodeHash;
+      delete matchedUser.passwordResetCodeSalt;
+      matchedUser.passwordResetExpiresAt = null;
+      matchedUser.passwordResetAttempts = 0;
+      persistUsersStore();
+      res.status(400).json({ error: 'This reset code has expired. Please request a new 6-digit code.' });
+      return;
+    }
+
+    const attempts = Number(matchedUser.passwordResetAttempts) || 0;
+    if (attempts >= 5) {
+      delete matchedUser.passwordResetCodeHash;
+      delete matchedUser.passwordResetCodeSalt;
+      matchedUser.passwordResetExpiresAt = null;
+      matchedUser.passwordResetAttempts = 0;
+      persistUsersStore();
+      res.status(429).json({ error: 'Too many incorrect attempts. Please request a new reset code.' });
+      return;
+    }
+
+    const codeValid = verifyScryptPassword(
+      resetCode,
+      matchedUser.passwordResetCodeSalt,
+      matchedUser.passwordResetCodeHash
+    );
+    if (!codeValid) {
+      matchedUser.passwordResetAttempts = attempts + 1;
+      persistUsersStore();
+      res.status(400).json({ error: 'Incorrect 6-digit reset code. Please check your email and try again.' });
+      return;
+    }
+
+    const newSalt = crypto.randomBytes(16).toString('hex');
+    matchedUser.passwordSalt = newSalt;
+    matchedUser.passwordHash = scryptHashPassword(newPassword, newSalt);
+    // Rotate session token so any previous stolen sessions are invalidated immediately
+    matchedUser.userToken = generateSecureUserToken();
+    delete matchedUser.passwordResetCodeHash;
+    delete matchedUser.passwordResetCodeSalt;
+    matchedUser.passwordResetExpiresAt = null;
+    matchedUser.passwordResetAttempts = 0;
+    matchedUser.lastActiveAt = new Date().toISOString();
+
+    if (matchedUser.isMasterAccount && claimedAdminCredential) {
+      claimedAdminCredential = {
+        ...claimedAdminCredential,
+        salt: newSalt,
+        hashHex: matchedUser.passwordHash,
+      };
+      persistClaimedAdminCredential(claimedAdminCredential);
+    }
+
+    persistUsersStore();
+    appendAdminAudit(
+      matchedUser.username || matchedUser.email,
+      'User Reset Password via Email Code',
+      `Password reset completed for @${matchedUser.username || matchedUser.email}. Previous session tokens rotated.`,
+      'success'
+    );
+
+    res.json({
+      ok: true,
+      message: 'Your password has been reset successfully. Please sign in with your new password.',
     });
   });
 

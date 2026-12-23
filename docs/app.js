@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var APP_URL = "https://ais-pre-e4cqysxmsd7opizot36qx3-370675377750.asia-east1.run.app/";
+  var APP_URL = "https://sbraille.ai.studio/";
   var SITE_URL = "https://sbraille.github.io/";
   var WHATSAPP_NUMBER = "923005155202";
   var SUPPORT_EMAIL = "rjssz@live.com";

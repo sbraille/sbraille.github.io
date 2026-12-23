@@ -7,7 +7,7 @@ import './index.css';
 
 // When running inside the native Android/iOS Capacitor shell, forward relative /api/*
 // calls to the live SBraille cloud server so sign-in, daily verification, and sync work natively.
-const SBRAILLE_CLOUD_ORIGIN = 'https://ais-pre-e4cqysxmsd7opizot36qx3-370675377750.asia-east1.run.app';
+const SBRAILLE_CLOUD_ORIGIN = 'https://sbraille.ai.studio';
 if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
   const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
   const isCapacitorNative =

@@ -233,8 +233,8 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
     );
   };
 
-  // Auth tabs when logged out: 'login' | 'signup' | 'confirm-email'
-  const [authTab, setAuthTab] = useState<'login' | 'signup' | 'confirm-email'>('login');
+  // Auth tabs when logged out: 'login' | 'signup' | 'confirm-email' | 'forgot-password'
+  const [authTab, setAuthTab] = useState<'login' | 'signup' | 'confirm-email' | 'forgot-password'>('login');
   // Signed-in account tabs: 'overview' | 'edit-profile' | 'change-password' | 'upgrade-pro'
   const [accountTab, setAccountTab] = useState<SignedInAccountTab>(initialAccountTab);
 
@@ -276,9 +276,20 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
 
   // Math Captcha Challenge State
   const [challengeToken, setChallengeToken] = useState<string>('');
-  const [challengeQuestion, setChallengeQuestion] = useState<string>('Loading math challenge...');
+  const [challengeQuestion, setChallengeQuestion] = useState<string>('Loading security check...');
   const [challengeAnswer, setChallengeAnswer] = useState<string>('');
+  const [challengeExpiresAt, setChallengeExpiresAt] = useState<number | null>(null);
+  const [challengeLoadError, setChallengeLoadError] = useState<string>('');
   const [loadingChallenge, setLoadingChallenge] = useState<boolean>(false);
+
+  // Forgot Password / Reset Password State
+  const [forgotStep, setForgotStep] = useState<'request' | 'reset'>('request');
+  const [forgotIdentifier, setForgotIdentifier] = useState<string>('');
+  const [forgotResetCode, setForgotResetCode] = useState<string>('');
+  const [forgotNewPassword, setForgotNewPassword] = useState<string>('');
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState<string>('');
+  const [showForgotPassword, setShowForgotPassword] = useState<boolean>(false);
+  const [forgotEmailDelivered, setForgotEmailDelivered] = useState<boolean>(true);
 
   // Email Confirmation State
   const [pendingConfirmEmailOrUsername, setPendingConfirmEmailOrUsername] = useState<string>('');
@@ -353,6 +364,8 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
   const loginInputRef = useRef<HTMLInputElement>(null);
   const signupNameRef = useRef<HTMLInputElement>(null);
   const confirmCodeRef = useRef<HTMLInputElement>(null);
+  const forgotIdentifierRef = useRef<HTMLInputElement>(null);
+  const forgotCodeRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (existingUser) {
@@ -371,30 +384,81 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
     }
   }, [existingUser]);
 
-  const loadMathChallenge = useCallback(async () => {
-    setLoadingChallenge(true);
-    try {
-      const res = await fetch('/api/user/math-challenge', { cache: 'no-store' });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.challengeToken && data.question) {
-        setChallengeToken(data.challengeToken);
-        setChallengeQuestion(data.question);
+  const applyServerChallenge = useCallback(
+    (payload: { challengeToken?: string; questionText?: string; question?: string; expiresAt?: number } | null | undefined, announce = false) => {
+      const q = payload?.questionText || payload?.question || '';
+      if (payload?.challengeToken && q) {
+        setChallengeToken(payload.challengeToken);
+        setChallengeQuestion(q);
         setChallengeAnswer('');
-      } else {
-        setChallengeQuestion('What is 4 + 5 ?');
+        setChallengeExpiresAt(
+          typeof payload.expiresAt === 'number' && Number.isFinite(payload.expiresAt)
+            ? payload.expiresAt
+            : Date.now() + 60 * 60 * 1000
+        );
+        setChallengeLoadError('');
+        if (announce) {
+          screenReader.announce(`New security check loaded: ${q}`, 'polite');
+        }
+        return true;
       }
-    } catch {
-      setChallengeQuestion('What is 4 + 5 ?');
-    } finally {
-      setLoadingChallenge(false);
-    }
-  }, []);
+      return false;
+    },
+    []
+  );
+
+  const loadMathChallenge = useCallback(
+    async (announce = false) => {
+      setLoadingChallenge(true);
+      setChallengeLoadError('');
+      try {
+        const res = await fetch('/api/user/math-challenge', { cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && applyServerChallenge(data, announce)) {
+          return;
+        }
+        setChallengeToken('');
+        setChallengeExpiresAt(null);
+        const msg = 'Could not load a new security check from the server. Please press Refresh to try again.';
+        setChallengeQuestion('Security check unavailable');
+        setChallengeLoadError(msg);
+        if (announce) screenReader.announce(msg, 'assertive');
+      } catch {
+        setChallengeToken('');
+        setChallengeExpiresAt(null);
+        const msg = 'Unable to reach the server for a security check. Check your connection and press Refresh.';
+        setChallengeQuestion('Security check unavailable');
+        setChallengeLoadError(msg);
+        if (announce) screenReader.announce(msg, 'assertive');
+      } finally {
+        setLoadingChallenge(false);
+      }
+    },
+    [applyServerChallenge]
+  );
 
   useEffect(() => {
-    if (!isLoggedInView && authTab === 'signup' && !challengeToken) {
-      void loadMathChallenge();
+    const needsChallenge =
+      !isLoggedInView &&
+      (authTab === 'signup' || (authTab === 'forgot-password' && forgotStep === 'request'));
+    if (needsChallenge && !challengeToken && !loadingChallenge && !challengeLoadError) {
+      void loadMathChallenge(false);
     }
-  }, [isLoggedInView, authTab, challengeToken, loadMathChallenge]);
+  }, [isLoggedInView, authTab, forgotStep, challengeToken, loadingChallenge, challengeLoadError, loadMathChallenge]);
+
+  // Automatically refresh the math security check before it expires so users never hit an expired challenge mid-form
+  useEffect(() => {
+    const needsChallenge =
+      !isLoggedInView &&
+      (authTab === 'signup' || (authTab === 'forgot-password' && forgotStep === 'request'));
+    if (!needsChallenge || !challengeExpiresAt) return;
+    const msLeft = challengeExpiresAt - Date.now() - 30_000;
+    const delay = Math.max(1000, msLeft);
+    const timer = window.setTimeout(() => {
+      void loadMathChallenge(true);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [isLoggedInView, authTab, forgotStep, challengeExpiresAt, loadMathChallenge]);
 
   useEffect(() => {
     if (isLoggedInView) return;
@@ -402,9 +466,13 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
       if (authTab === 'login') loginInputRef.current?.focus();
       else if (authTab === 'signup') signupNameRef.current?.focus();
       else if (authTab === 'confirm-email') confirmCodeRef.current?.focus();
+      else if (authTab === 'forgot-password') {
+        if (forgotStep === 'reset') forgotCodeRef.current?.focus();
+        else forgotIdentifierRef.current?.focus();
+      }
     }, 120);
     return () => window.clearTimeout(t);
-  }, [isLoggedInView, authTab]);
+  }, [isLoggedInView, authTab, forgotStep]);
 
   useEffect(() => {
     if (!existingUser?.accessExpiresAt) {
@@ -728,7 +796,12 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
         const msg = data.error || 'Could not complete sign-up. Please review your entries.';
         setErrorMsg(msg);
         screenReader.announce(msg, 'assertive');
-        void loadMathChallenge();
+        if (data.newChallenge && applyServerChallenge(data.newChallenge, true)) {
+          return;
+        }
+        if (data.captchaError || !challengeToken) {
+          void loadMathChallenge(true);
+        }
         return;
       }
 
@@ -808,6 +881,131 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
       );
     } catch {
       const msg = 'Could not verify confirmation code right now. Please try again.';
+      setErrorMsg(msg);
+      screenReader.announce(msg, 'assertive');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleForgotPasswordRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setStatusMessage('');
+
+    const cleanId = forgotIdentifier.trim();
+    if (!cleanId) {
+      const msg = 'Please enter your registered Username or E-Mail address.';
+      setErrorMsg(msg);
+      screenReader.announce(msg, 'assertive');
+      return;
+    }
+    if (!challengeToken || !challengeAnswer.trim()) {
+      const msg = 'Please solve the mathematical security check below.';
+      setErrorMsg(msg);
+      screenReader.announce(msg, 'assertive');
+      if (!challengeToken) void loadMathChallenge(true);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/user/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          emailOrUsername: cleanId,
+          challengeToken,
+          challengeAnswer: challengeAnswer.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.newChallenge) {
+        applyServerChallenge(data.newChallenge, false);
+      }
+      if (!res.ok) {
+        const msg = data.error || 'Could not send reset code. Please check your details and try again.';
+        setErrorMsg(msg);
+        screenReader.announce(msg, 'assertive');
+        if (data.captchaError && !data.newChallenge) {
+          void loadMathChallenge(true);
+        }
+        return;
+      }
+      setForgotEmailDelivered(data.emailConfigured !== false);
+      setForgotStep('reset');
+      setForgotResetCode('');
+      const msg =
+        data.message ||
+        'If an account matches that email or username, we sent a 6-digit password reset code to its registered email address.';
+      setStatusMessage(msg);
+      screenReader.announce(msg, 'assertive');
+    } catch {
+      const msg = 'Unable to connect to the server. Please check your internet connection and try again.';
+      setErrorMsg(msg);
+      screenReader.announce(msg, 'assertive');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setStatusMessage('');
+
+    const cleanId = forgotIdentifier.trim();
+    const cleanCode = forgotResetCode.replace(/[^0-9]/g, '').slice(0, 6);
+    if (!cleanId || cleanCode.length !== 6) {
+      const msg = 'Please enter the 6-digit reset code sent to your email.';
+      setErrorMsg(msg);
+      screenReader.announce(msg, 'assertive');
+      return;
+    }
+    if (forgotNewPassword.length < 6) {
+      const msg = 'Your new password must be at least 6 characters long.';
+      setErrorMsg(msg);
+      screenReader.announce(msg, 'assertive');
+      return;
+    }
+    if (forgotNewPassword !== forgotConfirmPassword) {
+      const msg = 'New Password and Confirm Password do not match.';
+      setErrorMsg(msg);
+      screenReader.announce(msg, 'assertive');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/user/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          emailOrUsername: cleanId,
+          resetCode: cleanCode,
+          newPassword: forgotNewPassword,
+          confirmPassword: forgotConfirmPassword,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data.error || 'Could not reset password. Please check your code and try again.';
+        setErrorMsg(msg);
+        screenReader.announce(msg, 'assertive');
+        return;
+      }
+      setLoginIdentifier(cleanId);
+      setLoginPassword('');
+      setForgotResetCode('');
+      setForgotNewPassword('');
+      setForgotConfirmPassword('');
+      setForgotStep('request');
+      setAuthTab('login');
+      const msg = data.message || 'Your password has been reset successfully. Please sign in with your new password.';
+      setStatusMessage(msg);
+      screenReader.announce(msg, 'assertive');
+    } catch {
+      const msg = 'Unable to connect to the server while resetting password. Please try again.';
       setErrorMsg(msg);
       screenReader.announce(msg, 'assertive');
     } finally {
@@ -2619,12 +2817,31 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                       </div>
 
                       <div>
-                        <label
-                          htmlFor="sbraille-login-password"
-                          className="block text-xs font-bold text-slate-200 mb-1.5"
-                        >
-                          Password <span className="text-rose-400">*</span>
-                        </label>
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <label
+                            htmlFor="sbraille-login-password"
+                            className="block text-xs font-bold text-slate-200"
+                          >
+                            Password <span className="text-rose-400">*</span>
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setForgotIdentifier(loginIdentifier.trim());
+                              setForgotStep('request');
+                              setForgotResetCode('');
+                              setForgotNewPassword('');
+                              setForgotConfirmPassword('');
+                              setErrorMsg('');
+                              setStatusMessage('');
+                              setAuthTab('forgot-password');
+                              if (!challengeToken) void loadMathChallenge(false);
+                            }}
+                            className="text-xs font-bold text-amber-300 hover:text-amber-200 underline cursor-pointer"
+                          >
+                            Forgot password?
+                          </button>
+                        </div>
                         <div className="relative flex items-center">
                           <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
@@ -3008,42 +3225,52 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                       </div>
 
                       {/* Row 6: Mathematical Challenge Captcha */}
-                      <div className="p-3 rounded-xl bg-slate-900 border border-slate-700 flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5">
-                          <Calculator className="w-4 h-4 text-amber-400 shrink-0" />
-                          <div>
-                            <label
-                              htmlFor="signup-math-captcha"
-                              className="block text-xs font-extrabold text-amber-300"
+                      <div className="p-3 rounded-xl bg-slate-900 border border-slate-700 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5">
+                            <Calculator className="w-4 h-4 text-amber-400 shrink-0" />
+                            <div>
+                              <label
+                                htmlFor="signup-math-captcha"
+                                className="block text-xs font-extrabold text-amber-300"
+                                aria-live="polite"
+                              >
+                                Security Check: {loadingChallenge ? 'Loading new question...' : challengeQuestion}
+                              </label>
+                              <span className="text-[11px] text-slate-400">
+                                Valid for 60 minutes — refreshes automatically if needed
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <input
+                              id="signup-math-captcha"
+                              type="text"
+                              inputMode="numeric"
+                              required
+                              disabled={loadingChallenge || !challengeToken}
+                              value={challengeAnswer}
+                              onChange={(e) => setChallengeAnswer(e.target.value)}
+                              placeholder="Answer"
+                              className="w-20 px-3 py-1.5 rounded-lg bg-slate-950 border border-amber-400/60 text-white font-mono font-extrabold text-sm text-center focus:outline-none focus:border-amber-300 disabled:opacity-50"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => void loadMathChallenge(true)}
+                              disabled={loadingChallenge}
+                              aria-label="Get a new math question"
+                              title="New math question"
+                              className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer disabled:opacity-50"
                             >
-                              Security Check: {challengeQuestion}
-                            </label>
-                            <span className="text-[11px] text-slate-400">
-                              Quick math check to keep automated bots out
-                            </span>
+                              <RefreshCw className={`w-4 h-4 ${loadingChallenge ? 'animate-spin' : ''}`} />
+                            </button>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <input
-                            id="signup-math-captcha"
-                            type="text"
-                            inputMode="numeric"
-                            required
-                            value={challengeAnswer}
-                            onChange={(e) => setChallengeAnswer(e.target.value)}
-                            placeholder="Answer"
-                            className="w-20 px-3 py-1.5 rounded-lg bg-slate-950 border border-amber-400/60 text-white font-mono font-extrabold text-sm text-center focus:outline-none focus:border-amber-300"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => void loadMathChallenge()}
-                            disabled={loadingChallenge}
-                            title="New math question"
-                            className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
-                          >
-                            <RefreshCw className={`w-3.5 h-3.5 ${loadingChallenge ? 'animate-spin' : ''}`} />
-                          </button>
-                        </div>
+                        {challengeLoadError && (
+                          <p role="alert" className="text-[11px] text-rose-300 font-semibold">
+                            {challengeLoadError}
+                          </p>
+                        )}
                       </div>
 
                       {/* Sign in automatically next time checkbox on Sign-Up too */}
@@ -3151,6 +3378,230 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                         </button>
                       </div>
                     </form>
+                  )}
+
+                  {/* TAB 4: FORGOT PASSWORD / RESET PASSWORD FLOW */}
+                  {authTab === 'forgot-password' && (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-base font-extrabold text-white">
+                          {forgotStep === 'request' ? 'Reset your password' : 'Enter reset code & new password'}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthTab('login');
+                            setForgotStep('request');
+                            setErrorMsg('');
+                            setStatusMessage('');
+                          }}
+                          className="text-xs font-bold text-amber-300 hover:text-amber-200 underline cursor-pointer"
+                        >
+                          ← Back to Sign In
+                        </button>
+                      </div>
+
+                      {forgotStep === 'request' ? (
+                        <form onSubmit={handleForgotPasswordRequest} className="space-y-3.5">
+                          <p className="text-xs text-slate-300 leading-relaxed">
+                            Enter your registered username or email address. We will send a 6-digit password reset code to your email (valid for 20 minutes).
+                          </p>
+
+                          <div>
+                            <label
+                              htmlFor="forgot-identifier-input"
+                              className="block text-xs font-bold text-slate-200 mb-1.5"
+                            >
+                              Username or E-Mail <span className="text-rose-400">*</span>
+                            </label>
+                            <div className="relative">
+                              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                              <input
+                                ref={forgotIdentifierRef}
+                                id="forgot-identifier-input"
+                                type="text"
+                                required
+                                autoComplete="username"
+                                value={forgotIdentifier}
+                                onChange={(e) => setForgotIdentifier(e.target.value)}
+                                placeholder="e.g. your_username or email@example.com"
+                                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="p-3 rounded-xl bg-slate-900 border border-slate-700 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <div className="flex items-center gap-2.5">
+                                <Calculator className="w-4 h-4 text-amber-400 shrink-0" />
+                                <label
+                                  htmlFor="forgot-math-captcha"
+                                  className="block text-xs font-extrabold text-amber-300"
+                                  aria-live="polite"
+                                >
+                                  Security Check: {loadingChallenge ? 'Loading new question...' : challengeQuestion}
+                                </label>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  id="forgot-math-captcha"
+                                  type="text"
+                                  inputMode="numeric"
+                                  required
+                                  disabled={loadingChallenge || !challengeToken}
+                                  value={challengeAnswer}
+                                  onChange={(e) => setChallengeAnswer(e.target.value)}
+                                  placeholder="Answer"
+                                  className="w-20 px-3 py-1.5 rounded-lg bg-slate-950 border border-amber-400/60 text-white font-mono font-extrabold text-sm text-center focus:outline-none focus:border-amber-300 disabled:opacity-50"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => void loadMathChallenge(true)}
+                                  disabled={loadingChallenge}
+                                  aria-label="Get a new math question"
+                                  title="New math question"
+                                  className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer disabled:opacity-50"
+                                >
+                                  <RefreshCw className={`w-4 h-4 ${loadingChallenge ? 'animate-spin' : ''}`} />
+                                </button>
+                              </div>
+                            </div>
+                            {challengeLoadError && (
+                              <p role="alert" className="text-[11px] text-rose-300 font-semibold">
+                                {challengeLoadError}
+                              </p>
+                            )}
+                          </div>
+
+                          <button
+                            type="submit"
+                            disabled={submitting || !challengeToken}
+                            className="w-full py-3.5 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
+                          >
+                            <Mail className="w-4 h-4" />
+                            <span>{submitting ? 'Sending Reset Code...' : 'Send 6-Digit Reset Code'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setForgotStep('reset');
+                              setErrorMsg('');
+                            }}
+                            className="w-full text-center text-xs text-slate-300 hover:text-white underline cursor-pointer"
+                          >
+                            Already have a 6-digit reset code? Enter it now
+                          </button>
+                        </form>
+                      ) : (
+                        <form onSubmit={handleResetPasswordSubmit} className="space-y-3.5">
+                          <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/40 text-xs text-amber-100 leading-relaxed">
+                            Check your email (including Spam/Junk) for the 6-digit code sent for{' '}
+                            <strong className="text-white">{forgotIdentifier}</strong>.
+                            {!forgotEmailDelivered && (
+                              <span className="block mt-1 text-rose-200 font-semibold">
+                                Automated email delivery may be unavailable right now. If you do not receive a code, contact Shahid on WhatsApp ({SHAHID_WHATSAPP_DISPLAY}).
+                              </span>
+                            )}
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor="forgot-reset-code-input"
+                              className="block text-xs font-bold text-slate-200 mb-1"
+                            >
+                              6-Digit Reset Code <span className="text-rose-400">*</span>
+                            </label>
+                            <input
+                              ref={forgotCodeRef}
+                              id="forgot-reset-code-input"
+                              type="text"
+                              inputMode="numeric"
+                              required
+                              value={forgotResetCode}
+                              onChange={(e) =>
+                                setForgotResetCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))
+                              }
+                              placeholder="000000"
+                              className="w-full px-4 py-3 rounded-xl bg-slate-900 border-2 border-amber-400/60 text-white font-mono font-extrabold text-lg tracking-widest text-center focus:outline-none focus:border-amber-300"
+                            />
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor="forgot-new-password-input"
+                              className="block text-xs font-bold text-slate-200 mb-1"
+                            >
+                              New Password (min 6 characters) <span className="text-rose-400">*</span>
+                            </label>
+                            <div className="relative flex items-center">
+                              <input
+                                id="forgot-new-password-input"
+                                type={showForgotPassword ? 'text' : 'password'}
+                                required
+                                autoComplete="new-password"
+                                minLength={6}
+                                value={forgotNewPassword}
+                                onChange={(e) => setForgotNewPassword(e.target.value)}
+                                placeholder="Enter new password..."
+                                className="w-full px-3 pr-11 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowForgotPassword((v) => !v)}
+                                aria-label={showForgotPassword ? 'Hide new password' : 'Show new password'}
+                                className="absolute right-3 p-1 text-slate-400 hover:text-white"
+                              >
+                                {showForgotPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor="forgot-confirm-password-input"
+                              className="block text-xs font-bold text-slate-200 mb-1"
+                            >
+                              Confirm New Password <span className="text-rose-400">*</span>
+                            </label>
+                            <input
+                              id="forgot-confirm-password-input"
+                              type={showForgotPassword ? 'text' : 'password'}
+                              required
+                              autoComplete="new-password"
+                              minLength={6}
+                              value={forgotConfirmPassword}
+                              onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                              placeholder="Re-enter new password..."
+                              className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="submit"
+                              disabled={submitting}
+                              className="flex-1 py-3.5 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
+                              <span>{submitting ? 'Resetting...' : 'Reset Password'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setForgotStep('request');
+                                setErrorMsg('');
+                                if (!challengeToken) void loadMathChallenge(false);
+                              }}
+                              disabled={submitting}
+                              className="py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs cursor-pointer"
+                            >
+                              Request New Code
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>

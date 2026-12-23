@@ -104,6 +104,10 @@ export interface RegisteredSBrailleUser {
   passwordSalt?: string;
   emailVerified?: boolean;
   emailVerificationCode?: string;
+  passwordResetCodeHash?: string;
+  passwordResetCodeSalt?: string;
+  passwordResetExpiresAt?: string | null;
+  passwordResetAttempts?: number;
   fullName: string;
   countryCode: string;
   whatsappNumber: string;

@@ -4,7 +4,7 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 
-const CLOUD_API_ORIGIN = 'https://ais-pre-e4cqysxmsd7opizot36qx3-370675377750.asia-east1.run.app';
+const CLOUD_API_ORIGIN = 'https://sbraille.ai.studio';
 const WWW_DIR = path.join(__dirname, 'www');
 
 // Ensure NVDA, JAWS, Narrator, Orca, and VoiceOver always receive the full accessibility tree
@@ -42,14 +42,18 @@ let localServer = null;
 
 function proxyApiToCloud(req, res) {
   const targetUrl = new URL(req.url, CLOUD_API_ORIGIN);
+  const forwardedHeaders = { ...req.headers };
+  delete forwardedHeaders.origin;
+  delete forwardedHeaders.referer;
+  delete forwardedHeaders.connection;
+  forwardedHeaders.host = targetUrl.host;
+
   const proxyReq = https.request(
     targetUrl,
     {
       method: req.method,
-      headers: {
-        ...req.headers,
-        host: targetUrl.host
-      }
+      headers: forwardedHeaders,
+      timeout: 15000
     },
     (proxyRes) => {
       res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
@@ -57,7 +61,15 @@ function proxyApiToCloud(req, res) {
     }
   );
 
+  proxyReq.on('timeout', () => {
+    proxyReq.destroy(new Error('timeout'));
+  });
+
   proxyReq.on('error', () => {
+    if (res.headersSent) {
+      res.end();
+      return;
+    }
     res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(
       JSON.stringify({
