@@ -3,6 +3,7 @@
   "productName": "SBraille",
   "version": "1.0.0",
   "description": "Every Dot. Every Device. Everywhere. — Standalone offline desktop app for SBraille.",
+  "homepage": "https://sbraille.github.io/",
   "main": "main.js",
   "author": "Shahid Sohail Zafar <rjssz@live.com>",
   "license": "MIT",
@@ -55,6 +56,7 @@
     "linux": {
       "category": "Utility;Office;Accessibility;",
       "synopsis": "Universal offline-ready Braille transcriber",
+      "maintainer": "Shahid Sohail Zafar <rjssz@live.com>",
       "target": [
         { "target": "AppImage", "arch": ["x64"] },
         { "target": "deb", "arch": ["x64"] }

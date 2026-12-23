@@ -51,9 +51,6 @@ jobs:
           - runner: windows-latest
             os-label: Windows
             script: dist:win
-          - runner: macos-latest
-            os-label: macOS
-            script: dist:mac
           - runner: ubuntu-latest
             os-label: Linux
             script: dist:linux
@@ -143,12 +140,16 @@ jobs:
 
   publish-release:
     name: Publish Installers to GitHub Releases
-    needs: [build-desktop, build-android]
+    needs: [build-web, build-desktop, build-android]
+    if: ${{ always() && needs.build-web.result == 'success' && (needs.build-desktop.result == 'success' || needs.build-android.result == 'success') }}
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.value }}
     steps:
-      - name: Download all native installers
+      - name: Download all ready native installers
         uses: actions/download-artifact@v4
         with:
+          pattern: installers-*
           path: release-files
           merge-multiple: true
 
@@ -168,19 +169,57 @@ jobs:
           name: "SBraille Version 1.0 — Native Installers"
           draft: false
           prerelease: false
+          fail_on_unmatched_files: false
           body: |
             Standalone offline-ready native installers for **SBraille Version 1.0**:
 
             - **Windows (`.exe`):** `SBraille-nsis-1.0.0-Windows.exe` (installer with Desktop & Start Menu shortcuts) and `SBraille-portable-1.0.0-Windows.exe` (no install needed)
             - **Android (`.apk`):** `SBraille-1.0.0-Android.apk` (phones, tablets, BrailleNote Touch Plus, Braille Sense 6 — enable "Install unknown apps" once to sideload)
-            - **macOS (`.dmg`):** `SBraille-1.0.0-macOS.dmg` (unsigned build — right-click → Open on first launch)
             - **Linux (`.AppImage` / `.deb`):** `SBraille-1.0.0-Linux.AppImage` and `SBraille-1.0.0-Linux.deb`
+            - **macOS (`.dmg`):** `SBraille-1.0.0-macOS.dmg` (attached automatically when GitHub's macOS runner is available — right-click → Open on first launch)
             - **iPhone / iPad:** Open [https://sbraille.github.io/](https://sbraille.github.io/) in Safari → Share → **Add to Home Screen** (free official offline install)
 
             Every desktop & Android package bundles SBraille's offline tables, audio, and interface directly inside the installer and reconnects to your cloud account whenever online.
           files: |
             release-files/*.exe
-            release-files/*.dmg
             release-files/*.AppImage
             release-files/*.deb
             release-files/*.apk
+
+  build-macos:
+    name: Build & Attach macOS DMG (optional)
+    needs: [build-web, publish-release]
+    runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Download built SBraille bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: sbraille-dist
+          path: desktop/www
+
+      - name: Install Electron builder dependencies
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+
+      - name: Build native macOS DMG
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run dist:mac
+
+      - name: Attach macOS DMG to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.publish-release.outputs.tag }}
+          fail_on_unmatched_files: false
+          files: desktop/release/*.dmg
