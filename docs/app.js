@@ -510,4 +510,92 @@
   }
   renderInstaller(detected.id);
   renderReadinessChecks();
+
+  // Dynamic footer copyright year, last-updated date/time, and Check for Updates button
+  var yearEl = document.getElementById("footer-year");
+  if (yearEl) {
+    yearEl.textContent = String(new Date().getFullYear());
+  }
+
+  function formatFooterPKT(dateInput) {
+    var d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+    if (isNaN(d.getTime())) return "23 Dec 2026, 07:11 PM PKT";
+    try {
+      var parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Karachi",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+      }).formatToParts(d);
+      var getPart = function (type) {
+        var found = parts.find(function (p) { return p.type === type; });
+        return found ? found.value : "";
+      };
+      var period = (getPart("dayPeriod") || "").toUpperCase();
+      return getPart("day") + " " + getPart("month") + " " + getPart("year") + ", " + getPart("hour") + ":" + getPart("minute") + " " + period + " PKT";
+    } catch (e) {
+      return d.toLocaleString();
+    }
+  }
+
+  var lastUpdatedEl = document.getElementById("footer-last-updated");
+  var currentStampIso = lastUpdatedEl ? lastUpdatedEl.getAttribute("data-updated") : "";
+  if (lastUpdatedEl) {
+    var docMod = document.lastModified ? new Date(document.lastModified) : null;
+    var attrMod = currentStampIso ? new Date(currentStampIso) : null;
+    var bestDate = docMod && !isNaN(docMod.getTime()) && (!attrMod || docMod > attrMod) ? docMod : attrMod;
+    if (bestDate) {
+      lastUpdatedEl.textContent = formatFooterPKT(bestDate);
+    }
+  }
+
+  var checkUpdatesBtn = document.getElementById("footer-check-updates-btn");
+  var updateStatusEl = document.getElementById("footer-update-status");
+  if (checkUpdatesBtn) {
+    checkUpdatesBtn.addEventListener("click", function () {
+      if (checkUpdatesBtn.dataset.reloadReady === "true") {
+        window.location.reload();
+        return;
+      }
+      if (!navigator.onLine) {
+        if (updateStatusEl) updateStatusEl.textContent = "Offline — reconnect to check for updates.";
+        announce("You are offline. Reconnect to check for updates.");
+        return;
+      }
+      checkUpdatesBtn.disabled = true;
+      checkUpdatesBtn.textContent = "Checking...";
+      if (updateStatusEl) updateStatusEl.textContent = "";
+
+      fetch("./index.html?ts=" + Date.now(), { cache: "no-store" })
+        .then(function (res) {
+          if (!res.ok) throw new Error("fetch failed");
+          return res.text();
+        })
+        .then(function (htmlText) {
+          var match = htmlText.match(/data-updated="([^"]+)"/);
+          var remoteStamp = match ? match[1] : "";
+          if (remoteStamp && currentStampIso && new Date(remoteStamp).getTime() > new Date(currentStampIso).getTime()) {
+            checkUpdatesBtn.disabled = false;
+            checkUpdatesBtn.dataset.reloadReady = "true";
+            checkUpdatesBtn.textContent = "Reload for Update";
+            if (updateStatusEl) updateStatusEl.textContent = "A newer version is ready.";
+            announce("A newer version of SBraille is ready. Select Reload for Update.");
+          } else {
+            checkUpdatesBtn.disabled = false;
+            checkUpdatesBtn.textContent = "Check for Updates";
+            if (updateStatusEl) updateStatusEl.textContent = "You are on the latest version.";
+            announce("SBraille website is up to date.");
+          }
+        })
+        .catch(function () {
+          checkUpdatesBtn.disabled = false;
+          checkUpdatesBtn.textContent = "Check for Updates";
+          if (updateStatusEl) updateStatusEl.textContent = "Could not check right now. Please try again.";
+          announce("Could not check for updates right now.");
+        });
+    });
+  }
 })();

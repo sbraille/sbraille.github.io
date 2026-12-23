@@ -43,6 +43,7 @@ import {
   InstitutionalLicensePlan,
 } from '../types/adminConfig';
 import { screenReader } from '../utils/screenReaderAssistant';
+import { FooterCopyrightUpdates } from './AppFooter';
 import { PricingPlansShowcase } from './PricingPlansShowcase';
 import {
   ANNUAL_PRO_PLANS,
@@ -3160,6 +3161,14 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
               />
             </div>
           )}
+
+          <footer
+            role="contentinfo"
+            aria-label="SBraille Footer"
+            className="pt-4 mt-2 border-t border-slate-800 flex justify-center"
+          >
+            <FooterCopyrightUpdates align="center" />
+          </footer>
         </div>
       </div>
     </div>

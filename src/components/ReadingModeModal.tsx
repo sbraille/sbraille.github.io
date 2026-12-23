@@ -26,6 +26,7 @@ import {
 } from '../types/braille';
 import { screenReader } from '../utils/screenReaderAssistant';
 import { audioFeedback } from '../utils/audioFeedback';
+import { FooterCopyrightUpdates } from './AppFooter';
 import {
   buildBrailleDisplayLines,
   DEFAULT_BRAILLE_DISPLAY_CONFIG,
@@ -984,21 +985,26 @@ export const ReadingModeModal: React.FC<ReadingModeModalProps> = ({
         </div>
       </main>
 
-      {/* Bottom Sticky Status Strip */}
-      <footer className="px-4 py-2 bg-slate-900 border-t border-slate-800 text-xs text-slate-400 flex items-center justify-between shrink-0">
-        <span>
-          Auto-Scroll:{' '}
-          <strong className={isAutoScrolling ? 'text-emerald-400' : 'text-amber-400'}>
-            {isAutoScrolling ? 'ACTIVE' : 'PAUSED'}
-          </strong>{' '}
-          ({scrollSpeedSec.toFixed(1)}s/line · {linesPerMinute} LPM · {paceLabel})
-        </span>
-        <span className="hidden sm:inline">
-          <kbd className="text-sky-300 font-mono">P</kbd>/<kbd className="text-emerald-300 font-mono">N</kbd> Prev/Next Line ·{' '}
-          <kbd className="text-amber-400 font-mono">Space</kbd> Play/Pause ·{' '}
-          <kbd className="text-amber-400 font-mono">+</kbd>/<kbd className="text-amber-400 font-mono">−</kbd> Speed ·{' '}
-          <kbd className="text-amber-400 font-mono">↑↓←→</kbd> Navigate
-        </span>
+      {/* Bottom Sticky Status Strip + Required Two-Line Copyright & Update Footer */}
+      <footer className="px-4 py-2 bg-slate-900 border-t border-slate-800 text-xs text-slate-400 flex flex-col gap-1.5 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <span>
+            Auto-Scroll:{' '}
+            <strong className={isAutoScrolling ? 'text-emerald-400' : 'text-amber-400'}>
+              {isAutoScrolling ? 'ACTIVE' : 'PAUSED'}
+            </strong>{' '}
+            ({scrollSpeedSec.toFixed(1)}s/line · {linesPerMinute} LPM · {paceLabel})
+          </span>
+          <span className="hidden sm:inline">
+            <kbd className="text-sky-300 font-mono">P</kbd>/<kbd className="text-emerald-300 font-mono">N</kbd> Prev/Next Line ·{' '}
+            <kbd className="text-amber-400 font-mono">Space</kbd> Play/Pause ·{' '}
+            <kbd className="text-amber-400 font-mono">+</kbd>/<kbd className="text-amber-400 font-mono">−</kbd> Speed ·{' '}
+            <kbd className="text-amber-400 font-mono">↑↓←→</kbd> Navigate
+          </span>
+        </div>
+        <div className="pt-1.5 border-t border-slate-800">
+          <FooterCopyrightUpdates compact />
+        </div>
       </footer>
     </div>
   );

@@ -22,6 +22,7 @@ import { EMBOSSER_CATALOG } from '../utils/embosserEngine';
 import { parseUserDotsInputToAscii, upsertRuleForTable } from '../utils/customTablesStore';
 import { asciiToUnicode } from '../utils/brailleCore';
 import { formatPakistanStandardTime } from '../hooks/usePWAInstall';
+import { FooterCopyrightUpdates } from './AppFooter';
 import { screenReader } from '../utils/screenReaderAssistant';
 import { BRAILLE_DISPLAY_CATALOG } from '../utils/brailleDisplayCatalog';
 import {
@@ -1810,8 +1811,8 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
           </section>
         </main>
 
-        <footer role="contentinfo" className="max-w-xl w-full mx-auto text-center text-xs text-slate-400 pb-4">
-          SBraille v1.0 Unified Control Panel (/controls) • 100% Accessible for Screen Readers.
+        <footer role="contentinfo" className="max-w-xl w-full mx-auto text-center text-xs text-slate-400 pb-4 pt-3 border-t border-slate-800">
+          <FooterCopyrightUpdates align="center" />
         </footer>
       </div>
     );
@@ -5531,9 +5532,9 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
       </main>
 
       <footer role="contentinfo" className="bg-slate-900 border-t border-slate-800 px-4 sm:px-8 py-4 mt-8">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
-          <span>SBraille v1.0 Unified Control Panel (/controls) • Every Dot, Every Device, Everywhere</span>
-          <span>100% Accessible for Totally Blind Administrators (NVDA, JAWS, TalkBack, VoiceOver, Narrator)</span>
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+          <FooterCopyrightUpdates compact />
+          <span className="text-xs text-slate-400">Unified Control Panel (/controls)</span>
         </div>
       </footer>
     </div>

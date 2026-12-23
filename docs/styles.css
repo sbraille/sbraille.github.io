@@ -1115,6 +1115,62 @@ details.faq-item[open] summary::after {
   color: var(--text-subtle);
 }
 
+.footer-meta-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.footer-copyright {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.footer-update-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.footer-update-row strong {
+  color: var(--text);
+}
+
+.footer-update-btn {
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.footer-update-btn:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-elevated);
+}
+
+.footer-update-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.footer-update-status {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ok);
+}
+
 .footer-links {
   display: flex;
   flex-wrap: wrap;
