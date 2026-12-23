@@ -6,7 +6,7 @@
     A universal, offline-ready Braille transcriber and tactile publishing suite for Android, iPhone, iPad, Mac, Windows, Linux, ChromeOS, and standalone refreshable Braille displays — built with care by <strong>Shahid Sohail Zafar</strong>.
   </p>
   <p>
-    <img src="https://img.shields.io/badge/version-1.5-0F172A?style=flat-square" alt="Version 1.5" />
+    <img src="https://img.shields.io/badge/version-1.0-0F172A?style=flat-square" alt="Version 1.0" />
     <img src="https://img.shields.io/badge/Braille%20Tables-372%20%2F%20331%20Languages-10B981?style=flat-square" alt="372 Braille Tables across 331 Languages" />
     <img src="https://img.shields.io/badge/Embossers-260%20Models-0EA5E9?style=flat-square" alt="260 Embossers" />
     <img src="https://img.shields.io/badge/Braille%20Displays-73%20Models-F59E0B?style=flat-square" alt="73 Refreshable Braille Displays" />

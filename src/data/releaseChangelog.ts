@@ -48,7 +48,7 @@ export const CHANGELOG_CATEGORY_META: Record<
 export const SBRAILLE_CHANGELOG: ReleaseLog[] = [
   {
     id: '2026-12-hardware-notetakers',
-    version: '1.5',
+    version: '1.0',
     dateLabel: 'December 2026',
     headline: 'Complete Embosser Control, Live Braille Displays & Notetaker Support',
     summary:
@@ -83,7 +83,7 @@ export const SBRAILLE_CHANGELOG: ReleaseLog[] = [
   },
   {
     id: '2026-12-tactile-sbraille-standards',
-    version: '1.4',
+    version: '1.0',
     dateLabel: 'December 2026',
     headline: 'Tactile Images from JPG, SBraille-Standard Pages & A Friendlier Updates View',
     summary:
@@ -123,7 +123,7 @@ export const SBRAILLE_CHANGELOG: ReleaseLog[] = [
   },
   {
     id: '2026-12-trial-catalog',
-    version: '1.3',
+    version: '1.0',
     dateLabel: 'December 2026',
     headline: 'One-Time 1-Day Pro Trial & Expanded Global Hardware Library',
     summary:
@@ -151,7 +151,7 @@ export const SBRAILLE_CHANGELOG: ReleaseLog[] = [
   },
   {
     id: '2026-11-urdu-arabic-precision',
-    version: '1.2',
+    version: '1.0',
     dateLabel: 'November 2026',
     headline: 'Sharper Urdu Pakistan & Arabic Braille Accuracy',
     summary:
@@ -179,7 +179,7 @@ export const SBRAILLE_CHANGELOG: ReleaseLog[] = [
   },
   {
     id: '2026-10-cloud-bookmarks',
-    version: '1.1',
+    version: '1.0',
     dateLabel: 'October 2026',
     headline: 'Cloud Document Library, Bookmarks & Smooth Offline Access',
     summary:

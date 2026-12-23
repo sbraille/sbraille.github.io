@@ -4,7 +4,7 @@ All notable changes are written in plain, friendly language for transcribers, st
 
 ---
 
-## [1.5] — December 2026
+## [1.0] — December 2026 (Current Release)
 **Complete Embosser Control, Live Braille Displays & Notetaker Support**
 
 Every embosser and refreshable Braille display now ships with complete hardware profiles, live USB/Serial/Bluetooth display streaming, piezoelectric pin checks, and tailored installation inside standalone devices like BrailleNote Touch Plus.
@@ -19,7 +19,7 @@ Every embosser and refreshable Braille display now ships with complete hardware 
 
 ---
 
-## [1.4] — December 2026
+## [1.0] — December 2026 (Tactile & Standards Update)
 **Tactile Images from JPG, SBraille-Standard Pages & A Friendlier Updates View**
 
 ### New Features
@@ -35,7 +35,7 @@ Every embosser and refreshable Braille display now ships with complete hardware 
 
 ---
 
-## [1.3] — December 2026
+## [1.0] — December 2026 (Trial & Catalog Update)
 **One-Time 1-Day Pro Trial & Expanded Global Hardware Library**
 
 ### New Features
@@ -43,11 +43,11 @@ Every embosser and refreshable Braille display now ships with complete hardware 
 
 ### Improvements
 - **372 Braille Tables Across 331 Languages** — Expanded built-in offline Liblouis language collection.
-- **260 Embossers & 70 Refreshable Braille Displays** — Added broader device profiles spanning 33 embosser brands and 18 display brands (expanded to 73 displays in v1.5).
+- **260 Embossers & 73 Refreshable Braille Displays** — Broadened device profiles spanning 33 embosser brands and 19 display brands.
 
 ---
 
-## [1.2] — November 2026
+## [1.0] — November 2026 (Urdu & Arabic Update)
 **Sharper Urdu Pakistan & Arabic Braille Accuracy**
 
 ### Standards & Fixes
@@ -57,7 +57,7 @@ Every embosser and refreshable Braille display now ships with complete hardware 
 
 ---
 
-## [1.1] — October 2026
+## [1.0] — October 2026 (Cloud & Offline Update)
 **Cloud Document Library, Bookmarks & Smooth Offline Access**
 
 ### New Features
