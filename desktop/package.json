@@ -1,0 +1,65 @@
+{
+  "name": "sbraille-desktop",
+  "productName": "SBraille",
+  "version": "1.0.0",
+  "description": "Every Dot. Every Device. Everywhere. — Standalone offline desktop app for SBraille.",
+  "main": "main.js",
+  "author": "Shahid Sohail Zafar <rjssz@live.com>",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis portable",
+    "dist:mac": "electron-builder --mac dmg",
+    "dist:linux": "electron-builder --linux AppImage deb"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "io.github.sbraille.app",
+    "productName": "SBraille",
+    "copyright": "© 2026 SBraille",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "www/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "SBraille",
+      "artifactName": "SBraille-nsis-${version}-Windows.${ext}"
+    },
+    "portable": {
+      "artifactName": "SBraille-portable-${version}-Windows.${ext}"
+    },
+    "mac": {
+      "category": "public.app-category.education",
+      "target": [{ "target": "dmg" }],
+      "artifactName": "SBraille-${version}-macOS.${ext}"
+    },
+    "linux": {
+      "category": "Utility;Office;Accessibility;",
+      "synopsis": "Universal offline-ready Braille transcriber",
+      "target": [
+        { "target": "AppImage", "arch": ["x64"] },
+        { "target": "deb", "arch": ["x64"] }
+      ],
+      "artifactName": "SBraille-${version}-Linux.${ext}"
+    }
+  }
+}

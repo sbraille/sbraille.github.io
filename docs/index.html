@@ -467,6 +467,46 @@
             <p class="detected-line" id="detected-device-line" aria-live="polite"></p>
           </div>
 
+          <div class="native-releases-box" aria-labelledby="native-downloads-heading">
+            <div class="native-releases-head">
+              <div>
+                <h3 id="native-downloads-heading" class="installer-title">Standalone Native Installers (GitHub Releases)</h3>
+                <p class="auth-card-sub">
+                  Built automatically via GitHub Actions with full offline Braille tables, welcome audio, and desktop/app-drawer shortcuts.
+                </p>
+              </div>
+              <a
+                class="btn btn-primary"
+                href="https://github.com/sbraille/sbraille.github.io/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open Releases &amp; Downloads
+              </a>
+            </div>
+            <div class="native-grid">
+              <div class="native-item">
+                <strong>Windows (.exe)</strong>
+                <span>NSIS Installer (Desktop &amp; Start Menu shortcuts) + Portable `.exe`</span>
+              </div>
+              <div class="native-item">
+                <strong>Android (.apk)</strong>
+                <span>Phones, tablets, BrailleNote Touch Plus &amp; Braille Sense 6</span>
+              </div>
+              <div class="native-item">
+                <strong>macOS (.dmg)</strong>
+                <span>Standalone Mac app bundle (right-click → Open on first run)</span>
+              </div>
+              <div class="native-item">
+                <strong>Linux (.AppImage / .deb)</strong>
+                <span>Universal AppImage + Ubuntu/Debian package with menu shortcut</span>
+              </div>
+            </div>
+            <p class="auth-hint">
+              iPhone &amp; iPad: Apple requires a paid Developer certificate for direct `.ipa` sideloading, so open SBraille in Safari → Share → <strong>Add to Home Screen</strong> for the free official offline app.
+            </p>
+          </div>
+
           <div class="tablist" id="installer-tabs" role="tablist" aria-label="Choose installation platform">
             <button type="button" class="tab-btn" role="tab" aria-selected="true" aria-controls="installer-panel" data-platform="braille">
               BrailleNote &amp; Displays
@@ -1097,7 +1137,7 @@
           <p class="footer-copyright">© <span id="footer-year">2026</span> SBraille</p>
           <div class="footer-update-row">
             <span class="tabular">
-              Last updated: <strong id="footer-last-updated" data-updated="2026-12-23T14:40:00Z">23 Dec 2026, 07:40 PM PKT</strong>
+              Last updated: <strong id="footer-last-updated" data-updated="2026-12-23T14:56:00Z">23 Dec 2026, 07:56 PM PKT</strong>
             </span>
             <button type="button" class="footer-update-btn" id="footer-check-updates-btn">
               Check for Updates

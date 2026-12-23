@@ -140,6 +140,24 @@ It includes:
 - **Searchable Hardware Directory** — live filter across Displays (73), Embossers (260), and Standalone Notetakers (9)
 - **Filterable Release Notes**, **FAQ Accordions**, **Light/Dark Theme Switch**, **PWA Manifest (`docs/site.webmanifest`)**, and **Direct Support Links**
 
+## Native Standalone Installers (Windows `.exe`, Android `.apk`, macOS `.dmg`, Linux)
+
+This repository includes an automated GitHub Actions build workflow ([`.github/workflows/build-installers.yml`](.github/workflows/build-installers.yml)) that compiles real offline-ready standalone installers from the production web bundle and publishes them to **[GitHub Releases](https://github.com/sbraille/sbraille.github.io/releases/latest)**:
+
+- **Windows:** `SBraille-nsis-1.0.0-Windows.exe` (Desktop & Start Menu shortcuts) and `SBraille-portable-1.0.0-Windows.exe`
+- **Android:** `SBraille-1.0.0-Android.apk` (phones, tablets, BrailleNote Touch Plus, Braille Sense 6 — enable *"Install unknown apps"* once to install)
+- **macOS:** `SBraille-1.0.0-macOS.dmg` (unsigned — right-click → Open on first launch)
+- **Linux:** `SBraille-1.0.0-Linux.AppImage` and `SBraille-1.0.0-Linux.deb`
+- **iPhone / iPad:** Open [https://sbraille.github.io/](https://sbraille.github.io/) in Safari → Share → **Add to Home Screen** (free official offline app; direct `.ipa` sideloading requires a paid Apple Developer account)
+
+### How to Build the Installers on GitHub (3 Clicks)
+
+1. Push the repository updates to `main`.
+2. Open **Actions → Build Native Installers (Windows, Android, macOS, Linux)** on GitHub.
+3. Click **Run workflow** (or push a version tag such as `v1.0.0`). When finished (~5–10 minutes), all `.exe`, `.apk`, `.dmg`, `.AppImage`, and `.deb` files appear automatically under **Releases**.
+
+> **Note:** Desktop and Android packages bundle SBraille offline locally and proxy `/api/*` requests to the live SBraille cloud server whenever internet is available.
+
 ---
 
 ## Release Notes

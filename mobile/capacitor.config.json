@@ -1,0 +1,15 @@
+{
+  "appId": "io.github.sbraille.app",
+  "appName": "SBraille",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "backgroundColor": "#0f172a"
+  }
+}
