@@ -12,6 +12,14 @@
     <img src="https://img.shields.io/badge/Braille%20Displays-73%20Models-F59E0B?style=flat-square" alt="73 Refreshable Braille Displays" />
     <img src="https://img.shields.io/badge/PWA-Offline%20Ready-6366F1?style=flat-square" alt="Offline Ready PWA" />
   </p>
+  <p>
+    <a href="#highlights">Features</a> ·
+    <a href="#supported-devices--browsers">Devices &amp; Browsers</a> ·
+    <a href="#quick-start">Quick Start</a> ·
+    <a href="#github-pages-website">Website Setup</a> ·
+    <a href="CHANGELOG.md">Changelog</a> ·
+    <a href="#support--contact">Support</a>
+  </p>
 </div>
 
 ---
@@ -116,6 +124,31 @@ Configure secrets via your hosting environment or `.env` locally (see [`.env.exa
 ├── CONTRIBUTING.md            # Contribution & Braille-rule feedback guide
 └── SECURITY.md                # Security policy & vulnerability reporting
 ```
+
+---
+
+## GitHub Pages Website
+
+The complete, accessible public home page for SBraille lives in [`docs/`](docs/) and deploys automatically via [`.github/workflows/pages.yml`](.github/workflows/pages.yml) whenever changes are pushed to `main`.
+
+It includes:
+- **Introduction & Hero** with key coverage stats and brand photography
+- **Core Features** (372 Braille tables, Duxbury margins, tactile images, 260 embossers, 73 displays, cloud library)
+- **Interactive Installers Hub** (BrailleNote Touch Plus / KeyWeb, Android, iOS, Windows `.url`, Mac `.webloc`, Chromebook/Linux)
+- **Hardware Compatibility Tables** (Displays, Embossers, Standalone Notetakers)
+- **Filterable Release Notes**, **FAQ Accordions**, **Light/Dark Theme Switch**, and **Direct Support Links**
+
+### Enabling Your `sbraille.github.io` URL
+
+1. In your GitHub repository, open **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
+2. To use **`https://sbraille.github.io/`** as your subdomain, create a GitHub Organization (or account) named **`sbraille`** and name this repository **`sbraille.github.io`**.
+3. If `sbraille` is unavailable, clean alternatives include:
+   - `https://sbraille-app.github.io/`
+   - `https://sbraille-org.github.io/`
+   - `https://sbraille-official.github.io/`
+   - `https://sbraille-global.github.io/`
+   - Or keep it under your existing account: `https://<your-username>.github.io/<repo-name>/`
+   - Or add a custom domain (e.g., `sbraille.app`, `sbraille.org`, `sbraille.pk`) under **Settings → Pages → Custom domain**.
 
 ---
 
