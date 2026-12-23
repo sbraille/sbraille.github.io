@@ -204,13 +204,97 @@ select {
   transition: color 160ms ease, border-color 160ms ease;
 }
 
-.nav-links a:hover {
+.nav-links a:hover,
+.nav-links a[aria-current="page"] {
   color: var(--text);
   border-bottom-color: var(--accent);
 }
 
+.nav-links a[aria-current="page"] {
+  font-weight: 700;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
 .header-cta {
   flex-shrink: 0;
+}
+
+.menu-toggle {
+  display: none;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu-toggle:hover {
+  border-color: var(--border-strong);
+}
+
+.mobile-nav {
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  padding: 12px 16px 18px;
+}
+
+.mobile-nav[hidden] {
+  display: none;
+}
+
+.mobile-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mobile-nav a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.mobile-nav a:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.mobile-nav a[aria-current="page"] {
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.mobile-nav .mobile-launch {
+  margin-top: 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  justify-content: center;
+  font-weight: 700;
+}
+
+.mobile-nav .mobile-launch:hover {
+  background: var(--accent-hover);
+  color: var(--accent-ink);
 }
 
 /* Buttons */
@@ -1421,6 +1505,160 @@ details.faq-item[open] summary::after {
   border-color: var(--border-strong);
 }
 
+/* Multi-Page Sub-Hero & Hub Layouts */
+.page-hero {
+  padding: 52px 0 40px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 38%, var(--bg));
+}
+
+.page-hero-title {
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  margin-bottom: 12px;
+}
+
+.page-hero-lead {
+  font-size: 1.05rem;
+  color: var(--text-muted);
+  max-width: 68ch;
+  line-height: 1.65;
+}
+
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.hub-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-decoration: none;
+  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+
+.hub-card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-elevated);
+  transform: translateY(-2px);
+}
+
+.hub-card-link {
+  margin-top: auto;
+  padding-top: 8px;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.download-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.download-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.download-card-featured {
+  border-color: var(--border-strong);
+}
+
+.download-card-meta {
+  font-size: 0.85rem;
+  color: var(--text-subtle);
+}
+
+.download-card-actions {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.contact-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 32px;
+  align-items: start;
+}
+
+.contact-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-field textarea {
+  min-height: 124px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.channel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.channel-row {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.channel-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.channel-row strong {
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.channel-row span {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.channel-row a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* Responsive */
 @media (max-width: 960px) {
   .hero-grid,
@@ -1428,10 +1666,13 @@ details.faq-item[open] summary::after {
   .installer-panel,
   .support-grid,
   .video-grid,
-  .pricing-grid {
+  .pricing-grid,
+  .contact-grid,
+  .download-grid {
     grid-template-columns: 1fr;
   }
 
+  .hub-grid,
   .media-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1454,13 +1695,22 @@ details.faq-item[open] summary::after {
   }
 }
 
-@media (max-width: 720px) {
-  .nav-links {
+@media (max-width: 860px) {
+  .nav-links,
+  .header-cta {
     display: none;
   }
 
+  .menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 720px) {
   .header-inner {
-    gap: 16px;
+    gap: 12px;
     padding: 10px 16px;
   }
 
@@ -1476,7 +1726,12 @@ details.faq-item[open] summary::after {
     padding: 40px 0 36px;
   }
 
+  .page-hero {
+    padding: 36px 0 28px;
+  }
+
   .bento-grid,
+  .hub-grid,
   .media-grid,
   .media-grid-two {
     grid-template-columns: 1fr;
@@ -1491,7 +1746,9 @@ details.faq-item[open] summary::after {
     gap: 16px;
   }
 
-  .installer-panel {
+  .installer-panel,
+  .contact-card,
+  .download-card {
     padding: 20px;
   }
 

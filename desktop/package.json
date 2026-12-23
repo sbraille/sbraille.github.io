@@ -43,6 +43,9 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "SBraille",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "installerLanguages": ["en_US"],
       "artifactName": "SBraille-nsis-${version}-Windows.${ext}"
     },
     "portable": {

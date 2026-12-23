@@ -178,6 +178,41 @@ const AUTOSAVE_STORAGE_KEY = 'sbraille_v1_autosave';
 const PREFS_STORAGE_KEY = 'sbraille_v1_prefs';
 const REGISTERED_USER_STORAGE_KEY = 'sbraille_v1_registered_user';
 const AUTO_SIGNIN_NEXT_TIME_KEY = 'sbraille_v1_auto_signin_next_time';
+const LAST_DAILY_ONLINE_LOGIN_KEY = 'sbraille_v1_last_daily_online_login';
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+function getLocalDateStamp(d: Date = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function markDailyOnlineVerifiedNow(): void {
+  try {
+    const now = new Date();
+    localStorage.setItem(
+      LAST_DAILY_ONLINE_LOGIN_KEY,
+      JSON.stringify({ day: getLocalDateStamp(now), at: now.getTime() })
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function isDailyOnlineLoginDue(): boolean {
+  try {
+    const raw = localStorage.getItem(LAST_DAILY_ONLINE_LOGIN_KEY);
+    if (!raw) return true;
+    const parsed = JSON.parse(raw) as { day?: string; at?: number };
+    if (!parsed || typeof parsed.day !== 'string' || typeof parsed.at !== 'number') return true;
+    if (parsed.day !== getLocalDateStamp()) return true;
+    if (Date.now() - parsed.at >= ONE_DAY_MS) return true;
+    return false;
+  } catch {
+    return true;
+  }
+}
 
 function loadStoredRegisteredUser(): { user: RegisteredSBrailleUser | null; token: string | null } {
   if (typeof window === 'undefined') return { user: null, token: null };
@@ -235,6 +270,8 @@ export default function App() {
       return true;
     }
   });
+  const [dailyCheckNeedsOnline, setDailyCheckNeedsOnline] = useState<boolean>(false);
+  const dailyAutoAnnouncedRef = useRef<boolean>(false);
   const [initialAccountTab, setInitialAccountTab] = useState<SignedInAccountTab>('overview');
   const [requireWelcomeGate, setRequireWelcomeGate] = useState<boolean>(() => {
     try {
@@ -3869,6 +3906,15 @@ export default function App() {
           setRegisteredUser(updatedUser);
           setAccessBlockReason(null);
           setAccessBlockMessage('');
+          markDailyOnlineVerifiedNow();
+          setDailyCheckNeedsOnline(false);
+          if (!dailyAutoAnnouncedRef.current && autoSignInNextTime) {
+            dailyAutoAnnouncedRef.current = true;
+            screenReader.announce(
+              `Automatically signed in as ${updatedUser.fullName || updatedUser.username}. Verified for today.`,
+              'polite'
+            );
+          }
           try {
             localStorage.setItem(
               REGISTERED_USER_STORAGE_KEY,
@@ -3950,6 +3996,7 @@ export default function App() {
     try {
       localStorage.removeItem(REGISTERED_USER_STORAGE_KEY);
       sessionStorage.removeItem(REGISTERED_USER_STORAGE_KEY);
+      localStorage.removeItem(LAST_DAILY_ONLINE_LOGIN_KEY);
       localStorage.removeItem('sbraille_v1_pending_offline_registration');
       sessionStorage.removeItem('sbraille_admin_session_v1');
     } catch {
@@ -4053,6 +4100,55 @@ export default function App() {
     }, 30000);
     return () => window.clearInterval(interval);
   }, [isSecretAdminRoute, userSessionToken, isOnline, verifyAndHeartbeatUserSession]);
+
+  // Daily online login requirement: go online once each day to verify the account.
+  // If Automatic Sign-In is ON, verify silently in the background as soon as online.
+  // If Automatic Sign-In is OFF, gently require signing in once on each new day.
+  useEffect(() => {
+    if (isSecretAdminRoute || !requireWelcomeGate || !registeredUser) {
+      setDailyCheckNeedsOnline(false);
+      return;
+    }
+
+    const evaluateDailyCheck = () => {
+      if (!isDailyOnlineLoginDue()) {
+        setDailyCheckNeedsOnline(false);
+        return;
+      }
+      if (!autoSignInNextTime) {
+        setShowWelcomeOverlayManually(true);
+        screenReader.announce(
+          'Daily sign-in check required. Please sign in online once today, or turn on Automatic Sign-In.',
+          'polite'
+        );
+        return;
+      }
+      if (navigator.onLine && userSessionToken) {
+        setDailyCheckNeedsOnline(false);
+        void verifyAndHeartbeatUserSession(0);
+      } else {
+        setDailyCheckNeedsOnline(true);
+        screenReader.announce(
+          'Daily online sign-in check needed. Please connect to the internet once today so SBraille can sign you in automatically. Your offline workspace stays ready.',
+          'polite'
+        );
+      }
+    };
+
+    evaluateDailyCheck();
+    const handleOnline = () => evaluateDailyCheck();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        evaluateDailyCheck();
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [isSecretAdminRoute, requireWelcomeGate, registeredUser, userSessionToken, autoSignInNextTime, isOnline, verifyAndHeartbeatUserSession]);
 
   // Debounced 24-hour user file retention sync whenever user is actively composing or editing a document
   useEffect(() => {
@@ -4221,6 +4317,9 @@ export default function App() {
             setAccessBlockReason(null);
             setAccessBlockMessage('');
             setInitialAccountTab('overview');
+            markDailyOnlineVerifiedNow();
+            setDailyCheckNeedsOnline(false);
+            dailyAutoAnnouncedRef.current = true;
             // Keep the signed-in Account Hub visible right after sign-in so the user can review their account options or (for admin account only) use the Admin Panel Toggle Switch (OFF by default)
             setShowWelcomeOverlayManually(true);
             try {
@@ -4424,6 +4523,14 @@ export default function App() {
       {/* ARIA Live Status Announcements for TalkBack */}
       <div ref={ariaPoliteRef} role="status" aria-live="polite" aria-atomic="true" className="sr-only" />
       <div ref={ariaAssertiveRef} role="alert" aria-live="assertive" aria-atomic="true" className="sr-only" />
+
+      {/* Skip Link for Keyboard & Screen Reader Users */}
+      <a
+        href="#main-window-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-3 focus:rounded-xl focus:bg-amber-400 focus:text-slate-950 focus:font-extrabold focus:shadow-xl"
+      >
+        Skip to main content
+      </a>
 
       {/* Compact Top App Header */}
       <Header
@@ -4938,8 +5045,33 @@ export default function App() {
         </div>
       )}
 
+      {/* Accessible Daily Online Sign-In Notice (only shown when offline on a new day) */}
+      {dailyCheckNeedsOnline && activeAccountUser && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="bg-amber-950/90 border-b-2 border-amber-400 text-amber-100 px-4 py-2.5 text-sm font-semibold flex flex-wrap items-center justify-between gap-2"
+        >
+          <span>
+            Daily online sign-in check needed once today. Connect to the internet to verify your account automatically — every offline tool stays ready in the meantime.
+          </span>
+          <button
+            type="button"
+            onClick={() => void verifyAndHeartbeatUserSession(0)}
+            className="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-xs min-h-[36px] whitespace-nowrap"
+          >
+            Check Now
+          </button>
+        </div>
+      )}
+
       {/* SINGLE ACTIVE WINDOW ROUTER */}
-      <main id="main-window-content" className="flex-1 flex flex-col min-h-0 overflow-hidden">
+      <main
+        id="main-window-content"
+        tabIndex={-1}
+        aria-label={`SBraille active window: ${activeWindow}`}
+        className="flex-1 flex flex-col min-h-0 overflow-hidden focus:outline-none"
+      >
         {/* 1. START MENU / HOME WINDOW */}
         {activeWindow === 'home' && (
           <HomeWindow

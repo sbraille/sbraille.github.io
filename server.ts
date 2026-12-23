@@ -2384,6 +2384,9 @@ async function startServer() {
 
   const ALLOWED_USER_CORS_ORIGINS = new Set([
     'https://sbraille.github.io',
+    'https://localhost',
+    'http://localhost',
+    'capacitor://localhost',
     'http://localhost:3000',
     'http://127.0.0.1:3000',
   ]);

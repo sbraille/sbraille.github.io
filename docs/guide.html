@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+    <title>User Guide — SBraille Version 1.0</title>
+    <meta name="description" content="Complete SBraille user guide: quick start, keyboard shortcuts, screen-reader tips for NVDA/JAWS/TalkBack/VoiceOver, offline daily auto sign-in, audio tours, and video showcases." />
+    <link rel="canonical" href="https://sbraille.github.io/guide.html" />
+    <meta name="theme-color" content="#0F172A" />
+    <link rel="manifest" href="site.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <div id="live-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="index.html">SBraille</a>
+        <nav class="nav-links" aria-label="Primary navigation">
+          <a href="index.html">Home</a>
+          <a href="features.html">Features</a>
+          <a href="downloads.html">Downloads</a>
+          <a href="plans.html">Plans</a>
+          <a href="guide.html" aria-current="page">User Guide</a>
+          <a href="contact.html">Contact</a>
+        </nav>
+        <div class="header-actions">
+          <a class="btn btn-primary header-cta" href="https://ais-pre-e4cqysxmsd7opizot36qx3-370675377750.asia-east1.run.app/" rel="noopener noreferrer">Launch App</a>
+          <button type="button" class="menu-toggle" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-nav">Menu</button>
+        </div>
+      </div>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation" hidden>
+        <div class="mobile-nav-list">
+          <a href="index.html">Home</a>
+          <a href="features.html">Features</a>
+          <a href="downloads.html">Downloads</a>
+          <a href="plans.html">Plans</a>
+          <a href="guide.html" aria-current="page">User Guide</a>
+          <a href="contact.html">Contact</a>
+          <a class="mobile-launch" href="https://ais-pre-e4cqysxmsd7opizot36qx3-370675377750.asia-east1.run.app/" rel="noopener noreferrer">Launch SBraille Web App</a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="page-hero" aria-labelledby="guide-hero-heading">
+        <div class="container">
+          <p class="kicker">User Guide · Screen-Reader Ready</p>
+          <h1 id="guide-hero-heading" class="page-hero-title">Start using SBraille with confidence</h1>
+          <p class="page-hero-lead">
+            Written for TalkBack, VoiceOver, NVDA, JAWS, Narrator, Orca, ChromeVox, and standalone Braille displays.
+          </p>
+        </div>
+      </section>
+
+      <!-- Quick Start Chapters -->
+      <section class="section" aria-labelledby="quickstart-heading">
+        <div class="container">
+          <div class="section-header">
+            <p class="kicker">Getting Started</p>
+            <h2 id="quickstart-heading" class="section-title">Four simple chapters</h2>
+          </div>
+
+          <div class="steps-grid">
+            <article class="step-card">
+              <span class="feature-index">Chapter 01</span>
+              <h3 class="feature-title">First Sign-In &amp; Setup Wizard</h3>
+              <p class="feature-desc">
+                Create your free Personal account on the <a href="index.html#account">Home page</a> or inside the app. On first launch — or anytime by pressing <kbd>Alt</kbd>+<kbd>U</kbd> — SBraille’s Startup Setup Wizard lets you choose your Braille table, welcome voice, high-contrast theme, and device profile.
+              </p>
+            </article>
+
+            <article class="step-card">
+              <span class="feature-index">Chapter 02</span>
+              <h3 class="feature-title">Offline Mode &amp; Daily Auto Sign-In</h3>
+              <p class="feature-desc">
+                Every feature works identically offline or online. SBraille only needs to go online <strong>once per day</strong> to verify your account. Leave <strong>Automatic Sign-In</strong> turned ON and verification happens silently whenever internet is available.
+              </p>
+            </article>
+
+            <article class="step-card">
+              <span class="feature-index">Chapter 03</span>
+              <h3 class="feature-title">Writing, Formatting &amp; Tactile Images</h3>
+              <p class="feature-desc">
+                Type with a standard keyboard, Perkins 6-key entry (<kbd>F</kbd><kbd>D</kbd><kbd>S</kbd> / <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd>), or import existing files. SBraille keeps your full usable line length outside the left binding margin. Upload any JPG or PNG diagram to convert outlines into raised-dot cells or SVG for swell-paper heaters.
+              </p>
+            </article>
+
+            <article class="step-card">
+              <span class="feature-index">Chapter 04</span>
+              <h3 class="feature-title">Embossing &amp; Refreshable Displays</h3>
+              <p class="feature-desc">
+                Open <strong>Direct Emboss</strong> to choose from 260 embosser profiles with sheet-fit checks and manual odd/even duplex. Connect any of 73 displays via USB-HID, WebSerial, or Bluetooth LE, and run pin checks directly from Reading Mode.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Shortcuts & Screen Readers -->
+      <section class="section section-alt" aria-labelledby="shortcuts-heading">
+        <div class="container">
+          <div class="section-header">
+            <p class="kicker">Keyboard Reference</p>
+            <h2 id="shortcuts-heading" class="section-title">Essential shortcuts</h2>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Shortcut</th>
+                  <th>Action</th>
+                  <th>Where It Works</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><kbd>P</kbd> / <kbd>N</kbd></td><td>Previous / Next Braille line</td><td>Reading Mode &amp; Workspace</td></tr>
+                <tr><td><kbd>Alt</kbd> + <kbd>M</kbd></td><td>Open or close navigation menu</td><td>Every window</td></tr>
+                <tr><td><kbd>Alt</kbd> + <kbd>T</kbd></td><td>Switch Braille table (372 tables)</td><td>Every window</td></tr>
+                <tr><td><kbd>Alt</kbd> + <kbd>V</kbd></td><td>Cycle speech mode (App Speech Off / ARIA Cues / Built-in Voice)</td><td>Every window</td></tr>
+                <tr><td><kbd>Alt</kbd> + <kbd>U</kbd></td><td>Open Startup Setup Wizard</td><td>Every window</td></tr>
+                <tr><td><kbd>Alt</kbd> + <kbd>F</kbd></td><td>Running headers &amp; footers</td><td>Workspace &amp; Page Settings</td></tr>
+                <tr><td><kbd>Alt</kbd> + <kbd>S</kbd></td><td>Save &amp; Export (.brf, .dbt, .pef, PDF)</td><td>Workspace</td></tr>
+                <tr><td><kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></td><td>Zoom in / out / reset (low vision)</td><td>Windows &amp; Linux desktop apps</td></tr>
+                <tr><td><kbd>F11</kbd></td><td>Toggle fullscreen</td><td>Windows &amp; Linux desktop apps</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 class="sub-heading sub-heading-spaced">Screen-Reader Recommendations</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Platform</th>
+                  <th>Screen Reader</th>
+                  <th>Recommended Setup Tip</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>Windows 10 / 11</strong></td><td>NVDA, JAWS, Narrator</td><td>Use the Windows Setup <code>.exe</code>. Keep <strong>App Speech: Off</strong> (default) so SBraille never talks over your screen reader.</td></tr>
+                <tr><td><strong>Android &amp; Notetakers</strong></td><td>TalkBack, KeySoft</td><td>Use <code>SBraille-1.0.0-Android.apk</code>. Native text input keeps Braille Screen Input and Gboard working cleanly inside editors.</td></tr>
+                <tr><td><strong>iPhone / iPad / Mac</strong></td><td>VoiceOver</td><td>Install via Safari <strong>Add to Home Screen</strong> (iOS) or <strong>Add to Dock</strong> (macOS).</td></tr>
+                <tr><td><strong>Linux &amp; Chromebook</strong></td><td>Orca, ChromeVox</td><td>Install <code>.deb</code> or <code>.AppImage</code> on Linux, or Chrome PWA on Chromebook.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Audio Tours & Video Showcases -->
+      <section class="section" aria-labelledby="media-heading">
+        <div class="container">
+          <div class="section-header">
+            <p class="kicker">Audio &amp; Video</p>
+            <h2 id="media-heading" class="section-title">Guided tour openings &amp; 5-minute showcases</h2>
+          </div>
+
+          <h3 class="sub-heading">Guided Tour Audio Openings</h3>
+          <div class="media-grid media-grid-two">
+            <article class="audio-card">
+              <div class="audio-meta">English Tour · Slide 1 of 12</div>
+              <h4 class="audio-title">English Guided Tour Introduction</h4>
+              <audio controls preload="none" aria-label="Play English guided tour introduction">
+                <source src="assets/audio/tour-en-01.mp3" type="audio/mpeg" />
+              </audio>
+            </article>
+
+            <article class="audio-card">
+              <div class="audio-meta">Urdu Tour · Slide 1 of 12</div>
+              <h4 class="audio-title">اردو گائیڈڈ ٹور کا تعارف (Urdu Tour Introduction)</h4>
+              <audio controls preload="none" aria-label="Play Urdu guided tour introduction">
+                <source src="assets/audio/tour-ur-01.mp3" type="audio/mpeg" />
+              </audio>
+            </article>
+          </div>
+
+          <h3 class="sub-heading sub-heading-spaced">5-Minute Video Showcases</h3>
+          <div class="video-grid">
+            <article class="video-card">
+              <video controls preload="none" poster="assets/hero.jpg" aria-label="Watch 5-minute English SBraille showcase video">
+                <source src="assets/video/showcase-en.mp4" type="video/mp4" />
+              </video>
+              <div class="video-caption">
+                <div class="audio-meta">English · 5-Minute Overview</div>
+                <h4 class="audio-title">SBraille Full Showcase (English)</h4>
+              </div>
+            </article>
+
+            <article class="video-card">
+              <video controls preload="none" poster="assets/urdu.jpg" aria-label="Watch 5-minute Urdu SBraille showcase video">
+                <source src="assets/video/showcase-ur.mp4" type="video/mp4" />
+              </video>
+              <div class="video-caption">
+                <div class="audio-meta">Urdu · 5-Minute Overview</div>
+                <h4 class="audio-title">ایس بریل مکمل تعارف (Urdu Showcase)</h4>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-meta-stack">
+          <p class="footer-copyright">© <span id="footer-year">2026</span> SBraille</p>
+          <div class="footer-update-row">
+            <span class="tabular">Last updated: <strong id="footer-last-updated" data-updated="2026-12-23T17:05:00Z">23 Dec 2026, 10:05 PM PKT</strong></span>
+            <button type="button" class="footer-update-btn" id="footer-check-updates-btn">Check for Updates</button>
+            <span id="footer-update-status" class="footer-update-status" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+        <div class="footer-links">
+          <a href="index.html">Home</a>
+          <a href="features.html">Features</a>
+          <a href="downloads.html">Downloads</a>
+          <a href="plans.html">Plans</a>
+          <a href="guide.html">User Guide</a>
+          <a href="contact.html">Contact</a>
+          <a href="https://github.com/sbraille/sbraille.github.io" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <button type="button" class="theme-toggle" id="theme-toggle-btn">Switch to Light Theme</button>
+        </div>
+      </div>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>

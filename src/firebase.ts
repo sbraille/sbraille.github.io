@@ -1,10 +1,37 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import {
+  initializeFirestore,
+  getFirestore,
+  doc,
+  getDocFromServer,
+  type Firestore,
+} from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
+const hasValidFirebaseConfig = Boolean(
+  firebaseConfig.projectId &&
+    firebaseConfig.apiKey &&
+    firebaseConfig.firestoreDatabaseId
+);
+
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+function createFirestoreInstance(): Firestore {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalAutoDetectLongPolling: true,
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db = createFirestoreInstance();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -71,17 +98,57 @@ export async function signOutFromCloudSync(): Promise<void> {
 }
 
 let connectionCheckStarted = false;
+let onlineRetryRegistered = false;
 
 export async function testFirestoreConnection(): Promise<void> {
+  if (typeof window === 'undefined') return;
+
+  if (!hasValidFirebaseConfig) {
+    console.error('Please check your Firebase configuration.');
+    return;
+  }
+
+  if (!navigator.onLine) {
+    if (!onlineRetryRegistered) {
+      onlineRetryRegistered = true;
+      window.addEventListener(
+        'online',
+        () => {
+          onlineRetryRegistered = false;
+          connectionCheckStarted = false;
+          void testFirestoreConnection();
+        },
+        { once: true }
+      );
+    }
+    return;
+  }
+
   if (connectionCheckStarted) return;
   connectionCheckStarted = true;
+
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+      console.warn(
+        'Cloud Firestore is temporarily unreachable; SBraille will operate in offline mode until connected.'
+      );
+      connectionCheckStarted = false;
+      if (!onlineRetryRegistered) {
+        onlineRetryRegistered = true;
+        window.addEventListener(
+          'online',
+          () => {
+            onlineRetryRegistered = false;
+            connectionCheckStarted = false;
+            void testFirestoreConnection();
+          },
+          { once: true }
+        );
+      }
     }
   }
 }
 
-testFirestoreConnection();
+void testFirestoreConnection();

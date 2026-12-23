@@ -4,80 +4,81 @@
   var APP_URL = "https://ais-pre-e4cqysxmsd7opizot36qx3-370675377750.asia-east1.run.app/";
   var SITE_URL = "https://sbraille.github.io/";
   var WHATSAPP_NUMBER = "923005155202";
+  var SUPPORT_EMAIL = "rjssz@live.com";
+  var ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
   var INSTALL_DATA = {
     braille: {
       title: "BrailleNote Touch Plus, Braille Sense 6 & Standalone Displays",
-      note: "Built-in browsers like KeyWeb hide automatic install banners — use Google Chrome or Edge for Home screen install.",
+      note: "Built-in browsers like KeyWeb hide automatic install banners — use the Android APK or Google Chrome for full offline use.",
       steps: [
-        "Copy the SBraille link using the button below.",
-        "Open Google Chrome (BrailleNote Touch / Touch Plus, Braille Sense 6, APH Monarch) or Microsoft Edge (ElBraille 40/14, InsideOne+).",
-        "Paste the link into the address bar and press Enter.",
-        "Open the browser menu (More options / three dots) and choose \"Add to Home screen\" or \"Install app\".",
-        "If KeyWeb or your viewer blocks Home screen icons, download the Universal Launcher (.html) below or tap \"Save Offline Cache\" inside SBraille."
+        "Download SBraille-1.0.0-Android.apk from the Direct Downloads section above, or copy the web link below.",
+        "To install the APK on BrailleNote Touch Plus or Braille Sense 6, open the downloaded file and allow \"Install unknown apps\" once.",
+        "For browser install, open Google Chrome (BrailleNote / Braille Sense / APH Monarch) or Microsoft Edge (ElBraille / InsideOne+), paste the link, and select \"Install app\" or \"Add to Home screen\".",
+        "If KeyWeb blocks Home screen icons, download the Universal Launcher (.html) below."
       ],
       image: "assets/android.jpg",
-      alt: "SBraille running on a mobile Braille device with clear high-contrast tactile interface",
+      alt: "SBraille running on a mobile Braille device with high-contrast tactile controls",
       shortcut: null
     },
     android: {
       title: "Android Phones & Tablets (TalkBack 8–17)",
-      note: "Works cleanly with Google Chrome, Microsoft Edge, Samsung Internet, and Firefox.",
+      note: "Recommended: install the standalone Android APK for full offline tables, welcome audio, and home-screen shortcut.",
       steps: [
-        "Launch SBraille in Google Chrome, Edge, or Samsung Internet on your Android phone or tablet.",
-        "Tap \"Install App\" in the SBraille header, or open the browser menu (⋮).",
-        "Select \"Install app\" or \"Add to Home screen\" and confirm.",
-        "Open SBraille straight from your Home screen or app drawer — ready offline with welcome voices."
+        "Double-tap \"Download Android (.apk)\" in the Direct Downloads section above.",
+        "Open your finished download from Notifications or the Files app.",
+        "If Android prompts about unknown apps, choose Settings, switch \"Allow from this source\" On, go back, and double-tap Install.",
+        "Open SBraille from your app drawer. Every editor, menu, and dialog works natively with TalkBack and Braille Screen Input."
       ],
       image: "assets/android.jpg",
-      alt: "SBraille displayed on an Android phone with Perkins-style touch entry",
+      alt: "SBraille displayed on an Android phone with TalkBack accessibility",
       shortcut: null
     },
     ios: {
       title: "iPhone & iPad (Safari + VoiceOver)",
-      note: "Full VoiceOver and Braille Screen Input (BSI) compatibility.",
+      note: "Full VoiceOver and Braille Screen Input (BSI) support — free official offline install through Safari.",
       steps: [
-        "Open SBraille in Apple Safari on your iPhone or iPad.",
-        "Tap the Share button (square with upward arrow) in the Safari toolbar.",
+        "Open sbraille.github.io or the SBraille Web App in Apple Safari.",
+        "Double-tap the Share button in the Safari toolbar.",
         "Swipe down and double-tap \"Add to Home Screen\".",
-        "Tap \"Add\" in the top-right corner to launch SBraille full-screen offline."
+        "Double-tap \"Add\" in the top-right corner to launch SBraille full-screen offline."
       ],
       image: "assets/apple.jpg",
-      alt: "SBraille open on Apple iPhone and iPad with VoiceOver support",
+      alt: "SBraille open on iPhone and iPad with VoiceOver support",
       shortcut: null
     },
     windows: {
       title: "Windows 10 & 11 (NVDA, JAWS, Narrator & ElBraille)",
-      note: "Adds a standalone Start Menu and Desktop app with zero browser clutter.",
+      note: "Recommended: install SBraille-nsis-1.0.0-Windows.exe for an accessible setup wizard plus Desktop and Start Menu shortcuts.",
       steps: [
-        "Open SBraille in Microsoft Edge or Google Chrome on Windows.",
-        "Click the Install icon in the right side of the address bar, or open menu → Apps → \"Install SBraille\".",
-        "Pin SBraille to your Taskbar or Desktop for instant offline launching.",
-        "Or download the ready-made Windows launcher shortcut (.url) or Universal Launcher (.html) below."
+        "Download SBraille-nsis-1.0.0-Windows.exe (Setup) or SBraille-portable-1.0.0-Windows.exe (no install needed) above.",
+        "Run the installer — every wizard screen is keyboard and screen-reader accessible with NVDA, JAWS, and Narrator.",
+        "If Windows SmartScreen shows an unsigned-app warning once, select \"More info\", then \"Run anyway\".",
+        "Launch SBraille from your Desktop or Start Menu shortcut. Chromium accessibility is forced on automatically."
       ],
       image: "assets/windows.jpg",
-      alt: "SBraille open on Windows desktop with Perkins keyboard support",
+      alt: "SBraille running on Windows desktop with Perkins keyboard support",
       shortcut: "windows"
     },
     macos: {
       title: "macOS (Safari 17+, Chrome & Edge)",
-      note: "Adds SBraille directly to your Mac Dock with VoiceOver.",
+      note: "Adds SBraille directly to your Mac Dock with VoiceOver support.",
       steps: [
-        "In Safari (macOS Sonoma or newer): click File → \"Add to Dock…\" in the top menu bar.",
-        "In Chrome or Edge: click the Install icon in the address bar or menu → Apps → \"Install SBraille\".",
-        "Or download the macOS launcher shortcut (.webloc) below to keep on your Desktop."
+        "In Safari (macOS Sonoma or newer): click File, then \"Add to Dock…\" in the top menu bar.",
+        "In Chrome or Edge: choose menu, then Apps, then \"Install SBraille\".",
+        "Or download the macOS launcher shortcut (.webloc) below for your Desktop."
       ],
       image: "assets/apple.jpg",
-      alt: "SBraille running on macOS with crisp high-contrast layout",
+      alt: "SBraille running on macOS with high-contrast layout",
       shortcut: "mac"
     },
     chromeos: {
-      title: "Chromebook & Linux (ChromeVox & Orca)",
-      note: "Installs directly to your App Launcher with offline tables and audio packs.",
+      title: "Linux & Chromebook (Orca & ChromeVox)",
+      note: "Standalone Linux .AppImage and .deb packages are ready in Direct Downloads above, plus browser install for ChromeOS.",
       steps: [
-        "Open SBraille in Chrome, Brave, or Edge.",
-        "Click the Install icon in the address bar, or open menu → Apps → \"Install SBraille\".",
-        "On Linux desktop, you can also download the SBraille.desktop launcher below."
+        "On Ubuntu/Debian Linux, download and install SBraille-1.0.0-Linux.deb for an automatic Applications menu shortcut.",
+        "On any Linux distribution, download SBraille-1.0.0-Linux.AppImage, make it executable, and run it.",
+        "On Chromebook, open SBraille in Chrome and choose \"Install SBraille\" from the address bar or menu."
       ],
       image: "assets/windows.jpg",
       alt: "SBraille running cleanly on a desktop workstation",
@@ -143,6 +144,81 @@
     }
   }
 
+  // Mobile Navigation Drawer (Accessible Keyboard + Screen Reader)
+  var menuBtn = document.getElementById("mobile-menu-btn");
+  var mobileNav = document.getElementById("mobile-nav");
+  if (menuBtn && mobileNav) {
+    var setMobileOpen = function (open) {
+      mobileNav.hidden = !open;
+      menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      menuBtn.textContent = open ? "Close Menu" : "Menu";
+      if (open) {
+        var firstLink = mobileNav.querySelector("a");
+        if (firstLink) firstLink.focus();
+      }
+    };
+    menuBtn.addEventListener("click", function () {
+      setMobileOpen(mobileNav.hidden);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !mobileNav.hidden) {
+        setMobileOpen(false);
+        menuBtn.focus();
+      }
+    });
+    document.addEventListener("click", function (e) {
+      if (!mobileNav.hidden && !mobileNav.contains(e.target) && !menuBtn.contains(e.target)) {
+        setMobileOpen(false);
+      }
+    });
+  }
+
+  // Generic Accessible Tabs Helper (Arrow keys, Home/End, ARIA selected)
+  function setupTabs(tablistSelector, onSelect) {
+    var tablist = document.querySelector(tablistSelector);
+    if (!tablist) return;
+    var tabs = Array.prototype.slice.call(tablist.querySelectorAll("[role='tab']"));
+    tabs.forEach(function (tab, idx) {
+      tab.addEventListener("click", function () {
+        tabs.forEach(function (t) {
+          t.setAttribute("aria-selected", t === tab ? "true" : "false");
+          t.tabIndex = t === tab ? 0 : -1;
+        });
+        onSelect(tab);
+      });
+      tab.addEventListener("keydown", function (e) {
+        var nextIdx = -1;
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+          nextIdx = (idx + 1) % tabs.length;
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+          nextIdx = (idx - 1 + tabs.length) % tabs.length;
+        } else if (e.key === "Home") {
+          nextIdx = 0;
+        } else if (e.key === "End") {
+          nextIdx = tabs.length - 1;
+        }
+        if (nextIdx >= 0) {
+          e.preventDefault();
+          tabs[nextIdx].focus();
+          tabs[nextIdx].click();
+        }
+      });
+    });
+  }
+
+  // Keep only one audio or video element playing at once for screen-reader clarity
+  var mediaEls = Array.prototype.slice.call(document.querySelectorAll("audio, video"));
+  mediaEls.forEach(function (el) {
+    el.addEventListener("play", function () {
+      mediaEls.forEach(function (other) {
+        if (other !== el && !other.paused) {
+          other.pause();
+        }
+      });
+    });
+  });
+
+  // Downloads Page: Platform Detection & Setup Hub
   function detectVisitorPlatform() {
     var ua = navigator.userAgent || "";
     if (/BrailleNote|KeyWeb|TouchPlus|BrailleSense|Polaris|ElBraille|InsideOne|Monarch|Eurobraille|b\.note/i.test(ua)) {
@@ -166,11 +242,11 @@
     if (/Linux/i.test(ua)) {
       return { id: "chromeos", label: "Linux" };
     }
-    return { id: "braille", label: "BrailleNote & Displays" };
+    return { id: "windows", label: "Windows" };
   }
 
   function renderInstaller(platformId) {
-    var data = INSTALL_DATA[platformId] || INSTALL_DATA.braille;
+    var data = INSTALL_DATA[platformId] || INSTALL_DATA.windows;
     var titleEl = document.getElementById("installer-title");
     var noteEl = document.getElementById("installer-note");
     var stepsEl = document.getElementById("installer-steps");
@@ -234,178 +310,34 @@
     });
   }
 
-  function setupTabs(tablistSelector, onSelect) {
-    var tablist = document.querySelector(tablistSelector);
-    if (!tablist) return;
-    var tabs = Array.prototype.slice.call(tablist.querySelectorAll("[role='tab']"));
-    tabs.forEach(function (tab, idx) {
-      tab.addEventListener("click", function () {
-        tabs.forEach(function (t) {
-          t.setAttribute("aria-selected", t === tab ? "true" : "false");
-          t.tabIndex = t === tab ? 0 : -1;
-        });
-        onSelect(tab);
-      });
-      tab.addEventListener("keydown", function (e) {
-        var nextIdx = -1;
-        if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-          nextIdx = (idx + 1) % tabs.length;
-        } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-          nextIdx = (idx - 1 + tabs.length) % tabs.length;
-        } else if (e.key === "Home") {
-          nextIdx = 0;
-        } else if (e.key === "End") {
-          nextIdx = tabs.length - 1;
-        }
-        if (nextIdx >= 0) {
-          e.preventDefault();
-          tabs[nextIdx].focus();
-          tabs[nextIdx].click();
-        }
-      });
+  if (document.getElementById("installer-tabs")) {
+    setupTabs("#installer-tabs", function (tab) {
+      var id = tab.dataset.platform || "windows";
+      renderInstaller(id);
+      announce("Showing install instructions for " + tab.textContent.trim());
     });
-  }
-
-  // Keep only one audio or video element playing at once for TalkBack clarity
-  var mediaEls = Array.prototype.slice.call(document.querySelectorAll("audio, video"));
-  mediaEls.forEach(function (el) {
-    el.addEventListener("play", function () {
-      mediaEls.forEach(function (other) {
-        if (other !== el && !other.paused) {
-          other.pause();
-        }
-      });
-    });
-  });
-
-  // Tabs
-  setupTabs("#installer-tabs", function (tab) {
-    var id = tab.dataset.platform || "braille";
-    renderInstaller(id);
-    announce("Showing install instructions for " + tab.textContent.trim());
-  });
-
-  setupTabs("#pricing-tabs", function (tab) {
-    var target = tab.dataset.pricing;
-    ["panel-annual", "panel-payg"].forEach(function (pid) {
-      var el = document.getElementById(pid);
-      if (el) el.hidden = pid !== target;
-    });
-    announce("Showing " + tab.textContent.trim());
-  });
-
-  setupTabs("#hardware-tabs", function (tab) {
-    var target = tab.dataset.panel;
-    ["panel-displays", "panel-embossers", "panel-notetakers"].forEach(function (pid) {
-      var el = document.getElementById(pid);
-      if (el) el.hidden = pid !== target;
-    });
-    filterHardwareTables();
-    announce("Showing " + tab.textContent.trim());
-  });
-
-  setupTabs("#changelog-tabs", function (tab) {
-    var filter = tab.dataset.filter || "all";
-    var items = document.querySelectorAll(".entry-item");
-    items.forEach(function (item) {
-      var cat = item.dataset.category;
-      item.hidden = filter !== "all" && cat !== filter;
-    });
-    var blocks = document.querySelectorAll(".release-block");
-    blocks.forEach(function (block) {
-      var visibleCount = block.querySelectorAll(".entry-item:not([hidden])").length;
-      block.hidden = visibleCount === 0;
-    });
-    announce("Filtered updates to " + tab.textContent.trim());
-  });
-
-  // Pricing Calculator
-  function formatPkr(amount) {
-    return "PKR " + Math.round(amount).toLocaleString("en-US");
-  }
-
-  function updateCalculator() {
-    var planSelect = document.getElementById("calc-plan");
-    var seatsInput = document.getElementById("calc-seats");
-    var firstEl = document.getElementById("calc-first-year");
-    var renewalEl = document.getElementById("calc-renewal");
-    var waBtn = document.getElementById("calc-whatsapp-btn");
-    if (!planSelect || !seatsInput) return;
-
-    var plan = PLANS[planSelect.value] || PLANS["ngo-plan"];
-    var seats = Math.max(1, Math.min(200, Math.floor(Number(seatsInput.value) || 1)));
-    var extraSeats = Math.max(0, seats - 1);
-    var firstYear = plan.base + extraSeats * plan.extra;
-    var renewal = Math.round(firstYear * 0.5);
-
-    if (firstEl) firstEl.textContent = formatPkr(firstYear);
-    if (renewalEl) renewalEl.textContent = formatPkr(renewal);
-    if (waBtn) {
-      var msg =
-        "Assalam-o-Alaikum, I would like to activate the SBraille " +
-        plan.name +
-        " for " +
-        seats +
-        (seats === 1 ? " seat" : " seats") +
-        " (First year: " +
-        formatPkr(firstYear) +
-        ", Renewal: " +
-        formatPkr(renewal) +
-        "/yr). My SBraille username is: ";
-      waBtn.href = "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(msg);
+    var detected = detectVisitorPlatform();
+    var detectedLine = document.getElementById("detected-device-line");
+    if (detectedLine) {
+      detectedLine.textContent = "Detected device: " + detected.label + " — matching steps selected below.";
     }
-  }
-
-  var planSelectEl = document.getElementById("calc-plan");
-  var seatsInputEl = document.getElementById("calc-seats");
-  if (planSelectEl) planSelectEl.addEventListener("change", updateCalculator);
-  if (seatsInputEl) seatsInputEl.addEventListener("input", updateCalculator);
-  updateCalculator();
-
-  // Hardware live search
-  function filterHardwareTables() {
-    var input = document.getElementById("hardware-search");
-    var status = document.getElementById("hardware-search-status");
-    if (!input) return;
-    var query = input.value.trim().toLowerCase();
-    var activePanel = null;
-    ["panel-displays", "panel-embossers", "panel-notetakers"].forEach(function (pid) {
-      var el = document.getElementById(pid);
-      if (el && !el.hidden) activePanel = el;
-    });
-    if (!activePanel) return;
-
-    var rows = Array.prototype.slice.call(activePanel.querySelectorAll("tbody tr"));
-    var shown = 0;
-    rows.forEach(function (row) {
-      var match = !query || row.textContent.toLowerCase().indexOf(query) !== -1;
-      row.hidden = !match;
-      if (match) shown++;
-    });
-
-    if (status) {
-      status.textContent = query
-        ? shown === 0
-          ? "No rows match \"" + input.value.trim() + "\" in this tab. Try another tab or clear the search."
-          : "Showing " + shown + " matching row" + (shown === 1 ? "" : "s") + " for \"" + input.value.trim() + "\"."
-        : "";
+    var initialTab = document.querySelector("#installer-tabs [data-platform='" + detected.id + "']");
+    if (initialTab) {
+      var allInstallTabs = Array.prototype.slice.call(document.querySelectorAll("#installer-tabs [role='tab']"));
+      allInstallTabs.forEach(function (t) {
+        t.setAttribute("aria-selected", t === initialTab ? "true" : "false");
+        t.tabIndex = t === initialTab ? 0 : -1;
+      });
     }
+    renderInstaller(detected.id);
+    renderReadinessChecks();
   }
 
-  var searchInput = document.getElementById("hardware-search");
-  if (searchInput) {
-    searchInput.addEventListener("input", filterHardwareTables);
-  }
-
-  // Installer Buttons
+  // Installer utility buttons
   var copyBtn = document.getElementById("copy-app-link-btn");
   if (copyBtn) {
     copyBtn.addEventListener("click", function () {
-      copyText(
-        APP_URL,
-        "SBraille link copied. Open Chrome or Edge and paste to install.",
-        "Open in Chrome: " + APP_URL
-      );
+      copyText(APP_URL, "SBraille link copied. Open Chrome or Edge and paste to install.", "Open in Chrome: " + APP_URL);
     });
   }
 
@@ -448,9 +380,7 @@
         var webloc =
           "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
           "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n" +
-          "<plist version=\"1.0\"><dict><key>URL</key><string>" +
-          APP_URL +
-          "</string></dict></plist>\n";
+          "<plist version=\"1.0\"><dict><key>URL</key><string>" + APP_URL + "</string></dict></plist>\n";
         downloadFile(webloc, "SBraille_Mac_Launcher.webloc", "application/xml");
         if (statusEl) statusEl.textContent = "Downloaded SBraille_Mac_Launcher.webloc.";
         announce("Downloaded Mac launcher shortcut.");
@@ -471,7 +401,179 @@
     });
   }
 
-  // Theme Toggle
+  // Plans Page Tabs & Calculator
+  setupTabs("#pricing-tabs", function (tab) {
+    var target = tab.dataset.pricing;
+    ["panel-annual", "panel-payg"].forEach(function (pid) {
+      var el = document.getElementById(pid);
+      if (el) el.hidden = pid !== target;
+    });
+    announce("Showing " + tab.textContent.trim());
+  });
+
+  function formatPkr(amount) {
+    return "PKR " + Math.round(amount).toLocaleString("en-US");
+  }
+
+  function updateCalculator() {
+    var planSelect = document.getElementById("calc-plan");
+    var seatsInput = document.getElementById("calc-seats");
+    var firstEl = document.getElementById("calc-first-year");
+    var renewalEl = document.getElementById("calc-renewal");
+    var waBtn = document.getElementById("calc-whatsapp-btn");
+    if (!planSelect || !seatsInput) return;
+
+    var plan = PLANS[planSelect.value] || PLANS["ngo-plan"];
+    var seats = Math.max(1, Math.min(200, Math.floor(Number(seatsInput.value) || 1)));
+    var extraSeats = Math.max(0, seats - 1);
+    var firstYear = plan.base + extraSeats * plan.extra;
+    var renewal = Math.round(firstYear * 0.5);
+
+    if (firstEl) firstEl.textContent = formatPkr(firstYear);
+    if (renewalEl) renewalEl.textContent = formatPkr(renewal);
+    if (waBtn) {
+      var msg =
+        "Assalam-o-Alaikum, I would like to activate the SBraille " +
+        plan.name +
+        " for " +
+        seats +
+        (seats === 1 ? " seat" : " seats") +
+        " (First year: " +
+        formatPkr(firstYear) +
+        ", Renewal: " +
+        formatPkr(renewal) +
+        "/yr). My SBraille username is: ";
+      waBtn.href = "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(msg);
+    }
+  }
+
+  var planSelectEl = document.getElementById("calc-plan");
+  var seatsInputEl = document.getElementById("calc-seats");
+  if (planSelectEl) planSelectEl.addEventListener("change", updateCalculator);
+  if (seatsInputEl) seatsInputEl.addEventListener("input", updateCalculator);
+  updateCalculator();
+
+  // Hardware Directory Tabs & Live Search
+  function filterHardwareTables() {
+    var input = document.getElementById("hardware-search");
+    var status = document.getElementById("hardware-search-status");
+    if (!input) return;
+    var query = input.value.trim().toLowerCase();
+    var activePanel = null;
+    ["panel-displays", "panel-embossers", "panel-notetakers"].forEach(function (pid) {
+      var el = document.getElementById(pid);
+      if (el && !el.hidden) activePanel = el;
+    });
+    if (!activePanel) return;
+
+    var rows = Array.prototype.slice.call(activePanel.querySelectorAll("tbody tr"));
+    var shown = 0;
+    rows.forEach(function (row) {
+      var match = !query || row.textContent.toLowerCase().indexOf(query) !== -1;
+      row.hidden = !match;
+      if (match) shown++;
+    });
+
+    if (status) {
+      status.textContent = query
+        ? shown === 0
+          ? "No rows match \"" + input.value.trim() + "\" in this tab. Try another tab or clear the search."
+          : "Showing " + shown + " matching row" + (shown === 1 ? "" : "s") + " for \"" + input.value.trim() + "\"."
+        : "";
+    }
+  }
+
+  setupTabs("#hardware-tabs", function (tab) {
+    var target = tab.dataset.panel;
+    ["panel-displays", "panel-embossers", "panel-notetakers"].forEach(function (pid) {
+      var el = document.getElementById(pid);
+      if (el) el.hidden = pid !== target;
+    });
+    filterHardwareTables();
+    announce("Showing " + tab.textContent.trim());
+  });
+
+  var searchInput = document.getElementById("hardware-search");
+  if (searchInput) {
+    searchInput.addEventListener("input", filterHardwareTables);
+  }
+
+  // Features Page Release Notes Filter
+  setupTabs("#changelog-tabs", function (tab) {
+    var filter = tab.dataset.filter || "all";
+    var items = document.querySelectorAll(".entry-item");
+    items.forEach(function (item) {
+      var cat = item.dataset.category;
+      item.hidden = filter !== "all" && cat !== filter;
+    });
+    var blocks = document.querySelectorAll(".release-block");
+    blocks.forEach(function (block) {
+      var visibleCount = block.querySelectorAll(".entry-item:not([hidden])").length;
+      block.hidden = visibleCount === 0;
+    });
+    announce("Filtered updates to " + tab.textContent.trim());
+  });
+
+  // Contact Page Validated Form (builds real Email or WhatsApp message)
+  var contactForm = document.getElementById("contact-form");
+  if (contactForm) {
+    var contactStatus = document.getElementById("contact-form-status");
+    var setContactStatus = function (msg, isError) {
+      if (!contactStatus) return;
+      contactStatus.textContent = msg;
+      contactStatus.className = "auth-status " + (isError ? "auth-status-err" : "auth-status-ok");
+      announce(msg);
+    };
+
+    var buildContactMessage = function () {
+      var name = (document.getElementById("contact-name").value || "").trim();
+      var email = (document.getElementById("contact-email").value || "").trim();
+      var topic = (document.getElementById("contact-topic").value || "General Support").trim();
+      var msg = (document.getElementById("contact-message").value || "").trim();
+
+      if (!name || !email || !msg) {
+        setContactStatus("Please fill in your name, email address, and message.", true);
+        return null;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setContactStatus("Please enter a valid email address.", true);
+        return null;
+      }
+      return { name: name, email: email, topic: topic, msg: msg };
+    };
+
+    contactForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var data = buildContactMessage();
+      if (!data) return;
+      var subject = "SBraille " + data.topic + " — " + data.name;
+      var body = "Name: " + data.name + "\nEmail: " + data.email + "\nTopic: " + data.topic + "\n\n" + data.msg;
+      window.location.href =
+        "mailto:" + SUPPORT_EMAIL + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+      setContactStatus("Opening your email app with your message addressed to " + SUPPORT_EMAIL + ".", false);
+    });
+
+    var contactWaBtn = document.getElementById("contact-whatsapp-btn");
+    if (contactWaBtn) {
+      contactWaBtn.addEventListener("click", function () {
+        var data = buildContactMessage();
+        if (!data) return;
+        var text =
+          "Assalam-o-Alaikum, I am " + data.name + " (" + data.email + ").\nTopic: " + data.topic + "\n\n" + data.msg;
+        var waUrl = "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(text);
+        var a = document.createElement("a");
+        a.href = waUrl;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setContactStatus("Opening WhatsApp with your message ready to send to +92 300 5155202.", false);
+      });
+    }
+  }
+
+  // Theme Toggle (Shared across every page)
   var themeBtn = document.getElementById("theme-toggle-btn");
   if (themeBtn) {
     var saved = null;
@@ -494,24 +596,7 @@
     });
   }
 
-  // Auto-select visitor's platform tab on load
-  var detected = detectVisitorPlatform();
-  var detectedLine = document.getElementById("detected-device-line");
-  if (detectedLine) {
-    detectedLine.textContent = "Detected device: " + detected.label + " — showing matching install steps below.";
-  }
-  var initialTab = document.querySelector("#installer-tabs [data-platform='" + detected.id + "']");
-  if (initialTab) {
-    var allInstallTabs = Array.prototype.slice.call(document.querySelectorAll("#installer-tabs [role='tab']"));
-    allInstallTabs.forEach(function (t) {
-      t.setAttribute("aria-selected", t === initialTab ? "true" : "false");
-      t.tabIndex = t === initialTab ? 0 : -1;
-    });
-  }
-  renderInstaller(detected.id);
-  renderReadinessChecks();
-
-  // Dynamic footer copyright year, last-updated date/time, and Check for Updates button
+  // Two-line copyright year, last-updated time/date, and Check for Updates (Every page)
   var yearEl = document.getElementById("footer-year");
   if (yearEl) {
     yearEl.textContent = String(new Date().getFullYear());
@@ -519,7 +604,7 @@
 
   function formatFooterPKT(dateInput) {
     var d = dateInput instanceof Date ? dateInput : new Date(dateInput);
-    if (isNaN(d.getTime())) return "23 Dec 2026, 07:11 PM PKT";
+    if (isNaN(d.getTime())) return "23 Dec 2026, 09:05 PM PKT";
     try {
       var parts = new Intl.DateTimeFormat("en-GB", {
         timeZone: "Asia/Karachi",
@@ -599,317 +684,373 @@
     });
   }
 
-  // 1. Direct welcome message auto-play (just like AI Studio home)
+  // Home Page: Direct Welcome Voice Auto-Play
   var welcomeAudio = document.getElementById("welcome-autoplay-audio");
   var welcomePlayed = false;
-  function tryPlayWelcome() {
-    if (!welcomeAudio || welcomePlayed) return;
-    var p = welcomeAudio.play();
-    if (p && typeof p.then === "function") {
-      p.then(function () {
+  if (welcomeAudio) {
+    var tryPlayWelcome = function () {
+      if (welcomePlayed) return;
+      var p = welcomeAudio.play();
+      if (p && typeof p.then === "function") {
+        p.then(function () {
+          welcomePlayed = true;
+        }).catch(function () {
+          var resumeOnce = function () {
+            if (welcomePlayed) return;
+            welcomeAudio.play().then(function () {
+              welcomePlayed = true;
+            }).catch(function () {});
+            document.removeEventListener("pointerdown", resumeOnce);
+            document.removeEventListener("keydown", resumeOnce);
+            document.removeEventListener("touchstart", resumeOnce);
+          };
+          document.addEventListener("pointerdown", resumeOnce, { once: true });
+          document.addEventListener("keydown", resumeOnce, { once: true });
+          document.addEventListener("touchstart", resumeOnce, { once: true });
+        });
+      } else {
         welcomePlayed = true;
-      }).catch(function () {
-        // Browser blocked unmuted autoplay — trigger on the very first user gesture
-        var resumeOnce = function () {
-          if (welcomePlayed) return;
-          welcomeAudio.play().then(function () {
-            welcomePlayed = true;
-          }).catch(function () {});
-          document.removeEventListener("pointerdown", resumeOnce);
-          document.removeEventListener("keydown", resumeOnce);
-          document.removeEventListener("touchstart", resumeOnce);
-        };
-        document.addEventListener("pointerdown", resumeOnce, { once: true });
-        document.addEventListener("keydown", resumeOnce, { once: true });
-        document.addEventListener("touchstart", resumeOnce, { once: true });
-      });
-    } else {
-      welcomePlayed = true;
-    }
+      }
+    };
+    tryPlayWelcome();
   }
-  tryPlayWelcome();
 
-  // 2. Integrated Live Sign In / Sign Up Panel (talks directly to SBraille cloud backend)
-  var API_BASE = APP_URL.replace(/\/$/, "");
-  var AUTH_STORAGE_KEY = "sbraille_github_home_session_v1";
-  var challengeToken = "";
-  var pendingVerifyIdentifier = "";
-
+  // Home Page: Integrated Live Sign In / Sign Up + Daily Online Verification
   var authFormsView = document.getElementById("auth-forms-view");
-  var authSignedInView = document.getElementById("auth-signed-in-view");
-  var authWelcomeUser = document.getElementById("auth-welcome-user");
-  var authUserMeta = document.getElementById("auth-user-meta");
-  var authFeedback = document.getElementById("auth-feedback");
-  var signInForm = document.getElementById("panel-signin");
-  var signUpForm = document.getElementById("panel-signup");
-  var verifyForm = document.getElementById("panel-verify");
+  if (authFormsView) {
+    var API_BASE = APP_URL.replace(/\/$/, "");
+    var AUTH_STORAGE_KEY = "sbraille_github_home_session_v1";
+    var DAILY_CHECK_KEY = "sbraille_github_last_daily_login_v1";
+    var challengeToken = "";
+    var pendingVerifyIdentifier = "";
 
-  function setAuthMessage(msg, kind) {
-    if (!authFeedback) return;
-    authFeedback.textContent = msg;
-    authFeedback.className = "auth-status" + (kind === "ok" ? " auth-status-ok" : kind === "err" ? " auth-status-err" : "");
-    if (msg) announce(msg);
-  }
+    var authSignedInView = document.getElementById("auth-signed-in-view");
+    var authWelcomeUser = document.getElementById("auth-welcome-user");
+    var authUserMeta = document.getElementById("auth-user-meta");
+    var authFeedback = document.getElementById("auth-feedback");
+    var signInForm = document.getElementById("panel-signin");
+    var signUpForm = document.getElementById("panel-signup");
+    var verifyForm = document.getElementById("panel-verify");
 
-  function showSignedIn(user, token) {
-    if (authFormsView) authFormsView.hidden = true;
-    if (authSignedInView) authSignedInView.hidden = false;
-    if (authWelcomeUser) {
-      authWelcomeUser.textContent = "Welcome back, " + (user.fullName || user.username || user.email) + "!";
-    }
-    if (authUserMeta) {
-      authUserMeta.textContent =
-        "@" + (user.username || "user") + " · " + (user.email || "") + (user.licensePlan ? " · " + user.licensePlan : " · Personal Account");
-    }
-    var autoCheck = document.getElementById("signin-auto");
+    var todayStamp = function () {
+      var d = new Date();
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    };
+
+    var markDailyVerified = function () {
+      try {
+        window.localStorage.setItem(DAILY_CHECK_KEY, JSON.stringify({ day: todayStamp(), at: Date.now() }));
+      } catch (e) {}
+    };
+
+    var isDailyCheckDue = function () {
+      try {
+        var raw = window.localStorage.getItem(DAILY_CHECK_KEY);
+        if (!raw) return true;
+        var parsed = JSON.parse(raw);
+        if (!parsed || parsed.day !== todayStamp()) return true;
+        return Date.now() - Number(parsed.at || 0) >= ONE_DAY_MS;
+      } catch (e) {
+        return true;
+      }
+    };
+
+    var setAuthMessage = function (msg, kind) {
+      if (!authFeedback) return;
+      authFeedback.textContent = msg;
+      authFeedback.className = "auth-status" + (kind === "ok" ? " auth-status-ok" : kind === "err" ? " auth-status-err" : "");
+      if (msg) announce(msg);
+    };
+
+    var showSignedIn = function (user, token, savePref) {
+      if (authFormsView) authFormsView.hidden = true;
+      if (authSignedInView) authSignedInView.hidden = false;
+      if (authWelcomeUser) {
+        authWelcomeUser.textContent = "Welcome back, " + (user.fullName || user.username || user.email) + "!";
+      }
+      if (authUserMeta) {
+        authUserMeta.textContent =
+          "@" + (user.username || "user") + " · " + (user.email || "") + (user.licensePlan ? " · " + user.licensePlan : " · Personal Account");
+      }
+      var autoCheck = document.getElementById("signin-auto");
+      var shouldRemember = typeof savePref === "boolean" ? savePref : (!autoCheck || autoCheck.checked);
+      try {
+        if (shouldRemember) {
+          window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ user: user, userToken: token, autoSignIn: true }));
+        } else {
+          window.localStorage.removeItem(AUTH_STORAGE_KEY);
+        }
+      } catch (e) {}
+    };
+
+    var showVerifyStep = function (identifier, codePreview, detailMsg) {
+      pendingVerifyIdentifier = identifier;
+      if (signInForm) signInForm.hidden = true;
+      if (signUpForm) signUpForm.hidden = true;
+      if (verifyForm) verifyForm.hidden = false;
+      var intro = document.getElementById("verify-intro");
+      if (intro && detailMsg) intro.textContent = detailMsg;
+      var previewEl = document.getElementById("verify-code-preview");
+      var codeInput = document.getElementById("verify-code-input");
+      if (previewEl) {
+        if (codePreview) {
+          previewEl.hidden = false;
+          previewEl.textContent = "Confirmation Code: " + codePreview;
+          if (codeInput) codeInput.value = String(codePreview);
+        } else {
+          previewEl.hidden = true;
+        }
+      }
+      if (codeInput) codeInput.focus();
+    };
+
+    var loadMathChallenge = function () {
+      var label = document.getElementById("signup-captcha-label");
+      if (!label) return;
+      label.textContent = "Math Challenge: loading…";
+      fetch(API_BASE + "/api/user/math-challenge", { cache: "no-store" })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (data && data.challengeToken && data.questionText) {
+            challengeToken = data.challengeToken;
+            label.textContent = "Math Challenge: " + data.questionText;
+          } else {
+            label.textContent = "Math Challenge (open SBraille app if unavailable)";
+          }
+        })
+        .catch(function () {
+          label.textContent = "Math Challenge unavailable offline — open SBraille app to sign up.";
+        });
+    };
+
+    // Restore session & perform automatic daily verification when online
     try {
-      if (!autoCheck || autoCheck.checked) {
-        window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ user: user, userToken: token }));
+      var savedAuthRaw = window.localStorage.getItem(AUTH_STORAGE_KEY);
+      if (savedAuthRaw) {
+        var parsedAuth = JSON.parse(savedAuthRaw);
+        if (parsedAuth && parsedAuth.user && parsedAuth.userToken) {
+          showSignedIn(parsedAuth.user, parsedAuth.userToken, parsedAuth.autoSignIn !== false);
+          if (navigator.onLine && isDailyCheckDue()) {
+            fetch(API_BASE + "/api/user/session-heartbeat", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userToken: parsedAuth.userToken, activeSecondsDelta: 0 })
+            })
+              .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
+              .then(function (res) {
+                if (res.ok && res.data && res.data.valid && res.data.user) {
+                  markDailyVerified();
+                  showSignedIn(res.data.user, parsedAuth.userToken, true);
+                } else if (res.status === 403 || res.status === 404) {
+                  window.localStorage.removeItem(AUTH_STORAGE_KEY);
+                  window.localStorage.removeItem(DAILY_CHECK_KEY);
+                  if (authSignedInView) authSignedInView.hidden = true;
+                  authFormsView.hidden = false;
+                  setAuthMessage((res.data && res.data.error) || "Please sign in again to continue.", "err");
+                }
+              })
+              .catch(function () {});
+          }
+        }
       }
     } catch (e) {}
-  }
 
-  function showVerifyStep(identifier, codePreview, detailMsg) {
-    pendingVerifyIdentifier = identifier;
-    if (signInForm) signInForm.hidden = true;
-    if (signUpForm) signUpForm.hidden = true;
-    if (verifyForm) verifyForm.hidden = false;
-    var intro = document.getElementById("verify-intro");
-    if (intro && detailMsg) intro.textContent = detailMsg;
-    var previewEl = document.getElementById("verify-code-preview");
-    var codeInput = document.getElementById("verify-code-input");
-    if (previewEl) {
-      if (codePreview) {
-        previewEl.hidden = false;
-        previewEl.textContent = "Confirmation Code: " + codePreview;
-        if (codeInput) codeInput.value = String(codePreview);
-      } else {
-        previewEl.hidden = true;
-      }
-    }
-    if (codeInput) codeInput.focus();
-  }
-
-  function loadMathChallenge() {
-    var label = document.getElementById("signup-captcha-label");
-    if (!label) return;
-    label.textContent = "Math Challenge: loading…";
-    fetch(API_BASE + "/api/user/math-challenge", { cache: "no-store" })
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        if (data && data.challengeToken && data.questionText) {
-          challengeToken = data.challengeToken;
-          label.textContent = "Math Challenge: " + data.questionText;
-        } else {
-          label.textContent = "Math Challenge (open SBraille app if unavailable)";
-        }
-      })
-      .catch(function () {
-        label.textContent = "Math Challenge unavailable offline — open SBraille app to sign up.";
-      });
-  }
-
-  // Restore saved session if present
-  try {
-    var savedAuthRaw = window.localStorage.getItem(AUTH_STORAGE_KEY);
-    if (savedAuthRaw) {
-      var parsedAuth = JSON.parse(savedAuthRaw);
-      if (parsedAuth && parsedAuth.user && parsedAuth.userToken) {
-        showSignedIn(parsedAuth.user, parsedAuth.userToken);
-      }
-    }
-  } catch (e) {}
-
-  setupTabs("#auth-tabs", function (tab) {
-    var mode = tab.dataset.auth;
-    setAuthMessage("", "");
-    if (verifyForm) verifyForm.hidden = true;
-    if (signInForm) signInForm.hidden = mode !== "signin";
-    if (signUpForm) signUpForm.hidden = mode !== "signup";
-    if (mode === "signup" && !challengeToken) {
-      loadMathChallenge();
-    }
-    announce("Switched to " + tab.textContent.trim());
-  });
-
-  var refreshCaptchaBtn = document.getElementById("refresh-captcha-btn");
-  if (refreshCaptchaBtn) refreshCaptchaBtn.addEventListener("click", loadMathChallenge);
-
-  var checkUsernameBtn = document.getElementById("check-username-btn");
-  if (checkUsernameBtn) {
-    checkUsernameBtn.addEventListener("click", function () {
-      var input = document.getElementById("signup-username");
-      var msgEl = document.getElementById("username-check-msg");
-      if (!input || !msgEl) return;
-      var val = input.value.trim();
-      if (!val) {
-        msgEl.textContent = "Type a username first.";
-        return;
-      }
-      msgEl.textContent = "Checking…";
-      fetch(API_BASE + "/api/user/check-username?username=" + encodeURIComponent(val))
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-          msgEl.textContent = data.message || (data.available ? "Available!" : "Already taken.");
-          announce(msgEl.textContent);
-        })
-        .catch(function () {
-          msgEl.textContent = "Could not check right now.";
-        });
-    });
-  }
-
-  if (signInForm) {
-    signInForm.addEventListener("submit", function (e) {
-      e.preventDefault();
-      var idVal = (document.getElementById("signin-identifier").value || "").trim();
-      var pwVal = document.getElementById("signin-password").value || "";
-      if (!idVal || !pwVal) {
-        setAuthMessage("Please enter both your username (or email) and password.", "err");
-        return;
-      }
-      var btn = document.getElementById("signin-submit-btn");
-      if (btn) { btn.disabled = true; btn.textContent = "Signing in…"; }
+    setupTabs("#auth-tabs", function (tab) {
+      var mode = tab.dataset.auth;
       setAuthMessage("", "");
-      fetch(API_BASE + "/api/user/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ usernameOrEmail: idVal, password: pwVal })
-      })
-        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
-        .then(function (res) {
-          if (btn) { btn.disabled = false; btn.textContent = "Sign In"; }
-          if (res.data && res.data.requiresEmailConfirmation) {
-            showVerifyStep(res.data.email || res.data.username || idVal, res.data.verificationCodePreview, res.data.error);
-            setAuthMessage(res.data.error || "Please confirm your email with the 6-digit code.", "err");
-            return;
-          }
-          if (!res.ok || !res.data.ok) {
-            setAuthMessage((res.data && res.data.error) || "Sign in failed. Please check your details.", "err");
-            return;
-          }
-          showSignedIn(res.data.user, res.data.userToken);
-          setAuthMessage("Signed in successfully.", "ok");
-        })
-        .catch(function () {
-          if (btn) { btn.disabled = false; btn.textContent = "Sign In"; }
-          setAuthMessage("Could not reach SBraille server right now. Use Open SBraille Web App to sign in directly.", "err");
-        });
-    });
-  }
-
-  if (signUpForm) {
-    signUpForm.addEventListener("submit", function (e) {
-      e.preventDefault();
-      var payload = {
-        fullName: (document.getElementById("signup-name").value || "").trim(),
-        username: (document.getElementById("signup-username").value || "").trim(),
-        email: (document.getElementById("signup-email").value || "").trim(),
-        countryCode: document.getElementById("signup-country-code").value || "+92",
-        whatsappNumber: (document.getElementById("signup-whatsapp").value || "").trim(),
-        password: document.getElementById("signup-password").value || "",
-        confirmPassword: document.getElementById("signup-confirm").value || "",
-        messageForShahid: (document.getElementById("signup-message").value || "").trim(),
-        challengeToken: challengeToken,
-        challengeAnswer: (document.getElementById("signup-captcha-answer").value || "").trim()
-      };
-      var btn = document.getElementById("signup-submit-btn");
-      if (btn) { btn.disabled = true; btn.textContent = "Creating account…"; }
-      setAuthMessage("", "");
-      fetch(API_BASE + "/api/user/signup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      })
-        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
-        .then(function (res) {
-          if (btn) { btn.disabled = false; btn.textContent = "Create Free Account"; }
-          if (res.data && res.data.newChallenge && res.data.newChallenge.challengeToken) {
-            challengeToken = res.data.newChallenge.challengeToken;
-            var label = document.getElementById("signup-captcha-label");
-            if (label) label.textContent = "Math Challenge: " + res.data.newChallenge.questionText;
-          }
-          if (!res.ok || !res.data.ok) {
-            setAuthMessage((res.data && res.data.error) || "Please check all required fields.", "err");
-            return;
-          }
-          showVerifyStep(
-            res.data.email || payload.email,
-            res.data.verificationCodePreview,
-            "Enter the 6-digit code sent to " + (res.data.email || payload.email) + " to activate your free account."
-          );
-          setAuthMessage("Account created! Please confirm your 6-digit code.", "ok");
-        })
-        .catch(function () {
-          if (btn) { btn.disabled = false; btn.textContent = "Create Free Account"; }
-          setAuthMessage("Could not reach SBraille server right now. Use Open SBraille Web App to sign up directly.", "err");
-        });
-    });
-  }
-
-  if (verifyForm) {
-    verifyForm.addEventListener("submit", function (e) {
-      e.preventDefault();
-      var code = (document.getElementById("verify-code-input").value || "").trim();
-      var btn = document.getElementById("verify-submit-btn");
-      if (btn) { btn.disabled = true; btn.textContent = "Confirming…"; }
-      fetch(API_BASE + "/api/user/confirm-email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ emailOrUsername: pendingVerifyIdentifier, verificationCode: code })
-      })
-        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
-        .then(function (res) {
-          if (btn) { btn.disabled = false; btn.textContent = "Confirm & Activate"; }
-          if (!res.ok || !res.data.ok) {
-            setAuthMessage((res.data && res.data.error) || "Invalid confirmation code.", "err");
-            return;
-          }
-          showSignedIn(res.data.user, res.data.userToken);
-          setAuthMessage("Email confirmed! Your SBraille account is active.", "ok");
-        })
-        .catch(function () {
-          if (btn) { btn.disabled = false; btn.textContent = "Confirm & Activate"; }
-          setAuthMessage("Could not confirm right now. Please try again.", "err");
-        });
-    });
-  }
-
-  var resendBtn = document.getElementById("verify-resend-btn");
-  if (resendBtn) {
-    resendBtn.addEventListener("click", function () {
-      if (!pendingVerifyIdentifier) return;
-      resendBtn.disabled = true;
-      fetch(API_BASE + "/api/user/resend-confirmation", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ emailOrUsername: pendingVerifyIdentifier })
-      })
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-          resendBtn.disabled = false;
-          if (data.verificationCodePreview) {
-            showVerifyStep(pendingVerifyIdentifier, data.verificationCodePreview, "New confirmation code ready.");
-          }
-          setAuthMessage(data.message || "Confirmation code resent.", "ok");
-        })
-        .catch(function () {
-          resendBtn.disabled = false;
-          setAuthMessage("Could not resend code right now.", "err");
-        });
-    });
-  }
-
-  var signOutBtn = document.getElementById("auth-signout-btn");
-  if (signOutBtn) {
-    signOutBtn.addEventListener("click", function () {
-      try { window.localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) {}
-      if (authSignedInView) authSignedInView.hidden = true;
-      if (authFormsView) authFormsView.hidden = false;
-      if (signInForm) signInForm.hidden = false;
-      if (signUpForm) signUpForm.hidden = true;
       if (verifyForm) verifyForm.hidden = true;
-      setAuthMessage("You have been signed out.", "ok");
+      if (signInForm) signInForm.hidden = mode !== "signin";
+      if (signUpForm) signUpForm.hidden = mode !== "signup";
+      if (mode === "signup" && !challengeToken) {
+        loadMathChallenge();
+      }
+      announce("Switched to " + tab.textContent.trim());
     });
+
+    var refreshCaptchaBtn = document.getElementById("refresh-captcha-btn");
+    if (refreshCaptchaBtn) refreshCaptchaBtn.addEventListener("click", loadMathChallenge);
+
+    var checkUsernameBtn = document.getElementById("check-username-btn");
+    if (checkUsernameBtn) {
+      checkUsernameBtn.addEventListener("click", function () {
+        var input = document.getElementById("signup-username");
+        var msgEl = document.getElementById("username-check-msg");
+        if (!input || !msgEl) return;
+        var val = input.value.trim();
+        if (!val) {
+          msgEl.textContent = "Type a username first.";
+          return;
+        }
+        msgEl.textContent = "Checking…";
+        fetch(API_BASE + "/api/user/check-username?username=" + encodeURIComponent(val))
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            msgEl.textContent = data.message || (data.available ? "Available!" : "Already taken.");
+            announce(msgEl.textContent);
+          })
+          .catch(function () {
+            msgEl.textContent = "Could not check right now.";
+          });
+      });
+    }
+
+    if (signInForm) {
+      signInForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var idVal = (document.getElementById("signin-identifier").value || "").trim();
+        var pwVal = document.getElementById("signin-password").value || "";
+        if (!idVal || !pwVal) {
+          setAuthMessage("Please enter both your username (or email) and password.", "err");
+          return;
+        }
+        var btn = document.getElementById("signin-submit-btn");
+        if (btn) { btn.disabled = true; btn.textContent = "Signing in…"; }
+        setAuthMessage("", "");
+        fetch(API_BASE + "/api/user/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ usernameOrEmail: idVal, password: pwVal })
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+          .then(function (res) {
+            if (btn) { btn.disabled = false; btn.textContent = "Sign In"; }
+            if (res.data && res.data.requiresEmailConfirmation) {
+              showVerifyStep(res.data.email || res.data.username || idVal, res.data.verificationCodePreview, res.data.error);
+              setAuthMessage(res.data.error || "Please confirm your email with the 6-digit code.", "err");
+              return;
+            }
+            if (!res.ok || !res.data.ok) {
+              setAuthMessage((res.data && res.data.error) || "Sign in failed. Please check your details.", "err");
+              return;
+            }
+            markDailyVerified();
+            showSignedIn(res.data.user, res.data.userToken);
+            setAuthMessage("Signed in successfully and verified for today.", "ok");
+          })
+          .catch(function () {
+            if (btn) { btn.disabled = false; btn.textContent = "Sign In"; }
+            setAuthMessage("Could not reach SBraille server right now. Use Launch App to sign in directly.", "err");
+          });
+      });
+    }
+
+    if (signUpForm) {
+      signUpForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var payload = {
+          fullName: (document.getElementById("signup-name").value || "").trim(),
+          username: (document.getElementById("signup-username").value || "").trim(),
+          email: (document.getElementById("signup-email").value || "").trim(),
+          countryCode: document.getElementById("signup-country-code").value || "+92",
+          whatsappNumber: (document.getElementById("signup-whatsapp").value || "").trim(),
+          password: document.getElementById("signup-password").value || "",
+          confirmPassword: document.getElementById("signup-confirm").value || "",
+          messageForShahid: (document.getElementById("signup-message").value || "").trim(),
+          challengeToken: challengeToken,
+          challengeAnswer: (document.getElementById("signup-captcha-answer").value || "").trim()
+        };
+        var btn = document.getElementById("signup-submit-btn");
+        if (btn) { btn.disabled = true; btn.textContent = "Creating account…"; }
+        setAuthMessage("", "");
+        fetch(API_BASE + "/api/user/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+          .then(function (res) {
+            if (btn) { btn.disabled = false; btn.textContent = "Create Free Account"; }
+            if (res.data && res.data.newChallenge && res.data.newChallenge.challengeToken) {
+              challengeToken = res.data.newChallenge.challengeToken;
+              var label = document.getElementById("signup-captcha-label");
+              if (label) label.textContent = "Math Challenge: " + res.data.newChallenge.questionText;
+            }
+            if (!res.ok || !res.data.ok) {
+              setAuthMessage((res.data && res.data.error) || "Please check all required fields.", "err");
+              return;
+            }
+            showVerifyStep(
+              res.data.email || payload.email,
+              res.data.verificationCodePreview,
+              "Enter the 6-digit code sent to " + (res.data.email || payload.email) + " to activate your free account."
+            );
+            setAuthMessage("Account created! Please confirm your 6-digit code.", "ok");
+          })
+          .catch(function () {
+            if (btn) { btn.disabled = false; btn.textContent = "Create Free Account"; }
+            setAuthMessage("Could not reach SBraille server right now. Use Launch App to sign up directly.", "err");
+          });
+      });
+    }
+
+    if (verifyForm) {
+      verifyForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var code = (document.getElementById("verify-code-input").value || "").trim();
+        var btn = document.getElementById("verify-submit-btn");
+        if (btn) { btn.disabled = true; btn.textContent = "Confirming…"; }
+        fetch(API_BASE + "/api/user/confirm-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ emailOrUsername: pendingVerifyIdentifier, verificationCode: code })
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+          .then(function (res) {
+            if (btn) { btn.disabled = false; btn.textContent = "Confirm & Activate"; }
+            if (!res.ok || !res.data.ok) {
+              setAuthMessage((res.data && res.data.error) || "Invalid confirmation code.", "err");
+              return;
+            }
+            markDailyVerified();
+            showSignedIn(res.data.user, res.data.userToken, true);
+            setAuthMessage("Email confirmed! Your SBraille account is active.", "ok");
+          })
+          .catch(function () {
+            if (btn) { btn.disabled = false; btn.textContent = "Confirm & Activate"; }
+            setAuthMessage("Could not confirm right now. Please try again.", "err");
+          });
+      });
+    }
+
+    var resendBtn = document.getElementById("verify-resend-btn");
+    if (resendBtn) {
+      resendBtn.addEventListener("click", function () {
+        if (!pendingVerifyIdentifier) return;
+        resendBtn.disabled = true;
+        fetch(API_BASE + "/api/user/resend-confirmation", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ emailOrUsername: pendingVerifyIdentifier })
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            resendBtn.disabled = false;
+            if (data.verificationCodePreview) {
+              showVerifyStep(pendingVerifyIdentifier, data.verificationCodePreview, "New confirmation code ready.");
+            }
+            setAuthMessage(data.message || "Confirmation code resent.", "ok");
+          })
+          .catch(function () {
+            resendBtn.disabled = false;
+            setAuthMessage("Could not resend code right now.", "err");
+          });
+      });
+    }
+
+    var signOutBtn = document.getElementById("auth-signout-btn");
+    if (signOutBtn) {
+      signOutBtn.addEventListener("click", function () {
+        try {
+          window.localStorage.removeItem(AUTH_STORAGE_KEY);
+          window.localStorage.removeItem(DAILY_CHECK_KEY);
+        } catch (e) {}
+        if (authSignedInView) authSignedInView.hidden = true;
+        authFormsView.hidden = false;
+        if (signInForm) signInForm.hidden = false;
+        if (signUpForm) signUpForm.hidden = true;
+        if (verifyForm) verifyForm.hidden = true;
+        setAuthMessage("You have been signed out.", "ok");
+      });
+    }
   }
 })();

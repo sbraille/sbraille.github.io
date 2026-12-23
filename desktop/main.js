@@ -7,6 +7,12 @@ const path = require('path');
 const CLOUD_API_ORIGIN = 'https://ais-pre-e4cqysxmsd7opizot36qx3-370675377750.asia-east1.run.app';
 const WWW_DIR = path.join(__dirname, 'www');
 
+// Ensure NVDA, JAWS, Narrator, Orca, and VoiceOver always receive the full accessibility tree
+app.commandLine.appendSwitch('force-renderer-accessibility');
+if (process.platform === 'win32') {
+  app.setAppUserModelId('io.github.sbraille.app');
+}
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -158,6 +164,32 @@ function createWindow(startUrl) {
     if (!url.startsWith('http://127.0.0.1')) {
       event.preventDefault();
       shell.openExternal(url).catch(() => {});
+    }
+  });
+
+  // Low-vision zoom & fullscreen keyboard shortcuts inside standalone desktop window
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    if ((input.control || input.meta) && (input.key === '=' || input.key === '+')) {
+      event.preventDefault();
+      const next = Math.min(3, mainWindow.webContents.getZoomLevel() + 0.5);
+      mainWindow.webContents.setZoomLevel(next);
+    } else if ((input.control || input.meta) && input.key === '-') {
+      event.preventDefault();
+      const next = Math.max(-1.5, mainWindow.webContents.getZoomLevel() - 0.5);
+      mainWindow.webContents.setZoomLevel(next);
+    } else if ((input.control || input.meta) && input.key === '0') {
+      event.preventDefault();
+      mainWindow.webContents.setZoomLevel(0);
+    } else if (input.key === 'F11') {
+      event.preventDefault();
+      mainWindow.setFullScreen(!mainWindow.isFullScreen());
+    }
+  });
+
+  mainWindow.webContents.on('did-finish-load', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.focus();
     }
   });
 

@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+    <title>Downloads — SBraille Version 1.0</title>
+    <meta name="description" content="Download accessible standalone offline installers for SBraille: Windows .exe, Android .apk, Linux .AppImage and .deb, plus screen-reader setup guides and hardware compatibility." />
+    <link rel="canonical" href="https://sbraille.github.io/downloads.html" />
+    <meta name="theme-color" content="#0F172A" />
+    <link rel="manifest" href="site.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <div id="live-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="index.html">SBraille</a>
+        <nav class="nav-links" aria-label="Primary navigation">
+          <a href="index.html">Home</a>
+          <a href="features.html">Features</a>
+          <a href="downloads.html" aria-current="page">Downloads</a>
+          <a href="plans.html">Plans</a>
+          <a href="guide.html">User Guide</a>
+          <a href="contact.html">Contact</a>
+        </nav>
+        <div class="header-actions">
+          <a class="btn btn-primary header-cta" href="https://ais-pre-e4cqysxmsd7opizot36qx3-370675377750.asia-east1.run.app/" rel="noopener noreferrer">Launch App</a>
+          <button type="button" class="menu-toggle" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-nav">Menu</button>
+        </div>
+      </div>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation" hidden>
+        <div class="mobile-nav-list">
+          <a href="index.html">Home</a>
+          <a href="features.html">Features</a>
+          <a href="downloads.html" aria-current="page">Downloads</a>
+          <a href="plans.html">Plans</a>
+          <a href="guide.html">User Guide</a>
+          <a href="contact.html">Contact</a>
+          <a class="mobile-launch" href="https://ais-pre-e4cqysxmsd7opizot36qx3-370675377750.asia-east1.run.app/" rel="noopener noreferrer">Launch SBraille Web App</a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="page-hero" aria-labelledby="downloads-hero-heading">
+        <div class="container">
+          <p class="kicker">Version 1.0 · Offline Standalone Installers</p>
+          <h1 id="downloads-hero-heading" class="page-hero-title">Download SBraille for your device</h1>
+          <p class="page-hero-lead">
+            Every installer bundles SBraille's tables, welcome voices, and interface for full offline use with Desktop or Home Screen shortcuts. Installers and software are built for NVDA, JAWS, Narrator, TalkBack, VoiceOver, and Orca.
+          </p>
+          <p class="detected-line" id="detected-device-line" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <!-- Direct Downloads -->
+      <section class="section" aria-labelledby="direct-downloads-heading">
+        <div class="container">
+          <div class="section-header">
+            <p class="kicker">GitHub Releases · v1.0.0</p>
+            <h2 id="direct-downloads-heading" class="section-title">Direct native downloads</h2>
+            <p class="section-lead">Choose your operating system below, or browse <a href="https://github.com/sbraille/sbraille.github.io/releases/latest" target="_blank" rel="noopener noreferrer">all release files on GitHub</a>.</p>
+          </div>
+
+          <div class="download-grid">
+            <article class="download-card download-card-featured">
+              <p class="download-card-meta">Windows 10 &amp; 11 (64-bit) · NVDA, JAWS &amp; Narrator</p>
+              <h3 class="feature-title">Windows Installer &amp; Portable (.exe)</h3>
+              <p class="feature-desc">
+                Accessible step-by-step setup wizard (creates Desktop and Start Menu shortcuts, keeps offline files on upgrade). Chromium UIA/MSAA accessibility is enabled automatically, with <kbd>Ctrl</kbd>+<kbd>+</kbd>/<kbd>-</kbd>/<kbd>0</kbd> zoom shortcuts for low vision.
+              </p>
+              <div class="download-card-actions">
+                <a class="btn btn-primary" href="https://github.com/sbraille/sbraille.github.io/releases/download/v1.0.0/SBraille-nsis-1.0.0-Windows.exe">Download Setup (.exe)</a>
+                <a class="btn btn-secondary" href="https://github.com/sbraille/sbraille.github.io/releases/download/v1.0.0/SBraille-portable-1.0.0-Windows.exe">Portable (.exe)</a>
+              </div>
+            </article>
+
+            <article class="download-card download-card-featured">
+              <p class="download-card-meta">Android 8+ · TalkBack, BrailleNote Touch Plus &amp; Braille Sense 6</p>
+              <h3 class="feature-title">Android Standalone App (.apk)</h3>
+              <p class="feature-desc">
+                Direct APK for phones, tablets, BrailleNote Touch Plus, and Braille Sense 6. Uses native Android text input so TalkBack, Braille Screen Input, Gboard, and KeySoft work smoothly in every editor. Routes daily cloud login straight to the live SBraille server.
+              </p>
+              <div class="download-card-actions">
+                <a class="btn btn-primary" href="https://github.com/sbraille/sbraille.github.io/releases/download/v1.0.0/SBraille-1.0.0-Android.apk">Download Android (.apk)</a>
+              </div>
+            </article>
+
+            <article class="download-card">
+              <p class="download-card-meta">Linux (64-bit) · Orca Screen Reader</p>
+              <h3 class="feature-title">Linux Packages (.deb &amp; .AppImage)</h3>
+              <p class="feature-desc">
+                Install the <span class="mono">.deb</span> package on Ubuntu/Debian for an Applications menu shortcut, or run the portable <span class="mono">.AppImage</span> on any modern Linux desktop.
+              </p>
+              <div class="download-card-actions">
+                <a class="btn btn-secondary" href="https://github.com/sbraille/sbraille.github.io/releases/download/v1.0.0/SBraille-1.0.0-Linux.deb">Download .deb</a>
+                <a class="btn btn-secondary" href="https://github.com/sbraille/sbraille.github.io/releases/download/v1.0.0/SBraille-1.0.0-Linux.AppImage">Download .AppImage</a>
+              </div>
+            </article>
+
+            <article class="download-card">
+              <p class="download-card-meta">iPhone, iPad &amp; Mac · VoiceOver</p>
+              <h3 class="feature-title">Apple Devices (Safari &amp; Releases)</h3>
+              <p class="feature-desc">
+                On iPhone and iPad, open SBraille in Safari, tap <strong>Share → Add to Home Screen</strong> for the free official offline app. On macOS, use Safari <strong>File → Add to Dock…</strong> or check GitHub Releases for optional <span class="mono">.dmg</span> builds.
+              </p>
+              <div class="download-card-actions">
+                <a class="btn btn-secondary" href="https://ais-pre-e4cqysxmsd7opizot36qx3-370675377750.asia-east1.run.app/" rel="noopener noreferrer">Open in Safari</a>
+                <a class="btn btn-secondary" href="https://github.com/sbraille/sbraille.github.io/releases/latest" target="_blank" rel="noopener noreferrer">Check Releases</a>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive Platform Setup & Screen-Reader Install Guides -->
+      <section class="section section-alt" id="installers" aria-labelledby="setup-heading">
+        <div class="container">
+          <div class="section-header">
+            <p class="kicker">Screen-Reader Setup Guides</p>
+            <h2 id="setup-heading" class="section-title">Step-by-step accessible install instructions</h2>
+          </div>
+
+          <div class="tablist" id="installer-tabs" role="tablist" aria-label="Choose installation platform">
+            <button type="button" class="tab-btn" role="tab" aria-selected="true" aria-controls="installer-panel" data-platform="windows">Windows</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="installer-panel" tabindex="-1" data-platform="android">Android</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="installer-panel" tabindex="-1" data-platform="braille">BrailleNote &amp; Displays</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="installer-panel" tabindex="-1" data-platform="ios">iPhone &amp; iPad</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="installer-panel" tabindex="-1" data-platform="macos">Mac</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="installer-panel" tabindex="-1" data-platform="chromeos">Linux &amp; Chromebook</button>
+          </div>
+
+          <div class="installer-panel" id="installer-panel" role="tabpanel" aria-live="polite">
+            <div class="installer-copy">
+              <h3 class="installer-title" id="installer-title">Windows 10 &amp; 11</h3>
+              <p class="installer-note" id="installer-note"></p>
+              <ol class="installer-steps" id="installer-steps"></ol>
+              <div class="installer-actions">
+                <a class="btn btn-primary" href="https://ais-pre-e4cqysxmsd7opizot36qx3-370675377750.asia-east1.run.app/" rel="noopener noreferrer">Open Web App</a>
+                <button type="button" class="btn btn-secondary" id="copy-app-link-btn">Copy Link for Chrome</button>
+                <button type="button" class="btn btn-secondary" id="copy-bookmark-btn">Copy Bookmark</button>
+                <button type="button" class="btn btn-secondary" id="download-universal-btn">Universal Launcher (.html)</button>
+                <button type="button" class="btn btn-secondary" id="download-shortcut-btn" hidden>Download Shortcut</button>
+              </div>
+              <p class="installer-status" id="installer-status" role="status" aria-live="polite"></p>
+            </div>
+            <div class="installer-media">
+              <img id="installer-img" src="assets/windows.jpg" alt="SBraille desktop installation preview" loading="lazy" referrerpolicy="no-referrer" />
+            </div>
+          </div>
+
+          <div class="readiness-bar" id="readiness-bar" aria-label="Browser readiness check"></div>
+        </div>
+      </section>
+
+      <!-- Hardware Directory -->
+      <section class="section" id="devices" aria-labelledby="devices-heading">
+        <div class="container">
+          <div class="section-header">
+            <p class="kicker">Hardware Compatibility</p>
+            <h2 id="devices-heading" class="section-title">Searchable displays, embossers &amp; notetakers</h2>
+            <p class="section-lead">Explore highlights from SBraille’s 73 refreshable Braille displays, 260 embossers, and 9 standalone smart devices.</p>
+          </div>
+
+          <div class="devices-toolbar">
+            <div class="tablist" id="hardware-tabs" role="tablist" aria-label="Hardware categories">
+              <button type="button" class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-displays" data-panel="panel-displays">Refreshable Displays (73)</button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-embossers" tabindex="-1" data-panel="panel-embossers">Embossers (260)</button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-notetakers" tabindex="-1" data-panel="panel-notetakers">Standalone Notetakers (9)</button>
+            </div>
+
+            <label class="search-field">
+              <span class="sr-only">Filter hardware tables</span>
+              <input type="search" id="hardware-search" placeholder="Search model, brand, or protocol…" autocomplete="off" />
+            </label>
+          </div>
+          <p class="search-status" id="hardware-search-status" role="status" aria-live="polite"></p>
+
+          <div id="panel-displays" role="tabpanel" class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Brand / Family</th>
+                  <th>Key Models</th>
+                  <th>Cells / Capabilities</th>
+                  <th>Connections</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>HumanWare</strong></td><td>BrailleNote Touch Plus, Brailliant BI X, Mantis Q40</td><td class="tabular">18–40 cells · Perkins &amp; QWERTY</td><td>USB-HID, Bluetooth, BLE</td></tr>
+                <tr><td><strong>Freedom Scientific</strong></td><td>Focus 14 / 40 / 80 Blue, ElBraille 40 / 14</td><td class="tabular">14–80 cells · Selector &amp; nav rockers</td><td>USB-HID, Bluetooth, BLE</td></tr>
+                <tr><td><strong>Orbit Research</strong></td><td>Orbit Reader 20 / 40, Slate 520, Graphiti</td><td class="tabular">20–100+ cells · Multi-line &amp; tactile</td><td>USB, Bluetooth, SD Card</td></tr>
+                <tr><td><strong>HIMS / Selvas BLV</strong></td><td>Braille Sense 6 / Mini / Polaris, EDGE 40, Smart Beetle</td><td class="tabular">14–40 cells · Scroll keys &amp; joysticks</td><td>USB, Bluetooth, BLE</td></tr>
+                <tr><td><strong>Dot Inc. &amp; APH</strong></td><td>Dot Watch 4, Dot Pad 320, Monarch 10×32, Chameleon 20</td><td class="tabular">4–320 cells · Dynamic tactile graphics</td><td>USB-C, Bluetooth, BLE</td></tr>
+                <tr><td><strong>Eurobraille, Help Tech &amp; More</strong></td><td>b.note, Activator, HyperBraille, Canute 360, Nattiq nBraille, KGS</td><td class="tabular">16–400 cells · Arabic/Urdu &amp; multi-line</td><td>USB, Serial, Bluetooth</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div id="panel-embossers" role="tabpanel" class="table-wrap" hidden>
+            <table>
+              <thead>
+                <tr>
+                  <th>Protocol Family</th>
+                  <th>Count</th>
+                  <th>Representative Brands &amp; Models</th>
+                  <th>Features Supported</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>Index V5 / V4</strong></td><td class="tabular">49</td><td>Index Everest-D, FanFold-D, Basic-D, BrailleBox</td><td>6/8-dot, interpoint, copies, exact CH/LP init</td></tr>
+                <tr><td><strong>Braillo</strong></td><td class="tabular">25</td><td>Braillo 200, 300, 400, 600, 650</td><td>High-speed tractor, mirror margins, ESC A/B/C</td></tr>
+                <tr><td><strong>Enabling Technologies</strong></td><td class="tabular">37</td><td>Romeo, Juliet, BookMaker, Braille Express</td><td>Odd/even duplex, reverse order, collate copies</td></tr>
+                <tr><td><strong>ViewPlus Tiger &amp; ESC/P</strong></td><td class="tabular">59</td><td>ViewPlus Columbia, Delta, SpotDot, Nippon Telesoft</td><td>SBraille sheet-fit checks, readable init preview</td></tr>
+                <tr><td><strong>Mountbatten &amp; Thiel</strong></td><td class="tabular">15</td><td>Mountbatten Brailler, Thiel Porta/B100</td><td>Serial framing (8N1, 7E1, 8E1, 8O1, 8N2)</td></tr>
+                <tr><td><strong>Thermal Swell-Paper</strong></td><td class="tabular">8</td><td>Piaf, Zychem Zyfuse, TactileView</td><td>Vector SVG &amp; PNG guidance for raised graphics</td></tr>
+                <tr><td><strong>Generic ESC / Other</strong></td><td class="tabular">67</td><td>Harpo, SinoBraille, IRIE, KGS, Triformation, Papenmeier</td><td>Reset &amp; form-feed eject, raw BRF spooling</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div id="panel-notetakers" role="tabpanel" class="table-wrap" hidden>
+            <table>
+              <thead>
+                <tr>
+                  <th>Device</th>
+                  <th>Operating System</th>
+                  <th>Recommended Install Method</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>BrailleNote Touch Plus 32 / 18</strong></td><td>Android 8.1 / KeySoft</td><td>Install <code>SBraille-1.0.0-Android.apk</code> or Chrome → Add to Home screen</td></tr>
+                <tr><td><strong>BrailleNote Touch 32 / 18 (Original)</strong></td><td>Android 4.4 / KeySoft</td><td>Use Chrome if available; Save Offline caches core files</td></tr>
+                <tr><td><strong>Braille Sense 6 / 6 Mini</strong></td><td>Android 10 / HIMS OS</td><td>Install Android APK or Chrome → Install app</td></tr>
+                <tr><td><strong>Braille Sense Polaris</strong></td><td>Android 5.1 / Polaris</td><td>Google Chrome → menu → Add to Home screen</td></tr>
+                <tr><td><strong>ElBraille 40 / 14</strong></td><td>Windows 10 / 11 + JAWS</td><td>Install <code>SBraille-nsis-1.0.0-Windows.exe</code></td></tr>
+                <tr><td><strong>InsideOne / InsideOne+</strong></td><td>Windows 10 / 11</td><td>Install <code>SBraille-nsis-1.0.0-Windows.exe</code></td></tr>
+                <tr><td><strong>APH Monarch (10×32)</strong></td><td>Android 12+ / Monarch</td><td>Install Android APK or Chrome → Install app</td></tr>
+                <tr><td><strong>Eurobraille b.note</strong></td><td>Linux / Eurobraille</td><td>Built-in browser or pair with Chrome/Edge</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-meta-stack">
+          <p class="footer-copyright">© <span id="footer-year">2026</span> SBraille</p>
+          <div class="footer-update-row">
+            <span class="tabular">Last updated: <strong id="footer-last-updated" data-updated="2026-12-23T17:05:00Z">23 Dec 2026, 10:05 PM PKT</strong></span>
+            <button type="button" class="footer-update-btn" id="footer-check-updates-btn">Check for Updates</button>
+            <span id="footer-update-status" class="footer-update-status" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+        <div class="footer-links">
+          <a href="index.html">Home</a>
+          <a href="features.html">Features</a>
+          <a href="downloads.html">Downloads</a>
+          <a href="plans.html">Plans</a>
+          <a href="guide.html">User Guide</a>
+          <a href="contact.html">Contact</a>
+          <a href="https://github.com/sbraille/sbraille.github.io" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <button type="button" class="theme-toggle" id="theme-toggle-btn">Switch to Light Theme</button>
+        </div>
+      </div>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>
