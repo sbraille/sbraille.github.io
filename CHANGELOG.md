@@ -20,14 +20,14 @@ Every embosser and refreshable Braille display now ships with complete hardware 
 ---
 
 ## [1.4] — December 2026
-**Tactile Images from JPG, Duxbury-Standard Pages & A Friendlier Updates View**
+**Tactile Images from JPG, SBraille-Standard Pages & A Friendlier Updates View**
 
 ### New Features
 - **Turn JPG & PNG Images into Tactile Graphics** — Upload photos, maps, or classroom diagrams and convert them into tactile Braille cells with outline or shading modes, preview dots, add captions, or export vector SVG for swell paper (PIAF, Zyfuse) and Tiger embossers.
 
 ### Standards & Fixes
-- **Left Margin No Longer Eats Into Characters per Line** — Left binding margins sit outside usable characters per line, following Duxbury Braille Translator standards.
-- **Duxbury-Standard Paper Presets & Top/Bottom Margins** — Updated presets for US FanFold, Standard US Braille, European A4, and US Letter; top and bottom blank lines sit outside the usable line count.
+- **Left Margin No Longer Eats Into Characters per Line** — Left binding margins sit outside usable characters per line, following SBraille standards.
+- **SBraille-Standard Paper Presets & Top/Bottom Margins** — Updated presets for US FanFold, Standard US Braille, European A4, and US Letter; top and bottom blank lines sit outside the usable line count.
 
 ### Improvements
 - **Humanized What's New Page** — Plain-language categories and filters (New Features, Improvements, Standards & Fixes).

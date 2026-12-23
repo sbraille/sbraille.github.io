@@ -82,12 +82,12 @@ export const SBRAILLE_CHANGELOG: ReleaseLog[] = [
     ]
   },
   {
-    id: '2026-12-tactile-duxbury',
+    id: '2026-12-tactile-sbraille-standards',
     version: '1.4',
     dateLabel: 'December 2026',
-    headline: 'Tactile Images from JPG, Duxbury-Standard Pages & A Friendlier Updates View',
+    headline: 'Tactile Images from JPG, SBraille-Standard Pages & A Friendlier Updates View',
     summary:
-      'We focused on making tactile graphics and physical embossing easier to prepare. You can now turn photos and diagrams right into raised-dot images inside your document, and page margins now follow Duxbury Braille Translator standards so your lines stay full and accurate.',
+      'We focused on making tactile graphics and physical embossing easier to prepare. You can now turn photos and diagrams right into raised-dot images inside your document, and page margins now follow SBraille standards so your lines stay full and accurate.',
     entries: [
       {
         category: 'feature',
@@ -99,13 +99,13 @@ export const SBRAILLE_CHANGELOG: ReleaseLog[] = [
         category: 'fix',
         title: 'Left Margin No Longer Eats Into Characters per Line',
         description:
-          'Previously, setting a left binding margin subtracted spaces from your usable characters per line. Now, just like Duxbury Braille Translator, your line length stays untouched — a 34-character line with a 7-cell left binding margin gives you all 34 readable cells plus the 7-cell binding margin beside it.'
+          'Previously, setting a left binding margin subtracted spaces from your usable characters per line. Now, under SBraille standards, your line length stays untouched — a 34-character line with a 7-cell left binding margin gives you all 34 readable cells plus the 7-cell binding margin beside it.'
       },
       {
         category: 'fix',
-        title: 'Duxbury-Standard Paper Presets & Top/Bottom Margins',
+        title: 'SBraille-Standard Paper Presets & Top/Bottom Margins',
         description:
-          'Paper presets now follow real Duxbury DBT conventions: US FanFold (11.5" × 11", 42 × 27), Standard US Braille (11" × 11.5", 40 × 25), European A4 (32 × 28), and US Letter (30 × 25). Top and bottom blank margin lines sit outside your line count, matching physical sheets in exports, proofreading PDFs, and direct embossing.'
+          'Paper presets follow SBraille standards: US FanFold (11.5" × 11", 42 × 27), Standard US Braille (11" × 11.5", 40 × 25), European A4 (32 × 28), and US Letter (30 × 25). Top and bottom blank margin lines sit outside your line count, matching physical sheets in exports, proofreading PDFs, and direct embossing.'
       },
       {
         category: 'improvement',

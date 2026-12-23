@@ -598,4 +598,318 @@
         });
     });
   }
+
+  // 1. Direct welcome message auto-play (just like AI Studio home)
+  var welcomeAudio = document.getElementById("welcome-autoplay-audio");
+  var welcomePlayed = false;
+  function tryPlayWelcome() {
+    if (!welcomeAudio || welcomePlayed) return;
+    var p = welcomeAudio.play();
+    if (p && typeof p.then === "function") {
+      p.then(function () {
+        welcomePlayed = true;
+      }).catch(function () {
+        // Browser blocked unmuted autoplay — trigger on the very first user gesture
+        var resumeOnce = function () {
+          if (welcomePlayed) return;
+          welcomeAudio.play().then(function () {
+            welcomePlayed = true;
+          }).catch(function () {});
+          document.removeEventListener("pointerdown", resumeOnce);
+          document.removeEventListener("keydown", resumeOnce);
+          document.removeEventListener("touchstart", resumeOnce);
+        };
+        document.addEventListener("pointerdown", resumeOnce, { once: true });
+        document.addEventListener("keydown", resumeOnce, { once: true });
+        document.addEventListener("touchstart", resumeOnce, { once: true });
+      });
+    } else {
+      welcomePlayed = true;
+    }
+  }
+  tryPlayWelcome();
+
+  // 2. Integrated Live Sign In / Sign Up Panel (talks directly to SBraille cloud backend)
+  var API_BASE = APP_URL.replace(/\/$/, "");
+  var AUTH_STORAGE_KEY = "sbraille_github_home_session_v1";
+  var challengeToken = "";
+  var pendingVerifyIdentifier = "";
+
+  var authFormsView = document.getElementById("auth-forms-view");
+  var authSignedInView = document.getElementById("auth-signed-in-view");
+  var authWelcomeUser = document.getElementById("auth-welcome-user");
+  var authUserMeta = document.getElementById("auth-user-meta");
+  var authFeedback = document.getElementById("auth-feedback");
+  var signInForm = document.getElementById("panel-signin");
+  var signUpForm = document.getElementById("panel-signup");
+  var verifyForm = document.getElementById("panel-verify");
+
+  function setAuthMessage(msg, kind) {
+    if (!authFeedback) return;
+    authFeedback.textContent = msg;
+    authFeedback.className = "auth-status" + (kind === "ok" ? " auth-status-ok" : kind === "err" ? " auth-status-err" : "");
+    if (msg) announce(msg);
+  }
+
+  function showSignedIn(user, token) {
+    if (authFormsView) authFormsView.hidden = true;
+    if (authSignedInView) authSignedInView.hidden = false;
+    if (authWelcomeUser) {
+      authWelcomeUser.textContent = "Welcome back, " + (user.fullName || user.username || user.email) + "!";
+    }
+    if (authUserMeta) {
+      authUserMeta.textContent =
+        "@" + (user.username || "user") + " · " + (user.email || "") + (user.licensePlan ? " · " + user.licensePlan : " · Personal Account");
+    }
+    var autoCheck = document.getElementById("signin-auto");
+    try {
+      if (!autoCheck || autoCheck.checked) {
+        window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ user: user, userToken: token }));
+      }
+    } catch (e) {}
+  }
+
+  function showVerifyStep(identifier, codePreview, detailMsg) {
+    pendingVerifyIdentifier = identifier;
+    if (signInForm) signInForm.hidden = true;
+    if (signUpForm) signUpForm.hidden = true;
+    if (verifyForm) verifyForm.hidden = false;
+    var intro = document.getElementById("verify-intro");
+    if (intro && detailMsg) intro.textContent = detailMsg;
+    var previewEl = document.getElementById("verify-code-preview");
+    var codeInput = document.getElementById("verify-code-input");
+    if (previewEl) {
+      if (codePreview) {
+        previewEl.hidden = false;
+        previewEl.textContent = "Confirmation Code: " + codePreview;
+        if (codeInput) codeInput.value = String(codePreview);
+      } else {
+        previewEl.hidden = true;
+      }
+    }
+    if (codeInput) codeInput.focus();
+  }
+
+  function loadMathChallenge() {
+    var label = document.getElementById("signup-captcha-label");
+    if (!label) return;
+    label.textContent = "Math Challenge: loading…";
+    fetch(API_BASE + "/api/user/math-challenge", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data && data.challengeToken && data.questionText) {
+          challengeToken = data.challengeToken;
+          label.textContent = "Math Challenge: " + data.questionText;
+        } else {
+          label.textContent = "Math Challenge (open SBraille app if unavailable)";
+        }
+      })
+      .catch(function () {
+        label.textContent = "Math Challenge unavailable offline — open SBraille app to sign up.";
+      });
+  }
+
+  // Restore saved session if present
+  try {
+    var savedAuthRaw = window.localStorage.getItem(AUTH_STORAGE_KEY);
+    if (savedAuthRaw) {
+      var parsedAuth = JSON.parse(savedAuthRaw);
+      if (parsedAuth && parsedAuth.user && parsedAuth.userToken) {
+        showSignedIn(parsedAuth.user, parsedAuth.userToken);
+      }
+    }
+  } catch (e) {}
+
+  setupTabs("#auth-tabs", function (tab) {
+    var mode = tab.dataset.auth;
+    setAuthMessage("", "");
+    if (verifyForm) verifyForm.hidden = true;
+    if (signInForm) signInForm.hidden = mode !== "signin";
+    if (signUpForm) signUpForm.hidden = mode !== "signup";
+    if (mode === "signup" && !challengeToken) {
+      loadMathChallenge();
+    }
+    announce("Switched to " + tab.textContent.trim());
+  });
+
+  var refreshCaptchaBtn = document.getElementById("refresh-captcha-btn");
+  if (refreshCaptchaBtn) refreshCaptchaBtn.addEventListener("click", loadMathChallenge);
+
+  var checkUsernameBtn = document.getElementById("check-username-btn");
+  if (checkUsernameBtn) {
+    checkUsernameBtn.addEventListener("click", function () {
+      var input = document.getElementById("signup-username");
+      var msgEl = document.getElementById("username-check-msg");
+      if (!input || !msgEl) return;
+      var val = input.value.trim();
+      if (!val) {
+        msgEl.textContent = "Type a username first.";
+        return;
+      }
+      msgEl.textContent = "Checking…";
+      fetch(API_BASE + "/api/user/check-username?username=" + encodeURIComponent(val))
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          msgEl.textContent = data.message || (data.available ? "Available!" : "Already taken.");
+          announce(msgEl.textContent);
+        })
+        .catch(function () {
+          msgEl.textContent = "Could not check right now.";
+        });
+    });
+  }
+
+  if (signInForm) {
+    signInForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var idVal = (document.getElementById("signin-identifier").value || "").trim();
+      var pwVal = document.getElementById("signin-password").value || "";
+      if (!idVal || !pwVal) {
+        setAuthMessage("Please enter both your username (or email) and password.", "err");
+        return;
+      }
+      var btn = document.getElementById("signin-submit-btn");
+      if (btn) { btn.disabled = true; btn.textContent = "Signing in…"; }
+      setAuthMessage("", "");
+      fetch(API_BASE + "/api/user/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ usernameOrEmail: idVal, password: pwVal })
+      })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+        .then(function (res) {
+          if (btn) { btn.disabled = false; btn.textContent = "Sign In"; }
+          if (res.data && res.data.requiresEmailConfirmation) {
+            showVerifyStep(res.data.email || res.data.username || idVal, res.data.verificationCodePreview, res.data.error);
+            setAuthMessage(res.data.error || "Please confirm your email with the 6-digit code.", "err");
+            return;
+          }
+          if (!res.ok || !res.data.ok) {
+            setAuthMessage((res.data && res.data.error) || "Sign in failed. Please check your details.", "err");
+            return;
+          }
+          showSignedIn(res.data.user, res.data.userToken);
+          setAuthMessage("Signed in successfully.", "ok");
+        })
+        .catch(function () {
+          if (btn) { btn.disabled = false; btn.textContent = "Sign In"; }
+          setAuthMessage("Could not reach SBraille server right now. Use Open SBraille Web App to sign in directly.", "err");
+        });
+    });
+  }
+
+  if (signUpForm) {
+    signUpForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var payload = {
+        fullName: (document.getElementById("signup-name").value || "").trim(),
+        username: (document.getElementById("signup-username").value || "").trim(),
+        email: (document.getElementById("signup-email").value || "").trim(),
+        countryCode: document.getElementById("signup-country-code").value || "+92",
+        whatsappNumber: (document.getElementById("signup-whatsapp").value || "").trim(),
+        password: document.getElementById("signup-password").value || "",
+        confirmPassword: document.getElementById("signup-confirm").value || "",
+        messageForShahid: (document.getElementById("signup-message").value || "").trim(),
+        challengeToken: challengeToken,
+        challengeAnswer: (document.getElementById("signup-captcha-answer").value || "").trim()
+      };
+      var btn = document.getElementById("signup-submit-btn");
+      if (btn) { btn.disabled = true; btn.textContent = "Creating account…"; }
+      setAuthMessage("", "");
+      fetch(API_BASE + "/api/user/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+        .then(function (res) {
+          if (btn) { btn.disabled = false; btn.textContent = "Create Free Account"; }
+          if (res.data && res.data.newChallenge && res.data.newChallenge.challengeToken) {
+            challengeToken = res.data.newChallenge.challengeToken;
+            var label = document.getElementById("signup-captcha-label");
+            if (label) label.textContent = "Math Challenge: " + res.data.newChallenge.questionText;
+          }
+          if (!res.ok || !res.data.ok) {
+            setAuthMessage((res.data && res.data.error) || "Please check all required fields.", "err");
+            return;
+          }
+          showVerifyStep(
+            res.data.email || payload.email,
+            res.data.verificationCodePreview,
+            "Enter the 6-digit code sent to " + (res.data.email || payload.email) + " to activate your free account."
+          );
+          setAuthMessage("Account created! Please confirm your 6-digit code.", "ok");
+        })
+        .catch(function () {
+          if (btn) { btn.disabled = false; btn.textContent = "Create Free Account"; }
+          setAuthMessage("Could not reach SBraille server right now. Use Open SBraille Web App to sign up directly.", "err");
+        });
+    });
+  }
+
+  if (verifyForm) {
+    verifyForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var code = (document.getElementById("verify-code-input").value || "").trim();
+      var btn = document.getElementById("verify-submit-btn");
+      if (btn) { btn.disabled = true; btn.textContent = "Confirming…"; }
+      fetch(API_BASE + "/api/user/confirm-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emailOrUsername: pendingVerifyIdentifier, verificationCode: code })
+      })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+        .then(function (res) {
+          if (btn) { btn.disabled = false; btn.textContent = "Confirm & Activate"; }
+          if (!res.ok || !res.data.ok) {
+            setAuthMessage((res.data && res.data.error) || "Invalid confirmation code.", "err");
+            return;
+          }
+          showSignedIn(res.data.user, res.data.userToken);
+          setAuthMessage("Email confirmed! Your SBraille account is active.", "ok");
+        })
+        .catch(function () {
+          if (btn) { btn.disabled = false; btn.textContent = "Confirm & Activate"; }
+          setAuthMessage("Could not confirm right now. Please try again.", "err");
+        });
+    });
+  }
+
+  var resendBtn = document.getElementById("verify-resend-btn");
+  if (resendBtn) {
+    resendBtn.addEventListener("click", function () {
+      if (!pendingVerifyIdentifier) return;
+      resendBtn.disabled = true;
+      fetch(API_BASE + "/api/user/resend-confirmation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emailOrUsername: pendingVerifyIdentifier })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          resendBtn.disabled = false;
+          if (data.verificationCodePreview) {
+            showVerifyStep(pendingVerifyIdentifier, data.verificationCodePreview, "New confirmation code ready.");
+          }
+          setAuthMessage(data.message || "Confirmation code resent.", "ok");
+        })
+        .catch(function () {
+          resendBtn.disabled = false;
+          setAuthMessage("Could not resend code right now.", "err");
+        });
+    });
+  }
+
+  var signOutBtn = document.getElementById("auth-signout-btn");
+  if (signOutBtn) {
+    signOutBtn.addEventListener("click", function () {
+      try { window.localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) {}
+      if (authSignedInView) authSignedInView.hidden = true;
+      if (authFormsView) authFormsView.hidden = false;
+      if (signInForm) signInForm.hidden = false;
+      if (signUpForm) signUpForm.hidden = true;
+      if (verifyForm) verifyForm.hidden = true;
+      setAuthMessage("You have been signed out.", "ok");
+    });
+  }
 })();

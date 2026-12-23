@@ -6,7 +6,7 @@
     <title>SBraille — Every Dot. Every Device. Everywhere.</title>
     <meta
       name="description"
-      content="SBraille is a universal, offline-ready Braille transcriber with 372 tables across 331 languages, Duxbury-standard pages, tactile images, studio welcome voices, 260 embossers, and 73 refreshable Braille displays."
+      content="SBraille is a universal, offline-ready Braille transcriber with 372 tables across 331 languages, SBraille-standard pages, tactile images, 260 embossers, and 73 refreshable Braille displays."
     />
     <link rel="canonical" href="https://sbraille.github.io/" />
     <meta property="og:title" content="SBraille — Every Dot. Every Device. Everywhere." />
@@ -21,7 +21,7 @@
     <meta name="twitter:title" content="SBraille — Every Dot. Every Device. Everywhere." />
     <meta
       name="twitter:description"
-      content="Offline-ready Braille transcriber with 372 tables, 260 embossers, 73 displays, welcome voices, tactile images, and transparent PKR plans."
+      content="Offline-ready Braille transcriber with 372 tables, 260 embossers, 73 displays, SBraille-standard formatting, tactile images, and transparent PKR plans."
     />
     <meta name="twitter:image" content="https://sbraille.github.io/assets/hero.jpg" />
     <meta name="theme-color" content="#0F172A" />
@@ -34,6 +34,9 @@
     <a class="skip-link" href="#main">Skip to main content</a>
     <div id="live-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
+    <!-- Hidden studio welcome voice that plays automatically on launch (just like the AI Studio app) -->
+    <audio id="welcome-autoplay-audio" preload="auto" src="assets/audio/welcome-kore.wav"></audio>
+
     <!-- Top Navigation Bar (Strict 3-zone contract) -->
     <header class="site-header">
       <div class="header-inner">
@@ -41,11 +44,11 @@
 
         <nav class="nav-links" aria-label="Primary navigation">
           <a href="#features">Features</a>
-          <a href="#media">Audio &amp; Video</a>
-          <a href="#account">Sign In</a>
+          <a href="#user-guide">User Guide</a>
           <a href="#installers">Installers</a>
           <a href="#pricing">Pricing</a>
           <a href="#devices">Devices</a>
+          <a href="#updates">Updates</a>
         </nav>
 
         <a
@@ -59,10 +62,10 @@
     </header>
 
     <main id="main">
-      <!-- 1. Hero Section -->
+      <!-- 1. Home Hero with Direct Sign In / Sign Up Integration -->
       <section class="hero" id="top">
         <div class="container">
-          <div class="hero-grid">
+          <div class="hero-grid hero-home-grid">
             <div class="hero-copy">
               <div class="hero-meta">
                 <span>Version 1.5</span>
@@ -83,36 +86,155 @@
                 >
                   Open SBraille Web App
                 </a>
+                <a class="btn btn-secondary" href="#user-guide">User Guide</a>
                 <a class="btn-link" href="#installers">Install on your device</a>
-                <a class="btn-link" href="#media">Listen to welcome voices</a>
+              </div>
+
+              <div class="proof-strip proof-strip-compact" aria-label="SBraille coverage summary">
+                <div class="proof-item">
+                  <span class="proof-value">372</span>
+                  <span class="proof-label">Braille tables · 331 languages</span>
+                </div>
+                <div class="proof-item">
+                  <span class="proof-value">260</span>
+                  <span class="proof-label">Embossers · 33 brands</span>
+                </div>
+                <div class="proof-item">
+                  <span class="proof-value">73</span>
+                  <span class="proof-label">Braille displays · 19 brands</span>
+                </div>
+                <div class="proof-item">
+                  <span class="proof-value">24 Hours</span>
+                  <span class="proof-label">Automatic 1-time Pro trial</span>
+                </div>
               </div>
             </div>
 
-            <div class="hero-media">
-              <img
-                src="assets/hero.jpg"
-                alt="SBraille accessible transcription workspace showing high-contrast Braille cells and layout controls"
-                referrerpolicy="no-referrer"
-              />
-            </div>
-          </div>
+            <!-- Integrated Live Sign In / Sign Up Panel (mirrors AI Studio home) -->
+            <div class="auth-card" id="account" aria-labelledby="auth-card-heading">
+              <h2 id="auth-card-heading" class="auth-card-title">Sign In or Create Free Account</h2>
+              <p class="auth-card-sub">Uses your live SBraille cloud account — synced across all devices.</p>
 
-          <div class="proof-strip" aria-label="SBraille coverage summary">
-            <div class="proof-item">
-              <span class="proof-value">372</span>
-              <span class="proof-label">Braille tables · 331 languages</span>
-            </div>
-            <div class="proof-item">
-              <span class="proof-value">260</span>
-              <span class="proof-label">Embossers · 33 brands</span>
-            </div>
-            <div class="proof-item">
-              <span class="proof-value">73</span>
-              <span class="proof-label">Braille displays · 19 brands</span>
-            </div>
-            <div class="proof-item">
-              <span class="proof-value">24 Hours</span>
-              <span class="proof-label">Automatic 1-time Pro trial</span>
+              <!-- Signed-In Session State -->
+              <div id="auth-signed-in-view" class="auth-signed-in" hidden>
+                <p class="auth-status auth-status-ok" id="auth-welcome-user" role="status" aria-live="polite"></p>
+                <p class="auth-plan-meta" id="auth-user-meta"></p>
+                <div class="auth-btn-row">
+                  <a
+                    class="btn btn-primary"
+                    href="https://ais-pre-e4cqysxmsd7opizot36qx3-370675377750.asia-east1.run.app/"
+                    rel="noopener noreferrer"
+                  >
+                    Open SBraille Workspace
+                  </a>
+                  <button type="button" class="btn btn-secondary" id="auth-signout-btn">Sign Out</button>
+                </div>
+              </div>
+
+              <!-- Auth Tabs -->
+              <div id="auth-forms-view">
+                <div class="tablist auth-tablist" id="auth-tabs" role="tablist" aria-label="Account access mode">
+                  <button type="button" class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-signin" data-auth="signin">
+                    Sign In
+                  </button>
+                  <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-signup" tabindex="-1" data-auth="signup">
+                    Sign Up (Free)
+                  </button>
+                </div>
+
+                <!-- Sign In Form -->
+                <form id="panel-signin" class="auth-form" role="tabpanel" novalidate>
+                  <label class="auth-field">
+                    <span>Username or E-Mail</span>
+                    <input type="text" id="signin-identifier" autocomplete="username" placeholder="username or email" required />
+                  </label>
+                  <label class="auth-field">
+                    <span>Password</span>
+                    <input type="password" id="signin-password" autocomplete="current-password" placeholder="Enter your password" required />
+                  </label>
+                  <label class="auth-check">
+                    <input type="checkbox" id="signin-auto" checked />
+                    <span>Sign in automatically next time</span>
+                  </label>
+                  <button type="submit" class="btn btn-primary auth-submit" id="signin-submit-btn">Sign In</button>
+                </form>
+
+                <!-- Sign Up Form -->
+                <form id="panel-signup" class="auth-form" role="tabpanel" hidden novalidate>
+                  <label class="auth-field">
+                    <span>Full Name</span>
+                    <input type="text" id="signup-name" autocomplete="name" placeholder="Your full name" required />
+                  </label>
+                  <div class="auth-field">
+                    <label for="signup-username">Username</label>
+                    <div class="auth-inline">
+                      <input type="text" id="signup-username" autocomplete="username" placeholder="choose_username" required />
+                      <button type="button" class="btn btn-secondary auth-check-btn" id="check-username-btn">Check</button>
+                    </div>
+                    <span class="auth-hint" id="username-check-msg" role="status" aria-live="polite"></span>
+                  </div>
+                  <label class="auth-field">
+                    <span>E-Mail ID</span>
+                    <input type="email" id="signup-email" autocomplete="email" placeholder="you@example.com" required />
+                  </label>
+                  <div class="auth-two-col">
+                    <label class="auth-field">
+                      <span>Code</span>
+                      <select id="signup-country-code" aria-label="Country calling code">
+                        <option value="+92" selected>PK +92</option>
+                        <option value="+1">US/CA +1</option>
+                        <option value="+44">UK +44</option>
+                        <option value="+971">UAE +971</option>
+                        <option value="+966">SA +966</option>
+                        <option value="+91">IN +91</option>
+                        <option value="+61">AU +61</option>
+                      </select>
+                    </label>
+                    <label class="auth-field">
+                      <span>WhatsApp Number</span>
+                      <input type="tel" id="signup-whatsapp" autocomplete="tel-national" placeholder="3001234567" required />
+                    </label>
+                  </div>
+                  <div class="auth-two-col">
+                    <label class="auth-field">
+                      <span>Password</span>
+                      <input type="password" id="signup-password" autocomplete="new-password" placeholder="Min 6 chars" required />
+                    </label>
+                    <label class="auth-field">
+                      <span>Retype Password</span>
+                      <input type="password" id="signup-confirm" autocomplete="new-password" placeholder="Repeat password" required />
+                    </label>
+                  </div>
+                  <label class="auth-field">
+                    <span>Message for Shahid (Optional)</span>
+                    <input type="text" id="signup-message" placeholder="How will you use SBraille?" />
+                  </label>
+                  <div class="auth-field">
+                    <label for="signup-captcha-answer" id="signup-captcha-label">Math Challenge: loading…</label>
+                    <div class="auth-inline">
+                      <input type="text" inputmode="numeric" id="signup-captcha-answer" placeholder="Answer" required />
+                      <button type="button" class="btn btn-secondary auth-check-btn" id="refresh-captcha-btn">New</button>
+                    </div>
+                  </div>
+                  <button type="submit" class="btn btn-primary auth-submit" id="signup-submit-btn">Create Free Account</button>
+                </form>
+
+                <!-- Email Verification Step -->
+                <form id="panel-verify" class="auth-form" hidden novalidate>
+                  <p class="auth-hint" id="verify-intro">Enter the 6-digit confirmation code sent to your email address.</p>
+                  <p class="auth-preview-code" id="verify-code-preview" hidden></p>
+                  <label class="auth-field">
+                    <span>6-Digit Confirmation Code</span>
+                    <input type="text" inputmode="numeric" id="verify-code-input" maxlength="6" placeholder="000000" required />
+                  </label>
+                  <div class="auth-btn-row">
+                    <button type="submit" class="btn btn-primary" id="verify-submit-btn">Confirm &amp; Activate</button>
+                    <button type="button" class="btn btn-secondary" id="verify-resend-btn">Resend Code</button>
+                  </div>
+                </form>
+
+                <p class="auth-status" id="auth-feedback" role="status" aria-live="polite"></p>
+              </div>
             </div>
           </div>
         </div>
@@ -126,7 +248,7 @@
               <p class="kicker">Introduction</p>
               <h2 class="section-title">Professional Braille transcription without locked hardware</h2>
               <p>
-                For decades, accurate Braille formatting, regional scripts like Urdu Pakistan and Arabic, and embosser configuration required costly desktop-only software. <strong>SBraille</strong> puts Duxbury-standard page formatting, tactile graphics, natural welcome audio, and hardware control inside one clean, offline-capable web app.
+                For decades, accurate Braille formatting, regional scripts like Urdu Pakistan and Arabic, and embosser configuration required costly desktop-only software. <strong>SBraille</strong> puts SBraille-standard page formatting, tactile graphics, natural welcome audio, and hardware control inside one clean, offline-capable web app.
               </p>
               <p>
                 Whether you are preparing textbooks for embossing on an Index V5, proofreading Urdu Grade 2 contractions on a <strong>BrailleNote Touch Plus</strong>, turning a diagram into swell-paper SVG for a Piaf heater, or checking pins on a Focus 40 display, SBraille adapts to the device already in your hands.
@@ -138,8 +260,8 @@
 
             <div class="intro-media">
               <img
-                src="assets/urdu.jpg"
-                alt="Urdu Pakistan and Arabic Braille proofreading inside SBraille with crisp dot alignment"
+                src="assets/hero.jpg"
+                alt="SBraille accessible transcription workspace showing high-contrast Braille cells and layout controls"
                 loading="lazy"
                 referrerpolicy="no-referrer"
               />
@@ -171,9 +293,9 @@
 
             <article class="feature-card">
               <span class="feature-index">02</span>
-              <h3 class="feature-title">Duxbury-Standard Pages</h3>
+              <h3 class="feature-title">SBraille-Standard Pages</h3>
               <p class="feature-desc">
-                Left binding margins sit outside usable characters per line, and top/bottom blank lines sit outside usable lines per page — matching real Duxbury DBT sheets across US FanFold, Standard US Braille, A4, and Letter presets.
+                Left binding margins sit outside usable characters per line, and top/bottom blank lines sit outside usable lines per page — matching SBraille formatting standards across US FanFold, Standard US Braille, A4, and Letter presets.
               </p>
               <p class="feature-meta">Exact BRF · PDF proofread · Interpoint mirror</p>
             </article>
@@ -191,7 +313,7 @@
               <span class="feature-index">04</span>
               <h3 class="feature-title">260 Embossers with Complete Protocol Control</h3>
               <p class="feature-desc">
-                Every model maps to its real hardware protocol family (<span class="mono">index-v5</span>, <span class="mono">braillo</span>, <span class="mono">viewplus-tiger</span>, <span class="mono">enabling</span>, <span class="mono">mountbatten</span>, <span class="mono">thiel</span>, <span class="mono">esc-p-braille</span>, <span class="mono">swell-graphics</span>, <span class="mono">generic-esc</span>). Includes Duxbury sheet-fit warnings, manual duplex (odd/even pages, reverse order, collate copies), serial framing (<span class="mono">8N1</span>, <span class="mono">7E1</span>, <span class="mono">8E1</span>, <span class="mono">8O1</span>, <span class="mono">8N2</span>), readable init sequence previews, and quick reset-and-eject.
+                Every model maps to its real hardware protocol family (<span class="mono">index-v5</span>, <span class="mono">braillo</span>, <span class="mono">viewplus-tiger</span>, <span class="mono">enabling</span>, <span class="mono">mountbatten</span>, <span class="mono">thiel</span>, <span class="mono">esc-p-braille</span>, <span class="mono">swell-graphics</span>, <span class="mono">generic-esc</span>). Includes SBraille sheet-fit warnings, manual duplex (odd/even pages, reverse order, collate copies), serial framing (<span class="mono">8N1</span>, <span class="mono">7E1</span>, <span class="mono">8E1</span>, <span class="mono">8O1</span>, <span class="mono">8N2</span>), readable init sequence previews, and quick reset-and-eject.
               </p>
               <p class="feature-meta">33 brands · WebUSB · WebSerial · LAN spool files</p>
             </article>
@@ -218,74 +340,75 @@
               <span class="feature-index">07</span>
               <h3 class="feature-title">Cloud Library, Themes &amp; Audio</h3>
               <p class="feature-desc">
-                Save documents securely, drop bookmarks to resume long books at the exact page and line, switch high-contrast color themes and text sizes, and enjoy 5 studio welcome/farewell voices plus Perkins keyboard audio designed not to clash with screen readers.
+                Save documents securely, drop bookmarks to resume long books at the exact page and line, switch high-contrast color themes and text sizes, and enjoy natural welcome/farewell voices plus Perkins keyboard audio designed not to clash with screen readers.
               </p>
-              <p class="feature-meta">Auto-resume · 5 natural voices · 1-day trial</p>
+              <p class="feature-meta">Auto-resume · Automatic greeting · 1-day trial</p>
             </article>
           </div>
         </div>
       </section>
 
-      <!-- 4. Welcome Audio, Tour Intros & Showcase Videos -->
-      <section class="section section-alt" id="media">
+      <!-- 4. User Guide & Guided Tour Showcase -->
+      <section class="section section-alt" id="user-guide">
         <div class="container">
           <div class="section-header">
-            <p class="kicker">Audio &amp; Video Showcase</p>
-            <h2 class="section-title">Hear SBraille’s welcome voices and watch the showcase</h2>
+            <p class="kicker">User Guide</p>
+            <h2 class="section-title">Everything you need to start using SBraille with confidence</h2>
             <p class="section-lead">
-              Preview all 5 studio welcome voices, a sample farewell greeting, English and Urdu guided tour openings, and full 5-minute video showcases. Starting one clip automatically pauses any other clip so speech stays clear.
+              Designed from day one for TalkBack, VoiceOver, NVDA, JAWS, and standalone Braille displays. Follow these steps or listen to the English and Urdu guided tour openings below.
             </p>
           </div>
 
-          <h3 class="sub-heading">Welcome &amp; Farewell Voices</h3>
-          <div class="media-grid">
-            <article class="audio-card">
-              <div class="audio-meta">Welcome Voice · Kore</div>
-              <h4 class="audio-title">Kore (Natural Warm Female)</h4>
-              <audio controls preload="none" aria-label="Play Kore welcome voice">
-                <source src="assets/audio/welcome-kore.wav" type="audio/wav" />
-              </audio>
+          <div class="steps-grid">
+            <article class="step-card">
+              <span class="feature-index">Chapter 01</span>
+              <h3 class="feature-title">Quick Start &amp; First-Run Wizard</h3>
+              <p class="feature-desc">
+                Sign in or create your free Personal account right above. On first launch — or anytime by pressing <kbd>Alt</kbd> + <kbd>U</kbd> — SBraille’s Startup Setup Wizard lets you choose your Braille table, welcome voice, contrast theme, and device profile, or select <strong>Use Recommended Settings</strong> to start in one tap.
+              </p>
             </article>
 
-            <article class="audio-card">
-              <div class="audio-meta">Welcome Voice · Puck</div>
-              <h4 class="audio-title">Puck (Natural Friendly Male)</h4>
-              <audio controls preload="none" aria-label="Play Puck welcome voice">
-                <source src="assets/audio/welcome-puck.wav" type="audio/wav" />
-              </audio>
+            <article class="step-card">
+              <span class="feature-index">Chapter 02</span>
+              <h3 class="feature-title">Essential Keyboard &amp; Braille Shortcuts</h3>
+              <p class="feature-desc">
+                Press <kbd>P</kbd> / <kbd>N</kbd> to step previous and next Braille lines, <kbd>Alt</kbd> + <kbd>M</kbd> for the main menu, <kbd>Alt</kbd> + <kbd>T</kbd> to switch Braille tables, <kbd>Alt</kbd> + <kbd>V</kbd> for speech mode, <kbd>Alt</kbd> + <kbd>F</kbd> for running headers/footers, and <kbd>Alt</kbd> + <kbd>S</kbd> to Save &amp; Export.
+              </p>
             </article>
 
-            <article class="audio-card">
-              <div class="audio-meta">Welcome Voice · Zephyr</div>
-              <h4 class="audio-title">Zephyr (Natural Bright Voice)</h4>
-              <audio controls preload="none" aria-label="Play Zephyr welcome voice">
-                <source src="assets/audio/welcome-zephyr.wav" type="audio/wav" />
-              </audio>
+            <article class="step-card">
+              <span class="feature-index">Chapter 03</span>
+              <h3 class="feature-title">Creating, Formatting &amp; Tactile Images</h3>
+              <p class="feature-desc">
+                Type with a standard keyboard, Perkins 6-key entry, or import text/documents. SBraille keeps your full line length intact outside the left binding margin. Upload any JPG or PNG image to convert outlines or shading into raised-dot Braille cells or downloadable SVG for swell-paper heaters.
+              </p>
             </article>
 
-            <article class="audio-card">
-              <div class="audio-meta">Welcome Voice · Charon</div>
-              <h4 class="audio-title">Charon (Natural Deep Male)</h4>
-              <audio controls preload="none" aria-label="Play Charon welcome voice">
-                <source src="assets/audio/welcome-charon.wav" type="audio/wav" />
-              </audio>
+            <article class="step-card">
+              <span class="feature-index">Chapter 04</span>
+              <h3 class="feature-title">Embossing, Live Displays &amp; Offline Use</h3>
+              <p class="feature-desc">
+                Open <strong>Direct Emboss</strong> to pick from 260 embosser profiles, preview sheet fit, or run manual odd/even duplex. Connect any of 73 displays via USB-HID, WebSerial, or Bluetooth LE, and install SBraille offline using the platform steps below.
+              </p>
             </article>
+          </div>
 
-            <article class="audio-card">
-              <div class="audio-meta">Welcome Voice · Fenrir</div>
-              <h4 class="audio-title">Fenrir (Natural Expressive Male)</h4>
-              <audio controls preload="none" aria-label="Play Fenrir welcome voice">
-                <source src="assets/audio/welcome-fenrir.wav" type="audio/wav" />
-              </audio>
-            </article>
-
-            <article class="audio-card">
-              <div class="audio-meta">Farewell Greeting · Kore</div>
-              <h4 class="audio-title">Sample Farewell Voice</h4>
-              <audio controls preload="none" aria-label="Play Kore farewell greeting">
-                <source src="assets/audio/farewell-kore.wav" type="audio/wav" />
-              </audio>
-            </article>
+          <div class="section-actions">
+            <a
+              class="btn btn-primary"
+              href="https://ais-pre-e4cqysxmsd7opizot36qx3-370675377750.asia-east1.run.app/"
+              rel="noopener noreferrer"
+            >
+              Open Full Interactive User Guide in SBraille
+            </a>
+            <a
+              class="btn btn-secondary"
+              href="https://wa.me/923005155202?text=Assalam-o-Alaikum%2C%20I%20would%20like%20to%20request%20my%20complimentary%201-Day%20Full%20Pro%20Trial%20for%20SBraille."
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Request 1-Day Pro Trial on WhatsApp
+            </a>
           </div>
 
           <h3 class="sub-heading sub-heading-spaced">Guided Tour Audio Openings</h3>
@@ -332,73 +455,8 @@
         </div>
       </section>
 
-      <!-- 5. Sign In, Sign Up & 1-Day Pro Trial -->
-      <section class="section" id="account">
-        <div class="container">
-          <div class="section-header">
-            <p class="kicker">Accounts &amp; Onboarding</p>
-            <h2 class="section-title">Simple sign in, free sign up, and an instant 1-day Pro trial</h2>
-            <p class="section-lead">
-              Every field is labeled clearly for TalkBack, VoiceOver, NVDA, and JAWS. Create your free personal account in under two minutes and unlock a complimentary 24-hour Pro trial via WhatsApp.
-            </p>
-          </div>
-
-          <div class="steps-grid">
-            <article class="step-card">
-              <span class="feature-index">Step 01</span>
-              <h3 class="feature-title">Create Free Account (Sign Up)</h3>
-              <p class="feature-desc">
-                Choose <strong>Sign Up</strong> in SBraille for a Free Forever Personal account. Enter Full Name, Username (with instant availability check), E-Mail ID, WhatsApp Number, Password, Retype Password, an optional message for Shahid, and the simple Math Challenge. Verify your email with the 6-digit code sent to your inbox.
-              </p>
-            </article>
-
-            <article class="step-card">
-              <span class="feature-index">Step 02</span>
-              <h3 class="feature-title">Fast Sign In &amp; Auto Sign-In</h3>
-              <p class="feature-desc">
-                Returning users sign in with their username or email address and password. Check <strong>“Sign in automatically next time you open SBraille”</strong> to land straight inside your workspace on personal phones, laptops, or BrailleNote devices.
-              </p>
-            </article>
-
-            <article class="step-card">
-              <span class="feature-index">Step 03</span>
-              <h3 class="feature-title">Startup Setup Wizard (Alt + U)</h3>
-              <p class="feature-desc">
-                On your first launch — or anytime by pressing <kbd>Alt</kbd> + <kbd>U</kbd> — SBraille guides you through your preferred Braille table, welcome voice, theme contrast, text size, and device profile. Or click <strong>Use Recommended Settings</strong> to start in one step.
-              </p>
-            </article>
-
-            <article class="step-card">
-              <span class="feature-index">Step 04</span>
-              <h3 class="feature-title">1-Day Full Pro Trial via WhatsApp</h3>
-              <p class="feature-desc">
-                New accounts can request a one-time complimentary <strong>24-hour Full Pro Trial</strong> straight through WhatsApp. Test unlimited multi-page conversions, Duxbury `.dbt` / `.brf` exports, tactile images, and direct hardware embossing with zero upfront payment.
-              </p>
-            </article>
-          </div>
-
-          <div class="section-actions">
-            <a
-              class="btn btn-primary"
-              href="https://ais-pre-e4cqysxmsd7opizot36qx3-370675377750.asia-east1.run.app/"
-              rel="noopener noreferrer"
-            >
-              Sign In or Sign Up in SBraille
-            </a>
-            <a
-              class="btn btn-secondary"
-              href="https://wa.me/923005155202?text=Assalam-o-Alaikum%2C%20I%20would%20like%20to%20request%20my%20complimentary%201-Day%20Full%20Pro%20Trial%20for%20SBraille."
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Request 1-Day Pro Trial on WhatsApp
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <!-- 6. Installers & Platform Setup Hub -->
-      <section class="section section-alt" id="installers">
+      <!-- 5. Installers & Platform Setup Hub -->
+      <section class="section" id="installers">
         <div class="container">
           <div class="section-header">
             <p class="kicker">Installers</p>
@@ -474,8 +532,8 @@
         </div>
       </section>
 
-      <!-- 7. Plans & Pricing -->
-      <section class="section" id="pricing">
+      <!-- 6. Plans & Pricing -->
+      <section class="section section-alt" id="pricing">
         <div class="container">
           <div class="section-header">
             <p class="kicker">Plans &amp; Pricing</p>
@@ -603,9 +661,9 @@
                     <td>Standard ready-to-use .brf file formatted for displays and embossers.</td>
                   </tr>
                   <tr>
-                    <td><strong>Duxbury (.dbt) File Ready to Emboss</strong></td>
+                    <td><strong>SBraille Emboss-Ready (.dbt) File</strong></td>
                     <td class="tabular">Rs. 20 / Braille page</td>
-                    <td>Production-ready Duxbury (.dbt) file prepared for direct embossing.</td>
+                    <td>Production-ready (.dbt) Braille file formatted to SBraille standards for direct embossing.</td>
                   </tr>
                 </tbody>
               </table>
@@ -627,8 +685,8 @@
         </div>
       </section>
 
-      <!-- 8. Supported Hardware Directory -->
-      <section class="section section-alt" id="devices">
+      <!-- 7. Supported Hardware Directory -->
+      <section class="section" id="devices">
         <div class="container">
           <div class="section-header">
             <p class="kicker">Hardware Compatibility</p>
@@ -747,7 +805,7 @@
                   <td><strong>ViewPlus Tiger &amp; ESC/P</strong></td>
                   <td class="tabular">59</td>
                   <td>ViewPlus Columbia, Delta, SpotDot, Nippon Telesoft</td>
-                  <td>Duxbury sheet-fit checks, readable init preview</td>
+                  <td>SBraille sheet-fit checks, readable init preview</td>
                 </tr>
                 <tr>
                   <td><strong>Mountbatten &amp; Thiel</strong></td>
@@ -827,8 +885,8 @@
         </div>
       </section>
 
-      <!-- 9. Updates & Changelog -->
-      <section class="section" id="updates">
+      <!-- 8. Updates & Changelog -->
+      <section class="section section-alt" id="updates">
         <div class="container">
           <div class="section-header">
             <p class="kicker">Release History</p>
@@ -848,8 +906,13 @@
           <div class="release-list">
             <article class="release-block">
               <p class="release-meta">Version 1.5 · December 2026 · Current Release</p>
-              <h3 class="release-heading">Complete Embosser Control, Live Braille Displays, Offline Audio Fix &amp; Upgraded Installers</h3>
+              <h3 class="release-heading">Integrated Home Sign In, Auto-Play Welcome, User Guide &amp; Upgraded Installers</h3>
               <ul class="entry-list">
+                <li class="entry-item" data-category="feature">
+                  <span class="entry-cat">New Feature</span>
+                  <span class="entry-title">Live Home Sign In, Sign Up &amp; Automatic Welcome</span>
+                  <span class="entry-desc">Plays SBraille’s welcome message directly on launch, adds a dedicated User Guide button, and integrates live Sign In / Sign Up on sbraille.github.io.</span>
+                </li>
                 <li class="entry-item" data-category="feature">
                   <span class="entry-cat">New Feature</span>
                   <span class="entry-title">Live Braille Display Bridge &amp; Pin Checks</span>
@@ -875,17 +938,12 @@
                   <span class="entry-title">Reading Controls &amp; 4-Cell Wearables</span>
                   <span class="entry-desc">Auto-advance speed, pan overlap, skip blank lines, Grade 1 word expansion, shortcut guides, and Dot Watch 4 support.</span>
                 </li>
-                <li class="entry-item" data-category="improvement">
-                  <span class="entry-cat">Improvement</span>
-                  <span class="entry-title">Official sbraille.github.io Home</span>
-                  <span class="entry-desc">Complete public site with studio welcome voices, showcase videos, Sign In / Sign Up &amp; trial walkthrough, PKR calculator, and live hardware search.</span>
-                </li>
               </ul>
             </article>
 
             <article class="release-block">
               <p class="release-meta">Version 1.4 · December 2026</p>
-              <h3 class="release-heading">Tactile Images from JPG, Duxbury-Standard Pages &amp; Friendlier Updates</h3>
+              <h3 class="release-heading">Tactile Images from JPG, SBraille-Standard Pages &amp; Friendlier Updates</h3>
               <ul class="entry-list">
                 <li class="entry-item" data-category="feature">
                   <span class="entry-cat">New Feature</span>
@@ -894,7 +952,7 @@
                 </li>
                 <li class="entry-item" data-category="fix">
                   <span class="entry-cat">Standards &amp; Fix</span>
-                  <span class="entry-title">Duxbury-Standard Margins &amp; Presets</span>
+                  <span class="entry-title">SBraille-Standard Margins &amp; Presets</span>
                   <span class="entry-desc">Left binding margins no longer reduce usable characters per line; top and bottom lines sit outside usable page height.</span>
                 </li>
                 <li class="entry-item" data-category="improvement">
@@ -942,8 +1000,8 @@
         </div>
       </section>
 
-      <!-- 10. FAQ -->
-      <section class="section section-alt" id="faq">
+      <!-- 9. FAQ -->
+      <section class="section" id="faq">
         <div class="container">
           <div class="section-header">
             <p class="kicker">FAQ</p>
@@ -959,16 +1017,16 @@
             </details>
 
             <details class="faq-item">
-              <summary>Do the welcome and farewell voices work offline?</summary>
+              <summary>How do SBraille page margins work?</summary>
               <div class="faq-answer">
-                Yes. Once SBraille finishes caching or you tap <strong>Save Offline Cache</strong>, all 5 studio welcome voices and 5 farewell voices (`.wav`) are stored locally in your browser so startup greetings play even without an internet connection.
+                Under SBraille standards, if you choose 34 characters per line with a 7-cell left binding margin, SBraille keeps all 34 readable cells and outputs the 7-cell binding margin beside them (41 physical columns). Top and bottom margin lines sit outside your usable line count.
               </div>
             </details>
 
             <details class="faq-item">
-              <summary>How do SBraille margins compare to Duxbury Braille Translator?</summary>
+              <summary>Do the welcome and farewell voices work offline?</summary>
               <div class="faq-answer">
-                They follow the exact same rule: if you choose 34 characters per line with a 7-cell left binding margin, SBraille keeps all 34 readable cells and outputs the 7-cell binding margin beside them (41 physical columns). Top and bottom margin lines sit outside your usable line count.
+                Yes. Once SBraille finishes caching or you tap <strong>Save Offline Cache</strong>, the studio welcome and farewell voices (`.wav`) are stored locally in your browser so startup greetings play even without an internet connection.
               </div>
             </details>
 
@@ -989,8 +1047,8 @@
         </div>
       </section>
 
-      <!-- 11. Support & Contact -->
-      <section class="section" id="support">
+      <!-- 10. Support & Contact -->
+      <section class="section section-alt" id="support">
         <div class="container">
           <div class="support-grid">
             <div>
@@ -1039,7 +1097,7 @@
           <p class="footer-copyright">© <span id="footer-year">2026</span> SBraille</p>
           <div class="footer-update-row">
             <span class="tabular">
-              Last updated: <strong id="footer-last-updated" data-updated="2026-12-23T14:11:00Z">23 Dec 2026, 07:11 PM PKT</strong>
+              Last updated: <strong id="footer-last-updated" data-updated="2026-12-23T14:40:00Z">23 Dec 2026, 07:40 PM PKT</strong>
             </span>
             <button type="button" class="footer-update-btn" id="footer-check-updates-btn">
               Check for Updates
@@ -1049,7 +1107,7 @@
         </div>
         <div class="footer-links">
           <a href="#features">Features</a>
-          <a href="#media">Audio &amp; Video</a>
+          <a href="#user-guide">User Guide</a>
           <a href="#account">Sign In</a>
           <a href="#installers">Installers</a>
           <a href="#pricing">Pricing</a>

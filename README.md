@@ -27,7 +27,7 @@
 ## Highlights
 
 - **372 Braille Tables Across 331 Languages** — Offline Liblouis translation tables including refined **Urdu Pakistan Grade 1 & Grade 2** and **Arabic** diacritic, Lam-Alif, contraction, and word-ending rules.
-- **Duxbury-Standard Page Formatting** — Physical margins follow Duxbury Braille Translator (DBT) conventions: left binding margins sit *outside* usable characters per line, and top/bottom blank margin lines sit outside usable lines per page. Includes presets for US FanFold (`11.5" × 12"` / `11.5" × 11"`), Standard US Braille (`11" × 11.5"`), European A4, and US Letter.
+- **SBraille-Standard Page Formatting** — Physical margins follow SBraille standards: left binding margins sit *outside* usable characters per line, and top/bottom blank margin lines sit outside usable lines per page. Includes presets for US FanFold (`11.5" × 12"` / `11.5" × 11"`), Standard US Braille (`11" × 11.5"`), European A4, and US Letter.
 - **260 Embossers Across 33 Brands** — Every model maps to a dedicated hardware protocol profile (`index-v5`, `braillo`, `viewplus-tiger`, `enabling`, `mountbatten`, `thiel`, `esc-p-braille`, `swell-graphics`, `generic-esc`), plus thermal swell-paper guidance (Piaf, Zychem, TactileView), sheet-fit margin validation, manual duplex (**odd/even pages**, **reverse order**, **collate copies**), serial framing (`8N1`, `7E1`, `8E1`, `8O1`, `8N2`), readable initialization stream previews, and reset/eject controls.
 - **73 Refreshable Braille Displays Across 19 Brands** — Live **USB-HID**, **WebSerial**, and **Bluetooth LE** hardware bridge, automatic active-line streaming, piezoelectric **pin-check patterns** (all up, checkerboard, ascending 1–8, clear), auto-advance speed, pan overlap, skip blank lines, expand current word to Grade 1, brand-specific physical button shortcut guides, and accurate 4-cell wearable geometry (e.g., Dot Watch).
 - **Tactile Images from JPG & PNG** — Upload photos, maps, or classroom diagrams and convert them into raised-dot Braille cells right inside your document using outline detection or shading patterns, with vector **SVG** / **PNG** / **BRF** export for swell-paper heaters and Tiger embossers.
@@ -114,7 +114,7 @@ Configure secrets via your hosting environment or `.env` locally (see [`.env.exa
 │   ├── data/                  # Release changelog, tour data, and catalogs
 │   ├── hooks/                 # usePWAInstall (offline cache, KeyWeb/WebView detection)
 │   ├── types/                 # Shared TypeScript interfaces
-│   └── utils/                 # Braille tables, Duxbury formatter, embosser engine,
+│   └── utils/                 # Braille tables, SBraille formatter, embosser engine,
 │                              # display catalog, hardware bridge, tactile image engine
 ├── firestore.rules            # Firebase Firestore security rules
 ├── firebase-blueprint.json    # Database schema blueprint
@@ -132,9 +132,9 @@ Configure secrets via your hosting environment or `.env` locally (see [`.env.exa
 The complete, accessible public home page for SBraille is live at **[https://sbraille.github.io/](https://sbraille.github.io/)** and deploys automatically from [`docs/`](docs/) via [`.github/workflows/pages.yml`](.github/workflows/pages.yml) whenever changes are pushed to `main`.
 
 It includes:
-- **Hero, Introduction & Core Features** (372 Braille tables across 331 languages, Duxbury margins, tactile images, 260 embossers, 73 displays, cloud library)
-- **Audio & Video Showcase** — all 5 studio welcome voices (`Kore`, `Puck`, `Zephyr`, `Charon`, `Fenrir`), a sample farewell greeting, English & Urdu tour introductions, and 5-minute English & Urdu video showcases (one-at-a-time playback for screen readers)
-- **Sign In, Sign Up & 1-Day Pro Trial Walkthrough** — free personal account creation, auto sign-in, Startup Setup Wizard (`Alt + U`), and one-time 24-hour Pro trial request via WhatsApp
+- **Direct Welcome Message & Integrated Sign In / Sign Up Home** — Plays SBraille's studio welcome message automatically on load (matching the AI Studio app), with live **Sign In**, **Sign Up** (username availability check, math challenge, 6-digit email verification), and a **User Guide** button right on the home screen
+- **Hero, Introduction & Core Features** (372 Braille tables across 331 languages, SBraille-standard margins, tactile images, 260 embossers, 73 displays, cloud library)
+- **Interactive User Guide & Media Showcase** — quick-start guide, keyboard/Braille shortcuts, English & Urdu tour introductions, and 5-minute English & Urdu video showcases
 - **Upgraded Installers Hub** — automatic visitor device detection, **Universal HTML Launcher (`.html`)**, **Windows `.url`**, **Mac `.webloc`**, **Linux `.desktop`**, **Copy Link for Chrome**, **Copy Bookmark**, and live **Device Readiness** checks
 - **Plans & Pricing** — transparent PKR Annual Pro Plans (Personal Pro PKR 50k, NGO PKR 100k, Commercial Market PKR 150k with 50%-off extra seats & renewals + live seat calculator) and Pay-As-You-Go book conversion rates
 - **Searchable Hardware Directory** — live filter across Displays (73), Embossers (260), and Standalone Notetakers (9)

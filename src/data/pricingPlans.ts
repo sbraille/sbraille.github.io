@@ -144,11 +144,11 @@ export const PAY_AS_YOU_GO_RATES: BookConversionRateItem[] = [
   },
   {
     id: 'dbt-file',
-    serviceName: 'Duxbury (.dbt) File Ready to Emboss',
+    serviceName: 'SBraille Emboss-Ready (.dbt) File',
     rateDisplay: 'Rs. 20',
     unitLabel: 'per Braille page',
     pricePkr: 20,
-    description: 'Production-ready Duxbury (.dbt) file prepared for direct embossing.',
+    description: 'Production-ready (.dbt) Braille file formatted to SBraille standards for direct embossing.',
   },
 ];
 
@@ -270,7 +270,7 @@ export function buildShareablePricingSummaryText(): string {
     '2) Book Conversion Charges (Pay-As-You-Go — Few Books Only, Nursery to Matric):',
     '• PDF to Screen-Reader Word Document: Rs. 10 per PDF page',
     '• Braille-Ready (.brf) File: Rs. 20 per page',
-    '• Duxbury (.dbt) File Ready to Emboss: Rs. 20 per Braille page',
+    '• SBraille Emboss-Ready (.dbt) File: Rs. 20 per Braille page',
     '• Advance payment required | You proofread the Word file before Braille production | Ready in < 3 days (physical embossing not included).',
     '• For college, university, custom books, or International Pro Plan quotes: WhatsApp Shahid at +923005155202.',
   ].join('\n');
