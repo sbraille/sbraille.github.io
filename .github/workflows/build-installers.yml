@@ -7,6 +7,11 @@ on:
         description: "Release tag to publish (e.g. v1.0.0)"
         required: false
         default: "v1.0.0"
+      include_macos:
+        description: "Also try building macOS .dmg (may time out when GitHub macOS runners are busy)"
+        type: boolean
+        required: false
+        default: false
   push:
     tags:
       - "v*"
@@ -189,6 +194,7 @@ jobs:
   build-macos:
     name: Build & Attach macOS DMG (optional)
     needs: [build-web, publish-release]
+    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.include_macos == 'true' }}
     runs-on: macos-latest
     continue-on-error: true
     timeout-minutes: 15
