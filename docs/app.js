@@ -2,6 +2,8 @@
   "use strict";
 
   var APP_URL = "https://ais-pre-e4cqysxmsd7opizot36qx3-370675377750.asia-east1.run.app/";
+  var SITE_URL = "https://sbraille.github.io/";
+  var WHATSAPP_NUMBER = "923005155202";
 
   var INSTALL_DATA = {
     braille: {
@@ -12,7 +14,7 @@
         "Open Google Chrome (BrailleNote Touch / Touch Plus, Braille Sense 6, APH Monarch) or Microsoft Edge (ElBraille 40/14, InsideOne+).",
         "Paste the link into the address bar and press Enter.",
         "Open the browser menu (More options / three dots) and choose \"Add to Home screen\" or \"Install app\".",
-        "If KeyWeb or your viewer blocks Home screen icons, open SBraille and tap \"Save Offline Now\" inside the Install dialog."
+        "If KeyWeb or your viewer blocks Home screen icons, download the Universal Launcher (.html) below or tap \"Save Offline Cache\" inside SBraille."
       ],
       image: "assets/android.jpg",
       alt: "SBraille running on a mobile Braille device with clear high-contrast tactile interface",
@@ -25,7 +27,7 @@
         "Launch SBraille in Google Chrome, Edge, or Samsung Internet on your Android phone or tablet.",
         "Tap \"Install App\" in the SBraille header, or open the browser menu (⋮).",
         "Select \"Install app\" or \"Add to Home screen\" and confirm.",
-        "Open SBraille straight from your Home screen or app drawer — ready offline."
+        "Open SBraille straight from your Home screen or app drawer — ready offline with welcome voices."
       ],
       image: "assets/android.jpg",
       alt: "SBraille displayed on an Android phone with Perkins-style touch entry",
@@ -51,7 +53,7 @@
         "Open SBraille in Microsoft Edge or Google Chrome on Windows.",
         "Click the Install icon in the right side of the address bar, or open menu → Apps → \"Install SBraille\".",
         "Pin SBraille to your Taskbar or Desktop for instant offline launching.",
-        "Or download the ready-made Windows launcher shortcut (.url) below."
+        "Or download the ready-made Windows launcher shortcut (.url) or Universal Launcher (.html) below."
       ],
       image: "assets/windows.jpg",
       alt: "SBraille open on Windows desktop with Perkins keyboard support",
@@ -75,12 +77,18 @@
       steps: [
         "Open SBraille in Chrome, Brave, or Edge.",
         "Click the Install icon in the address bar, or open menu → Apps → \"Install SBraille\".",
-        "Launch SBraille anytime from your App Launcher, even without an internet connection."
+        "On Linux desktop, you can also download the SBraille.desktop launcher below."
       ],
       image: "assets/windows.jpg",
       alt: "SBraille running cleanly on a desktop workstation",
-      shortcut: null
+      shortcut: "linux"
     }
+  };
+
+  var PLANS = {
+    "personal-pro": { name: "Personal Pro Plan", base: 50000, extra: 25000 },
+    "ngo-plan": { name: "NGO Plan", base: 100000, extra: 50000 },
+    "commercial-market": { name: "Commercial Market Plan", base: 150000, extra: 75000 }
   };
 
   function announce(msg) {
@@ -105,6 +113,60 @@
     window.setTimeout(function () {
       URL.revokeObjectURL(url);
     }, 1000);
+  }
+
+  function copyText(text, successMsg, fallbackMsg) {
+    var statusEl = document.getElementById("installer-status");
+    var done = function () {
+      if (statusEl) statusEl.textContent = successMsg;
+      announce(successMsg);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () {
+        if (statusEl) statusEl.textContent = fallbackMsg;
+      });
+    } else {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        done();
+      } catch (err) {
+        if (statusEl) statusEl.textContent = fallbackMsg;
+      }
+      document.body.removeChild(ta);
+    }
+  }
+
+  function detectVisitorPlatform() {
+    var ua = navigator.userAgent || "";
+    if (/BrailleNote|KeyWeb|TouchPlus|BrailleSense|Polaris|ElBraille|InsideOne|Monarch|Eurobraille|b\.note/i.test(ua)) {
+      return { id: "braille", label: "Braille device / notetaker browser" };
+    }
+    if (/iPad|iPhone|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+      return { id: "ios", label: "iPhone / iPad (iOS)" };
+    }
+    if (/Android/i.test(ua)) {
+      return { id: "android", label: "Android" };
+    }
+    if (/CrOS/i.test(ua)) {
+      return { id: "chromeos", label: "Chromebook (ChromeOS)" };
+    }
+    if (/Win/i.test(ua)) {
+      return { id: "windows", label: "Windows" };
+    }
+    if (/Mac/i.test(ua)) {
+      return { id: "macos", label: "macOS" };
+    }
+    if (/Linux/i.test(ua)) {
+      return { id: "chromeos", label: "Linux" };
+    }
+    return { id: "braille", label: "BrailleNote & Displays" };
   }
 
   function renderInstaller(platformId) {
@@ -133,17 +195,43 @@
     if (shortcutBtn) {
       if (data.shortcut === "windows") {
         shortcutBtn.hidden = false;
-        shortcutBtn.textContent = "Download Windows Shortcut (.url)";
+        shortcutBtn.textContent = "Windows Shortcut (.url)";
         shortcutBtn.dataset.kind = "windows";
       } else if (data.shortcut === "mac") {
         shortcutBtn.hidden = false;
-        shortcutBtn.textContent = "Download Mac Shortcut (.webloc)";
+        shortcutBtn.textContent = "Mac Shortcut (.webloc)";
         shortcutBtn.dataset.kind = "mac";
+      } else if (data.shortcut === "linux") {
+        shortcutBtn.hidden = false;
+        shortcutBtn.textContent = "Linux Launcher (.desktop)";
+        shortcutBtn.dataset.kind = "linux";
       } else {
         shortcutBtn.hidden = true;
       }
     }
     if (statusEl) statusEl.textContent = "";
+  }
+
+  function renderReadinessChecks() {
+    var bar = document.getElementById("readiness-bar");
+    if (!bar) return;
+    var checks = [
+      { label: "Service Worker", ok: "serviceWorker" in navigator },
+      { label: "Offline Cache", ok: "caches" in window },
+      { label: "USB-HID", ok: "hid" in navigator },
+      { label: "WebSerial", ok: "serial" in navigator },
+      { label: "Bluetooth LE", ok: "bluetooth" in navigator }
+    ];
+    bar.innerHTML = "";
+    var heading = document.createElement("strong");
+    heading.textContent = "Your browser readiness:";
+    bar.appendChild(heading);
+    checks.forEach(function (item) {
+      var span = document.createElement("span");
+      span.className = item.ok ? "readiness-ok" : "";
+      span.textContent = item.label + ": " + (item.ok ? "Ready" : "Not supported here");
+      bar.appendChild(span);
+    });
   }
 
   function setupTabs(tablistSelector, onSelect) {
@@ -178,10 +266,32 @@
     });
   }
 
+  // Keep only one audio or video element playing at once for TalkBack clarity
+  var mediaEls = Array.prototype.slice.call(document.querySelectorAll("audio, video"));
+  mediaEls.forEach(function (el) {
+    el.addEventListener("play", function () {
+      mediaEls.forEach(function (other) {
+        if (other !== el && !other.paused) {
+          other.pause();
+        }
+      });
+    });
+  });
+
+  // Tabs
   setupTabs("#installer-tabs", function (tab) {
     var id = tab.dataset.platform || "braille";
     renderInstaller(id);
     announce("Showing install instructions for " + tab.textContent.trim());
+  });
+
+  setupTabs("#pricing-tabs", function (tab) {
+    var target = tab.dataset.pricing;
+    ["panel-annual", "panel-payg"].forEach(function (pid) {
+      var el = document.getElementById(pid);
+      if (el) el.hidden = pid !== target;
+    });
+    announce("Showing " + tab.textContent.trim());
   });
 
   setupTabs("#hardware-tabs", function (tab) {
@@ -190,6 +300,7 @@
       var el = document.getElementById(pid);
       if (el) el.hidden = pid !== target;
     });
+    filterHardwareTables();
     announce("Showing " + tab.textContent.trim());
   });
 
@@ -208,34 +319,124 @@
     announce("Filtered updates to " + tab.textContent.trim());
   });
 
+  // Pricing Calculator
+  function formatPkr(amount) {
+    return "PKR " + Math.round(amount).toLocaleString("en-US");
+  }
+
+  function updateCalculator() {
+    var planSelect = document.getElementById("calc-plan");
+    var seatsInput = document.getElementById("calc-seats");
+    var firstEl = document.getElementById("calc-first-year");
+    var renewalEl = document.getElementById("calc-renewal");
+    var waBtn = document.getElementById("calc-whatsapp-btn");
+    if (!planSelect || !seatsInput) return;
+
+    var plan = PLANS[planSelect.value] || PLANS["ngo-plan"];
+    var seats = Math.max(1, Math.min(200, Math.floor(Number(seatsInput.value) || 1)));
+    var extraSeats = Math.max(0, seats - 1);
+    var firstYear = plan.base + extraSeats * plan.extra;
+    var renewal = Math.round(firstYear * 0.5);
+
+    if (firstEl) firstEl.textContent = formatPkr(firstYear);
+    if (renewalEl) renewalEl.textContent = formatPkr(renewal);
+    if (waBtn) {
+      var msg =
+        "Assalam-o-Alaikum, I would like to activate the SBraille " +
+        plan.name +
+        " for " +
+        seats +
+        (seats === 1 ? " seat" : " seats") +
+        " (First year: " +
+        formatPkr(firstYear) +
+        ", Renewal: " +
+        formatPkr(renewal) +
+        "/yr). My SBraille username is: ";
+      waBtn.href = "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(msg);
+    }
+  }
+
+  var planSelectEl = document.getElementById("calc-plan");
+  var seatsInputEl = document.getElementById("calc-seats");
+  if (planSelectEl) planSelectEl.addEventListener("change", updateCalculator);
+  if (seatsInputEl) seatsInputEl.addEventListener("input", updateCalculator);
+  updateCalculator();
+
+  // Hardware live search
+  function filterHardwareTables() {
+    var input = document.getElementById("hardware-search");
+    var status = document.getElementById("hardware-search-status");
+    if (!input) return;
+    var query = input.value.trim().toLowerCase();
+    var activePanel = null;
+    ["panel-displays", "panel-embossers", "panel-notetakers"].forEach(function (pid) {
+      var el = document.getElementById(pid);
+      if (el && !el.hidden) activePanel = el;
+    });
+    if (!activePanel) return;
+
+    var rows = Array.prototype.slice.call(activePanel.querySelectorAll("tbody tr"));
+    var shown = 0;
+    rows.forEach(function (row) {
+      var match = !query || row.textContent.toLowerCase().indexOf(query) !== -1;
+      row.hidden = !match;
+      if (match) shown++;
+    });
+
+    if (status) {
+      status.textContent = query
+        ? shown === 0
+          ? "No rows match \"" + input.value.trim() + "\" in this tab. Try another tab or clear the search."
+          : "Showing " + shown + " matching row" + (shown === 1 ? "" : "s") + " for \"" + input.value.trim() + "\"."
+        : "";
+    }
+  }
+
+  var searchInput = document.getElementById("hardware-search");
+  if (searchInput) {
+    searchInput.addEventListener("input", filterHardwareTables);
+  }
+
+  // Installer Buttons
   var copyBtn = document.getElementById("copy-app-link-btn");
   if (copyBtn) {
     copyBtn.addEventListener("click", function () {
+      copyText(
+        APP_URL,
+        "SBraille link copied. Open Chrome or Edge and paste to install.",
+        "Open in Chrome: " + APP_URL
+      );
+    });
+  }
+
+  var copyBookmarkBtn = document.getElementById("copy-bookmark-btn");
+  if (copyBookmarkBtn) {
+    copyBookmarkBtn.addEventListener("click", function () {
+      var bm = "SBraille — Every Dot. Every Device. Everywhere. | " + APP_URL;
+      copyText(bm, "Bookmark title and URL copied.", bm);
+    });
+  }
+
+  var universalBtn = document.getElementById("download-universal-btn");
+  if (universalBtn) {
+    universalBtn.addEventListener("click", function () {
+      var html =
+        "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\" />\n" +
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n" +
+        "<title>SBraille — Universal Launcher</title>\n" +
+        "<meta http-equiv=\"refresh\" content=\"1;url=" + APP_URL + "\" />\n" +
+        "<style>body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#0f172a;color:#f8fafc;min-height:100vh;display:grid;place-items:center;padding:24px}" +
+        "main{max-width:520px;width:100%;background:#152036;border:1px solid rgba(148,163,184,0.28);border-radius:16px;padding:28px}" +
+        "h1{margin:0 0 10px;font-size:1.5rem}p{margin:0 0 18px;color:#cbd5e1;line-height:1.6}" +
+        "a{display:inline-flex;align-items:center;min-height:46px;padding:10px 18px;border-radius:10px;font-weight:700;text-decoration:none;margin:4px 8px 4px 0}" +
+        ".p{background:#f59e0b;color:#0f172a}.s{background:#1e293b;color:#f8fafc;border:1px solid rgba(148,163,184,0.35)}</style>\n</head>\n<body>\n" +
+        "<main><h1>Opening SBraille…</h1><p>Every Dot. Every Device. Everywhere. If SBraille does not open automatically, select a button below.</p>" +
+        "<a class=\"p\" href=\"" + APP_URL + "\">Launch SBraille App</a>" +
+        "<a class=\"s\" href=\"" + SITE_URL + "\">Visit sbraille.github.io</a></main>\n</body>\n</html>\n";
+      downloadFile(html, "SBraille_Universal_Launcher.html", "text/html;charset=utf-8");
       var statusEl = document.getElementById("installer-status");
-      var done = function () {
-        if (statusEl) statusEl.textContent = "SBraille link copied. Open Chrome or Edge and paste to install.";
-        announce("SBraille link copied to clipboard.");
-      };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(APP_URL).then(done).catch(function () {
-          if (statusEl) statusEl.textContent = "Open in Chrome: " + APP_URL;
-        });
-      } else {
-        var ta = document.createElement("textarea");
-        ta.value = APP_URL;
-        ta.setAttribute("readonly", "");
-        ta.style.position = "fixed";
-        ta.style.left = "-9999px";
-        document.body.appendChild(ta);
-        ta.select();
-        try {
-          document.execCommand("copy");
-          done();
-        } catch (err) {
-          if (statusEl) statusEl.textContent = "Open in Chrome: " + APP_URL;
-        }
-        document.body.removeChild(ta);
-      }
+      if (statusEl) statusEl.textContent = "Downloaded SBraille_Universal_Launcher.html — works on any device.";
+      announce("Downloaded Universal HTML Launcher.");
     });
   }
 
@@ -245,14 +446,22 @@
       var statusEl = document.getElementById("installer-status");
       if (shortcutBtn.dataset.kind === "mac") {
         var webloc =
-          '<?xml version="1.0" encoding="UTF-8"?>\n' +
-          '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n' +
+          "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+          "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n" +
           "<plist version=\"1.0\"><dict><key>URL</key><string>" +
           APP_URL +
           "</string></dict></plist>\n";
         downloadFile(webloc, "SBraille_Mac_Launcher.webloc", "application/xml");
         if (statusEl) statusEl.textContent = "Downloaded SBraille_Mac_Launcher.webloc.";
         announce("Downloaded Mac launcher shortcut.");
+      } else if (shortcutBtn.dataset.kind === "linux") {
+        var desktop =
+          "[Desktop Entry]\nVersion=1.0\nType=Application\nName=SBraille\n" +
+          "GenericName=Braille Transcriber\nComment=Every Dot. Every Device. Everywhere.\n" +
+          "Exec=xdg-open " + APP_URL + "\nIcon=applications-accessibility\nTerminal=false\nCategories=Accessibility;Utility;Office;\n";
+        downloadFile(desktop, "SBraille.desktop", "application/x-desktop");
+        if (statusEl) statusEl.textContent = "Downloaded SBraille.desktop launcher.";
+        announce("Downloaded Linux desktop launcher.");
       } else {
         var urlFile = "[InternetShortcut]\r\nURL=" + APP_URL + "\r\nIconIndex=0\r\n";
         downloadFile(urlFile, "SBraille_Windows_Launcher.url", "application/internet-shortcut");
@@ -262,6 +471,7 @@
     });
   }
 
+  // Theme Toggle
   var themeBtn = document.getElementById("theme-toggle-btn");
   if (themeBtn) {
     var saved = null;
@@ -284,6 +494,20 @@
     });
   }
 
-  // Render default tab content cleanly
-  renderInstaller("braille");
+  // Auto-select visitor's platform tab on load
+  var detected = detectVisitorPlatform();
+  var detectedLine = document.getElementById("detected-device-line");
+  if (detectedLine) {
+    detectedLine.textContent = "Detected device: " + detected.label + " — showing matching install steps below.";
+  }
+  var initialTab = document.querySelector("#installer-tabs [data-platform='" + detected.id + "']");
+  if (initialTab) {
+    var allInstallTabs = Array.prototype.slice.call(document.querySelectorAll("#installer-tabs [role='tab']"));
+    allInstallTabs.forEach(function (t) {
+      t.setAttribute("aria-selected", t === initialTab ? "true" : "false");
+      t.tabIndex = t === initialTab ? 0 : -1;
+    });
+  }
+  renderInstaller(detected.id);
+  renderReadinessChecks();
 })();

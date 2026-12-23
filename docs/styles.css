@@ -91,14 +91,17 @@ a {
   color: inherit;
 }
 
-img {
+img,
+video {
   display: block;
   max-width: 100%;
   height: auto;
 }
 
 button,
-a {
+a,
+input,
+select {
   touch-action: manipulation;
 }
 
@@ -169,7 +172,7 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 32px;
+  gap: 28px;
   min-height: 68px;
 }
 
@@ -186,7 +189,7 @@ a {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 22px;
 }
 
 .nav-links a {
@@ -304,6 +307,23 @@ a {
   font-size: 1.03rem;
   color: var(--text-muted);
   line-height: 1.65;
+}
+
+.section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.sub-heading {
+  font-size: 1.2rem;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.sub-heading-spaced {
+  margin-top: 36px;
 }
 
 /* Hero */
@@ -502,6 +522,89 @@ kbd {
   color: var(--text-subtle);
 }
 
+/* Audio & Video Showcase */
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.media-grid-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.audio-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.audio-meta {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-subtle);
+}
+
+.audio-title {
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+
+.audio-card audio {
+  width: 100%;
+  height: 40px;
+  margin-top: 4px;
+}
+
+.video-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.video-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.video-card video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #020617;
+}
+
+.video-caption {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Account / Onboarding Steps */
+.steps-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.step-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 /* Interactive Segmented Tabs */
 .tablist {
   display: flex;
@@ -537,6 +640,13 @@ kbd {
 }
 
 /* Installer Panel */
+.detected-line {
+  margin-top: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ok);
+}
+
 .installer-panel {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -579,7 +689,7 @@ kbd {
 .installer-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
   padding-top: 6px;
 }
 
@@ -603,7 +713,207 @@ kbd {
   object-fit: cover;
 }
 
-/* Hardware Tables */
+.readiness-bar {
+  margin-top: 18px;
+  padding: 14px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.readiness-ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+/* Pricing */
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.plan-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.plan-recommended {
+  border-color: var(--border-strong);
+}
+
+.plan-kicker {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-subtle);
+}
+
+.plan-recommended .plan-kicker {
+  color: var(--accent);
+}
+
+.plan-name {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.plan-price {
+  font-family: var(--font-display);
+  font-size: 1.85rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.plan-unit {
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--text-subtle);
+}
+
+.plan-desc {
+  font-size: 0.94rem;
+  color: var(--text-muted);
+}
+
+.plan-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+}
+
+.calc-panel {
+  margin-top: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.calc-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1 1 320px;
+}
+
+.calc-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.calc-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.calc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-subtle);
+}
+
+.calc-field select,
+.calc-field input,
+.search-field input {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 0.94rem;
+}
+
+.calc-field input[type="number"] {
+  width: 112px;
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-results {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+}
+
+.calc-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.calc-label {
+  font-size: 0.82rem;
+  color: var(--text-subtle);
+}
+
+.calc-value {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: var(--text);
+}
+
+.pricing-note {
+  margin-top: 18px;
+  font-size: 0.93rem;
+  color: var(--text-muted);
+  max-width: 78ch;
+  line-height: 1.65;
+}
+
+.pricing-note strong {
+  color: var(--text);
+}
+
+/* Hardware Toolbar & Tables */
+.devices-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.devices-toolbar .tablist {
+  margin-bottom: 0;
+}
+
+.search-field input {
+  min-width: 260px;
+}
+
+.search-status {
+  font-size: 0.86rem;
+  color: var(--text-subtle);
+  margin-bottom: 12px;
+  min-height: 1.2em;
+}
+
 .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--border);
@@ -808,7 +1118,7 @@ details.faq-item[open] summary::after {
 .footer-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px;
+  gap: 18px;
   align-items: center;
 }
 
@@ -845,8 +1155,14 @@ details.faq-item[open] summary::after {
   .hero-grid,
   .intro-grid,
   .installer-panel,
-  .support-grid {
+  .support-grid,
+  .video-grid,
+  .pricing-grid {
     grid-template-columns: 1fr;
+  }
+
+  .media-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .bento-grid {
@@ -861,7 +1177,8 @@ details.faq-item[open] summary::after {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .entry-list {
+  .entry-list,
+  .steps-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -888,7 +1205,9 @@ details.faq-item[open] summary::after {
     padding: 40px 0 36px;
   }
 
-  .bento-grid {
+  .bento-grid,
+  .media-grid,
+  .media-grid-two {
     grid-template-columns: 1fr;
   }
 
@@ -903,5 +1222,10 @@ details.faq-item[open] summary::after {
 
   .installer-panel {
     padding: 20px;
+  }
+
+  .search-field input {
+    min-width: 0;
+    width: 100%;
   }
 }

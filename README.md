@@ -129,26 +129,16 @@ Configure secrets via your hosting environment or `.env` locally (see [`.env.exa
 
 ## GitHub Pages Website
 
-The complete, accessible public home page for SBraille lives in [`docs/`](docs/) and deploys automatically via [`.github/workflows/pages.yml`](.github/workflows/pages.yml) whenever changes are pushed to `main`.
+The complete, accessible public home page for SBraille is live at **[https://sbraille.github.io/](https://sbraille.github.io/)** and deploys automatically from [`docs/`](docs/) via [`.github/workflows/pages.yml`](.github/workflows/pages.yml) whenever changes are pushed to `main`.
 
 It includes:
-- **Introduction & Hero** with key coverage stats and brand photography
-- **Core Features** (372 Braille tables, Duxbury margins, tactile images, 260 embossers, 73 displays, cloud library)
-- **Interactive Installers Hub** (BrailleNote Touch Plus / KeyWeb, Android, iOS, Windows `.url`, Mac `.webloc`, Chromebook/Linux)
-- **Hardware Compatibility Tables** (Displays, Embossers, Standalone Notetakers)
-- **Filterable Release Notes**, **FAQ Accordions**, **Light/Dark Theme Switch**, and **Direct Support Links**
-
-### Enabling Your `sbraille.github.io` URL
-
-1. In your GitHub repository, open **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
-2. To use **`https://sbraille.github.io/`** as your subdomain, create a GitHub Organization (or account) named **`sbraille`** and name this repository **`sbraille.github.io`**.
-3. If `sbraille` is unavailable, clean alternatives include:
-   - `https://sbraille-app.github.io/`
-   - `https://sbraille-org.github.io/`
-   - `https://sbraille-official.github.io/`
-   - `https://sbraille-global.github.io/`
-   - Or keep it under your existing account: `https://<your-username>.github.io/<repo-name>/`
-   - Or add a custom domain (e.g., `sbraille.app`, `sbraille.org`, `sbraille.pk`) under **Settings → Pages → Custom domain**.
+- **Hero, Introduction & Core Features** (372 Braille tables across 331 languages, Duxbury margins, tactile images, 260 embossers, 73 displays, cloud library)
+- **Audio & Video Showcase** — all 5 studio welcome voices (`Kore`, `Puck`, `Zephyr`, `Charon`, `Fenrir`), a sample farewell greeting, English & Urdu tour introductions, and 5-minute English & Urdu video showcases (one-at-a-time playback for screen readers)
+- **Sign In, Sign Up & 1-Day Pro Trial Walkthrough** — free personal account creation, auto sign-in, Startup Setup Wizard (`Alt + U`), and one-time 24-hour Pro trial request via WhatsApp
+- **Upgraded Installers Hub** — automatic visitor device detection, **Universal HTML Launcher (`.html`)**, **Windows `.url`**, **Mac `.webloc`**, **Linux `.desktop`**, **Copy Link for Chrome**, **Copy Bookmark**, and live **Device Readiness** checks
+- **Plans & Pricing** — transparent PKR Annual Pro Plans (Personal Pro PKR 50k, NGO PKR 100k, Commercial Market PKR 150k with 50%-off extra seats & renewals + live seat calculator) and Pay-As-You-Go book conversion rates
+- **Searchable Hardware Directory** — live filter across Displays (73), Embossers (260), and Standalone Notetakers (9)
+- **Filterable Release Notes**, **FAQ Accordions**, **Light/Dark Theme Switch**, **PWA Manifest (`docs/site.webmanifest`)**, and **Direct Support Links**
 
 ---
 
@@ -163,6 +153,8 @@ See [CHANGELOG.md](CHANGELOG.md) (mirrored inside the app under **Settings → U
 
 ## Support & Contact
 
+- **Website:** [https://sbraille.github.io/](https://sbraille.github.io/)
+- **Repository:** [https://github.com/sbraille/sbraille.github.io](https://github.com/sbraille/sbraille.github.io)
 - **Creator:** Shahid Sohail Zafar / SBraille Team
 - **WhatsApp:** [+92 300 5155202](https://wa.me/923005155202)
 - **Email:** [rjssz@live.com](mailto:rjssz@live.com)

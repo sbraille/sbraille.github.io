@@ -14,6 +14,8 @@ import {
   Tv,
   Copy,
   Check,
+  FileCode2,
+  Bookmark,
 } from 'lucide-react';
 import { usePWAInstall, DetectedPlatform } from '../hooks/usePWAInstall';
 import { SBRAILLE_TOUR_SLIDES, TOUR_IMAGES, TourLanguage } from '../data/sbrailleTourData';
@@ -37,7 +39,7 @@ interface PlatformCardMeta {
   screenReaderNoteUr: string;
   stepsEn: string[];
   stepsUr: string[];
-  shortcutType?: 'windows-url' | 'mac-webloc';
+  shortcutType?: 'windows-url' | 'mac-webloc' | 'linux-desktop';
 }
 
 const PLATFORM_CARDS: PlatformCardMeta[] = [
@@ -164,6 +166,7 @@ const PLATFORM_CARDS: PlatformCardMeta[] = [
       'نیچے "ابھی انسٹال کریں" بٹن یا ایڈریس بار میں موجود انسٹال آئیکن دبائیں۔',
       'ایس بریل تمام آف لائن بریل فونٹس، آوازوں اور جدولوں سمیت آپ کے ایپ لانچر میں انسٹال ہو جائے گا۔',
     ],
+    shortcutType: 'linux-desktop',
   },
 ];
 
@@ -189,12 +192,45 @@ export const PlatformInstallHub: React.FC<PlatformInstallHubProps> = ({ language
   const [selectedPlatform, setSelectedPlatform] = useState<InstallPlatformId>(detectedCardId);
   const [installFeedback, setInstallFeedback] = useState<string | null>(null);
   const [linkCopied, setLinkCopied] = useState<boolean>(false);
+  const [bookmarkCopied, setBookmarkCopied] = useState<boolean>(false);
   const [offlineCacheState, setOfflineCacheState] = useState<{
     busy: boolean;
     done: boolean;
     percent: number;
     message: string;
   } | null>(null);
+
+  const readinessChecks = React.useMemo(() => {
+    const hasWindow = typeof window !== 'undefined';
+    const hasNav = typeof navigator !== 'undefined';
+    return [
+      {
+        id: 'sw',
+        label: isUr ? 'آف لائن سروس' : 'Service Worker',
+        ok: hasNav && 'serviceWorker' in navigator,
+      },
+      {
+        id: 'cache',
+        label: isUr ? 'آف لائن کیش' : 'Offline Cache',
+        ok: hasWindow && 'caches' in window,
+      },
+      {
+        id: 'hid',
+        label: 'USB-HID',
+        ok: hasNav && 'hid' in navigator,
+      },
+      {
+        id: 'serial',
+        label: 'WebSerial',
+        ok: hasNav && 'serial' in navigator,
+      },
+      {
+        id: 'ble',
+        label: 'Bluetooth LE',
+        ok: hasNav && 'bluetooth' in navigator,
+      },
+    ];
+  }, [isUr]);
 
   const activeMeta =
     PLATFORM_CARDS.find((p) => p.id === selectedPlatform) || PLATFORM_CARDS[0];
@@ -290,6 +326,84 @@ export const PlatformInstallHub: React.FC<PlatformInstallHubProps> = ({ language
     screenReader.announce(msg, 'polite');
   };
 
+  const handleDownloadLinuxDesktopLauncher = () => {
+    const appUrl = window.location.origin + '/';
+    const content = `[Desktop Entry]\nVersion=1.0\nType=Application\nName=SBraille\nGenericName=Braille Transcriber\nComment=Every Dot. Every Device. Everywhere.\nExec=xdg-open ${appUrl}\nIcon=applications-accessibility\nTerminal=false\nCategories=Accessibility;Utility;Office;\n`;
+    const blob = new Blob([content], { type: 'application/x-desktop' });
+    triggerBlobDownload(blob, 'SBraille.desktop');
+    const msg = isUr
+      ? 'لینکس ڈیسک ٹاپ لانچر (.desktop) ڈاؤن لوڈ ہو گیا۔'
+      : 'Linux desktop launcher (.desktop) downloaded.';
+    setInstallFeedback(msg);
+    screenReader.announce(msg, 'polite');
+  };
+
+  const handleDownloadUniversalHtmlLauncher = () => {
+    const appUrl = window.location.origin + '/';
+    const safeUrl = appUrl.replace(/"/g, '&quot;');
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SBraille — Universal Launcher</title>
+  <meta http-equiv="refresh" content="1;url=${safeUrl}" />
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background: #0f172a; color: #f8fafc; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    main { max-width: 520px; width: 100%; background: #152036; border: 1px solid rgba(148,163,184,0.28); border-radius: 16px; padding: 28px; }
+    h1 { margin: 0 0 10px; font-size: 1.5rem; }
+    p { margin: 0 0 18px; color: #cbd5e1; line-height: 1.6; }
+    a { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 10px 18px; border-radius: 10px; font-weight: 700; text-decoration: none; margin: 4px 8px 4px 0; }
+    .primary { background: #f59e0b; color: #0f172a; }
+    .secondary { background: #1e293b; color: #f8fafc; border: 1px solid rgba(148,163,184,0.35); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Opening SBraille…</h1>
+    <p>Every Dot. Every Device. Everywhere. If SBraille does not open automatically, use the button below.</p>
+    <a class="primary" href="${safeUrl}">Launch SBraille App</a>
+    <a class="secondary" href="https://sbraille.github.io/">Visit sbraille.github.io</a>
+  </main>
+</body>
+</html>
+`;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    triggerBlobDownload(blob, 'SBraille_Universal_Launcher.html');
+    const msg = isUr
+      ? 'یونیورسل ایچ ٹی ایم ایل لانچر (.html) ڈاؤن لوڈ ہو گیا — کسی بھی ڈیوائس پر چلے گا۔'
+      : 'Universal HTML Launcher (.html) downloaded — works on every device.';
+    setInstallFeedback(msg);
+    screenReader.announce(msg, 'polite');
+  };
+
+  const handleCopyBookmark = async () => {
+    const appUrl = window.location.origin + '/';
+    const text = `SBraille — Every Dot. Every Device. Everywhere. | ${appUrl}`;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setBookmarkCopied(true);
+      const msg = isUr ? 'بک مارک کا نام اور لنک کاپی ہو گیا۔' : 'Bookmark title and URL copied.';
+      setInstallFeedback(msg);
+      screenReader.announce(msg, 'polite');
+      window.setTimeout(() => setBookmarkCopied(false), 3000);
+    } catch {
+      setInstallFeedback(text);
+    }
+  };
+
   /**
    * Explicitly warms the browser's offline Cache Storage with SBraille app assets,
    * all tour images, and active-language studio WAV narrations for reliable offline playback.
@@ -314,6 +428,8 @@ export const PlatformInstallHub: React.FC<PlatformInstallHubProps> = ({ language
       '/pwa-192x192.png',
       '/pwa-512x512.png',
       '/apple-touch-icon.png',
+      '/welcome-audio/welcome-kore.wav',
+      '/farewell-audio/farewell-kore.wav',
       ...Object.values(TOUR_IMAGES),
       ...SBRAILLE_TOUR_SLIDES.map((s) => `/tour-audio/${language}/${s.id}.mp3`),
     ];
@@ -351,8 +467,10 @@ export const PlatformInstallHub: React.FC<PlatformInstallHubProps> = ({ language
       }
 
       const doneMsg = isUr
-        ? `مکمل! ${saved} فائلیں (ایپ، تصاویر اور ٹور وائس اوور) آف لائن استعمال کے لیے محفوظ ہو گئیں۔`
-        : `Ready! ${saved} files (app shell, tour images & English voiceovers) saved for offline use.`;
+        ? `مکمل! ${saved} فائلیں (ایپ، ویلکم آڈیو، تصاویر اور اردو ٹور وائس اوور) آف لائن استعمال کے لیے محفوظ ہو گئیں۔`
+        : `Ready! ${saved} files (app shell, welcome audio, tour images & ${
+            isUr ? 'Urdu' : 'English'
+          } voiceovers) saved for offline use.`;
       setOfflineCacheState({ busy: false, done: true, percent: 100, message: doneMsg });
       screenReader.announce(doneMsg, 'polite');
     } catch {
@@ -388,8 +506,8 @@ export const PlatformInstallHub: React.FC<PlatformInstallHubProps> = ({ language
           </h3>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
             {isUr
-              ? 'اینڈرائیڈ، ونڈوز، آئی فون، آئی پیڈ، میک اور کروم بُک پر ایس بریل کو آف لائن ایپ کے طور پر انسٹال کریں — ۲۰۰ بریل ٹیبلز، ۹۲ ایمبوسرز اور تمام ٹولز بغیر انٹرنیٹ تیار۔'
-              : 'Install SBraille directly onto Android, Windows, iPhone, iPad, Mac, or Chromebook so fonts, 200 Braille tables, 92 embosser profiles, Perkins sounds, and exports work 100% offline.'}
+              ? 'اینڈرائیڈ، ونڈوز، آئی فون، آئی پیڈ، میک اور کروم بُک پر ایس بریل کو آف لائن ایپ کے طور پر انسٹال کریں — ۳۷۲ بریل ٹیبلز، ۲۶۰ ایمبوسرز، ۷۳ بریل ڈسپلے اور تمام ٹولز بغیر انٹرنیٹ تیار۔'
+              : 'Install SBraille directly onto Android, Windows, iPhone, iPad, Mac, Linux, or Chromebook so fonts, 372 Braille tables, 260 embosser profiles, 73 displays, welcome audio, and exports work offline.'}
           </p>
         </div>
 
@@ -458,6 +576,24 @@ export const PlatformInstallHub: React.FC<PlatformInstallHubProps> = ({ language
             </span>
           </button>
         </div>
+      </div>
+
+      {/* Honest Browser & Hardware Readiness Check */}
+      <div
+        className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-slate-950/80 border border-slate-800 px-3.5 py-2.5 text-xs"
+        aria-label={isUr ? 'اس براؤزر کی دستیاب صلاحیتیں' : 'Browser readiness check'}
+      >
+        <span className="font-bold text-slate-300">
+          {isUr ? 'ڈیوائس کی تیاری:' : 'Device readiness:'}
+        </span>
+        {readinessChecks.map((item) => (
+          <span
+            key={item.id}
+            className={item.ok ? 'text-emerald-300 font-semibold' : 'text-slate-400'}
+          >
+            {item.label}: {item.ok ? (isUr ? 'دستیاب' : 'Ready') : isUr ? 'غیر دستیاب' : 'Not supported here'}
+          </span>
+        ))}
       </div>
 
       {/* Offline Cache Progress Feedback */}
@@ -586,6 +722,51 @@ export const PlatformInstallHub: React.FC<PlatformInstallHubProps> = ({ language
                 </span>
               </button>
             )}
+
+            {activeMeta.shortcutType === 'linux-desktop' && (
+              <button
+                type="button"
+                onClick={handleDownloadLinuxDesktopLauncher}
+                className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-semibold text-xs flex items-center gap-1.5 min-h-[42px]"
+              >
+                <ExternalLink className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
+                <span>
+                  {isUr ? 'لینکس ڈیسک ٹاپ لانچر (.desktop)' : 'Download Linux Launcher (.desktop)'}
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleDownloadUniversalHtmlLauncher}
+              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-semibold text-xs flex items-center gap-1.5 min-h-[42px]"
+            >
+              <FileCode2 className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+              <span>
+                {isUr ? 'یونیورسل لانچر (.html)' : 'Universal Launcher (.html)'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleCopyBookmark()}
+              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-semibold text-xs flex items-center gap-1.5 min-h-[42px]"
+            >
+              {bookmarkCopied ? (
+                <Check className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
+              ) : (
+                <Bookmark className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
+              )}
+              <span>
+                {bookmarkCopied
+                  ? isUr
+                    ? 'بک مارک کاپی ہو گیا'
+                    : 'Bookmark Copied'
+                  : isUr
+                  ? 'بک مارک کاپی کریں'
+                  : 'Copy Bookmark'}
+              </span>
+            </button>
           </div>
         </div>
 

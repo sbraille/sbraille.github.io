@@ -1,6 +1,6 @@
 import type { InstitutionalLicensePlan } from '../types/adminConfig';
 
-export const SBRAILLE_WEBSITE_DISPLAY = 'sbraille.ai.studio';
+export const SBRAILLE_WEBSITE_DISPLAY = 'sbraille.github.io';
 export const SHAHID_WHATSAPP_RAW = '923005155202';
 export const SHAHID_WHATSAPP_DISPLAY = '+92 300 5155202';
 export const SHAHID_WHATSAPP_COMPACT = '+923005155202';
@@ -258,7 +258,7 @@ export function getPlanDisplayLabelById(planId: PaidPlanId): string {
 
 export function buildShareablePricingSummaryText(): string {
   return [
-    'Making Braille Simpler, Faster, and More Accessible for Everyone — SBraille (sbraille.ai.studio)',
+    'Making Braille Simpler, Faster, and More Accessible for Everyone — SBraille (sbraille.github.io)',
     '',
     '1) Annual Pro Plans (Pakistan — Unlimited & Heavy Usage):',
     '• Personal Pro Plan: PKR 50,000 / year (Extra seat: PKR 25,000 — 50% off)',

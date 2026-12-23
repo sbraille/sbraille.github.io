@@ -452,7 +452,17 @@ export async function saveOfflineAppCache(
     '/icon.svg',
     '/pwa-192x192.png',
     '/pwa-512x512.png',
-    '/apple-touch-icon.png'
+    '/apple-touch-icon.png',
+    '/welcome-audio/welcome-kore.wav',
+    '/welcome-audio/welcome-puck.wav',
+    '/welcome-audio/welcome-zephyr.wav',
+    '/welcome-audio/welcome-charon.wav',
+    '/welcome-audio/welcome-fenrir.wav',
+    '/farewell-audio/farewell-kore.wav',
+    '/farewell-audio/farewell-puck.wav',
+    '/farewell-audio/farewell-zephyr.wav',
+    '/farewell-audio/farewell-charon.wav',
+    '/farewell-audio/farewell-fenrir.wav'
   ];
 
   try {
@@ -612,16 +622,16 @@ async function ensurePersistentOfflineStorageAndAssets(): Promise<{
     try {
       const cache = await caches.open('sbraille-offline-media-cache');
       const coreOfflineUrls = [
-        '/welcome-audio/welcome-1.mp3',
-        '/welcome-audio/welcome-2.mp3',
-        '/welcome-audio/welcome-3.mp3',
-        '/welcome-audio/welcome-4.mp3',
-        '/welcome-audio/welcome-5.mp3',
-        '/farewell-audio/farewell-1.mp3',
-        '/farewell-audio/farewell-2.mp3',
-        '/farewell-audio/farewell-3.mp3',
-        '/farewell-audio/farewell-4.mp3',
-        '/farewell-audio/farewell-5.mp3'
+        '/welcome-audio/welcome-kore.wav',
+        '/welcome-audio/welcome-puck.wav',
+        '/welcome-audio/welcome-zephyr.wav',
+        '/welcome-audio/welcome-charon.wav',
+        '/welcome-audio/welcome-fenrir.wav',
+        '/farewell-audio/farewell-kore.wav',
+        '/farewell-audio/farewell-puck.wav',
+        '/farewell-audio/farewell-zephyr.wav',
+        '/farewell-audio/farewell-charon.wav',
+        '/farewell-audio/farewell-fenrir.wav'
       ];
       await Promise.all(
         coreOfflineUrls.map(async (url) => {
