@@ -47,13 +47,47 @@ export const CHANGELOG_CATEGORY_META: Record<
 
 export const SBRAILLE_CHANGELOG: ReleaseLog[] = [
   {
+    id: '2026-12-hardware-notetakers',
+    version: '1.5',
+    dateLabel: 'December 2026',
+    headline: 'Complete Embosser Control, Live Braille Displays & Notetaker Support',
+    summary:
+      'Every embosser and refreshable Braille display now ships with complete hardware profiles, live USB/Serial/Bluetooth display streaming, piezoelectric pin checks, and tailored installation inside standalone devices like BrailleNote Touch Plus.',
+    isCurrent: true,
+    entries: [
+      {
+        category: 'feature',
+        title: 'Live Braille Display Bridge & Pin Check Patterns',
+        description:
+          'Connect a physical refreshable Braille display directly via USB-HID, WebSerial, or Bluetooth LE, stream the active reading line automatically, and run pin checks (all up, checkerboard, ascending 1–8, clear) to spot stuck dots.'
+      },
+      {
+        category: 'feature',
+        title: 'Built-In Browser & BrailleNote Touch Plus Install Support',
+        description:
+          'The Install App button now stays visible even inside KeyWeb, Android WebView, and embedded browsers. Added tailored steps, a Copy Link for Chrome button, one-tap offline caching, Android 8.1 compatibility, and dedicated profiles for the original BrailleNote Touch, ElBraille 40/14, and InsideOne+ (73 displays total).'
+      },
+      {
+        category: 'feature',
+        title: 'Full Embosser Protocols, Manual Duplex & Serial Framing',
+        description:
+          'All 260 embossers now map to proper hardware protocol profiles (including thermal swell-paper guidance for Piaf, Zychem, and TactileView). Added odd/even page subsets, reverse order, collate copies, serial data/parity/stop presets (8N1, 7E1, 8E1, 8O1, 8N2), readable init stream previews, and a quick reset-and-eject action.'
+      },
+      {
+        category: 'improvement',
+        title: 'Fine-Tuned Braille Reading & Wearable Controls',
+        description:
+          'Adjust auto-advance speed, pan overlap, skip blank lines, expand the current word to Grade 1, view brand-specific physical button shortcuts, and correctly configure compact 4-cell wearables like the Dot Watch.'
+      }
+    ]
+  },
+  {
     id: '2026-12-tactile-duxbury',
     version: '1.4',
     dateLabel: 'December 2026',
     headline: 'Tactile Images from JPG, Duxbury-Standard Pages & A Friendlier Updates View',
     summary:
       'We focused on making tactile graphics and physical embossing easier to prepare. You can now turn photos and diagrams right into raised-dot images inside your document, and page margins now follow Duxbury Braille Translator standards so your lines stay full and accurate.',
-    isCurrent: true,
     entries: [
       {
         category: 'feature',

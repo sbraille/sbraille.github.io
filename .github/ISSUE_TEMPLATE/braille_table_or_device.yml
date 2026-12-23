@@ -1,0 +1,30 @@
+name: Braille Table or Hardware Request
+description: Report a Braille dot rule fix, or request an embosser / Braille display model
+title: "[Braille / Device]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Request Type
+      options:
+        - Braille table dot correction
+        - New Braille language / table
+        - Embosser profile or protocol fix
+        - Refreshable Braille display profile
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Table Name or Hardware Model
+      placeholder: e.g. Urdu Pakistan Grade 2, Index Everest-D V5, BrailleNote Touch Plus
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Expected vs Actual Dots / Hardware Specs
+      description: Share example words with expected dot numbers, or device cell count, lines, connection type, and escape commands.
+    validations:
+      required: true

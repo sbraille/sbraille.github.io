@@ -1,0 +1,43 @@
+name: Bug Report
+description: Report a bug or accessibility issue in SBraille
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the issue in plain language, and what you expected to happen instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device or Braille Display
+      options:
+        - BrailleNote Touch Plus / Touch (KeySoft)
+        - Braille Sense 6 / 6 Mini / Polaris
+        - ElBraille / InsideOne+ (Windows)
+        - Android Phone or Tablet
+        - iPhone or iPad
+        - Windows PC
+        - macOS
+        - Chromebook / Linux
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: browser_sr
+    attributes:
+      label: Browser & Screen Reader
+      placeholder: e.g. Chrome + TalkBack, KeyWeb + KeySoft, Edge + NVDA, Safari + VoiceOver
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap / press ...
+        3. Notice ...
+    validations:
+      required: true
