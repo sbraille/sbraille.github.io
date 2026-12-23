@@ -57,6 +57,7 @@ import {
   claimOneDayWhatsappTrial,
   getOneDayTrialStatus,
 } from '../utils/oneDayTrial';
+import { storeSignedLicensePass } from '../utils/licensePass';
 
 export type SignedInAccountTab = 'overview' | 'edit-profile' | 'change-password' | 'upgrade-pro';
 
@@ -628,6 +629,9 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
         `Signed in to SBraille as ${displayFullName}.`,
         'assertive'
       );
+      if (data.licensePass) {
+        storeSignedLicensePass(data.licensePass, data.licensePublicKey, data.serverTime);
+      }
       onAccessGranted(
         data.user as RegisteredSBrailleUser,
         String(data.userToken),
@@ -793,6 +797,9 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
       const msg = `Email confirmed! Welcome to SBraille v1.0, ${data.user.fullName}. Your free lifetime Personal Account is now active.`;
       setStatusMessage(msg);
       screenReader.announce(msg, 'assertive');
+      if (data.licensePass) {
+        storeSignedLicensePass(data.licensePass, data.licensePublicKey, data.serverTime);
+      }
       onAccessGranted(
         data.user as RegisteredSBrailleUser,
         String(data.userToken),

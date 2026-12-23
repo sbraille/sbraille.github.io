@@ -19,6 +19,7 @@ import {
   DEFAULT_ADMIN_EMAIL_SETTINGS,
   DEFAULT_USER_PROFILE_TEMPLATES,
   calculateExpirationIsoFromDuration,
+  isPersonalUseRestrictedUser,
   type AdminSystemConfig,
   type AdminEmailSettings,
   type AdminAuditEntry,
@@ -493,6 +494,97 @@ const FILES_24H_PERSISTENT_FILE = path.join(PERSISTENT_DATA_DIR, 'sbraille-user-
 const FILES_24H_TMP_FILE = path.join(os.tmpdir(), 'sbraille-user-files-24h.json');
 const EMAIL_ALERTS_PERSISTENT_FILE = path.join(PERSISTENT_DATA_DIR, 'sbraille-email-alerts.json');
 const EMAIL_ALERTS_TMP_FILE = path.join(os.tmpdir(), 'sbraille-email-alerts.json');
+const LICENSE_KEYPAIR_PERSISTENT_FILE = path.join(PERSISTENT_DATA_DIR, 'sbraille-license-keypair.json');
+const LICENSE_KEYPAIR_TMP_FILE = path.join(os.tmpdir(), 'sbraille-license-keypair.json');
+const STRICT_PRO_OFFLINE_MAX_MS = 24 * 60 * 60 * 1000;
+
+interface LicenseSigningKeypair {
+  privateKey: crypto.KeyObject;
+  publicKeySpkiB64: string;
+}
+
+function loadOrCreateLicenseKeypair(): LicenseSigningKeypair {
+  const envPrivPem =
+    typeof process.env.SBRAILLE_LICENSE_PRIVATE_KEY_PEM === 'string'
+      ? process.env.SBRAILLE_LICENSE_PRIVATE_KEY_PEM.trim().replace(/\\n/g, '\n')
+      : '';
+  if (envPrivPem) {
+    try {
+      const privateKey = crypto.createPrivateKey(envPrivPem);
+      const publicKey = crypto.createPublicKey(privateKey);
+      const publicKeySpkiB64 = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+      return { privateKey, publicKeySpkiB64 };
+    } catch (err) {
+      console.warn('[SBraille License] Invalid SBRAILLE_LICENSE_PRIVATE_KEY_PEM, falling back to persisted keypair.', err);
+    }
+  }
+
+  for (const filePath of [LICENSE_KEYPAIR_PERSISTENT_FILE, LICENSE_KEYPAIR_TMP_FILE]) {
+    try {
+      if (fs.existsSync(filePath)) {
+        const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8')) as {
+          privateKeyPem?: string;
+          publicKeySpkiB64?: string;
+        };
+        if (parsed.privateKeyPem && parsed.publicKeySpkiB64) {
+          const privateKey = crypto.createPrivateKey(parsed.privateKeyPem);
+          return { privateKey, publicKeySpkiB64: parsed.publicKeySpkiB64 };
+        }
+      }
+    } catch {
+      // Try next file or regenerate
+    }
+  }
+
+  const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', {
+    namedCurve: 'prime256v1',
+  });
+  const privateKeyPem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+  const publicKeySpkiB64 = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+  const serialized = JSON.stringify({ privateKeyPem, publicKeySpkiB64 }, null, 2);
+  for (const filePath of [LICENSE_KEYPAIR_PERSISTENT_FILE, LICENSE_KEYPAIR_TMP_FILE]) {
+    try {
+      fs.writeFileSync(filePath, serialized, { encoding: 'utf8', mode: 0o600 });
+    } catch {
+      // Ignore write errors on read-only fs
+    }
+  }
+  return { privateKey, publicKeySpkiB64 };
+}
+
+const LICENSE_SIGNING_KEYS: LicenseSigningKeypair = loadOrCreateLicenseKeypair();
+
+function issueSignedLicensePass(user: RegisteredSBrailleUser): {
+  licensePass: string;
+  licensePublicKey: string;
+  serverTime: number;
+} {
+  const now = Date.now();
+  const isPro = user.status === 'active' && !isPersonalUseRestrictedUser(user);
+  const payload = {
+    v: 1 as const,
+    uid: user.id,
+    email: user.email || '',
+    profileId: user.profileId || 'personal-trial',
+    isPro,
+    isMaster: user.status === 'active' && user.isMasterAccount === true,
+    maxPages: Number(user.limits?.maxPagesPerDocument) || (isPro ? 500 : 1),
+    issuedAt: now,
+    expiresAt: now + STRICT_PRO_OFFLINE_MAX_MS,
+    serverTime: now,
+  };
+  const payloadB64Url = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const signature = crypto.sign('sha256', Buffer.from(payloadB64Url, 'utf8'), {
+    key: LICENSE_SIGNING_KEYS.privateKey,
+    dsaEncoding: 'ieee-p1363',
+  });
+  const sigB64Url = signature.toString('base64url');
+  return {
+    licensePass: `${payloadB64Url}.${sigB64Url}`,
+    licensePublicKey: LICENSE_SIGNING_KEYS.publicKeySpkiB64,
+    serverTime: now,
+  };
+}
 
 function loadDeletedUserIds(): Set<string> {
   const set = new Set<string>();
@@ -724,7 +816,11 @@ async function activateOneDayTrialForUser(
 }
 
 const MASTER_USER_ID = 'usr-master-shahid';
-const MASTER_DEFAULT_USER_TOKEN = 'utok_master_shahid_sohail_zafar_v1';
+const LEGACY_STATIC_MASTER_TOKEN = 'utok_master_shahid_sohail_zafar_v1';
+
+function generateSecureUserToken(): string {
+  return `utok_${crypto.randomBytes(24).toString('hex')}`;
+}
 
 function getConfiguredMasterUserCode(): string {
   const fromEnv =
@@ -740,12 +836,16 @@ function buildMasterUserRecord(existing?: Partial<RegisteredSBrailleUser>): Regi
   const cleanedName = (existing?.fullName || 'Shahid Sohail Zafar')
     .replace(/\s*\(Master User\)\s*/gi, '')
     .trim();
+  const hasStrongToken =
+    typeof existing?.userToken === 'string' &&
+    existing.userToken.startsWith('utok_') &&
+    existing.userToken !== LEGACY_STATIC_MASTER_TOKEN &&
+    !existing.userToken.startsWith('utok_master_') &&
+    !existing.userToken.startsWith('utok_offline_') &&
+    existing.userToken.length >= 32;
   return {
     id: MASTER_USER_ID,
-    userToken:
-      typeof existing?.userToken === 'string' && existing.userToken.startsWith('utok_')
-        ? existing.userToken
-        : MASTER_DEFAULT_USER_TOKEN,
+    userToken: hasStrongToken ? existing!.userToken! : generateSecureUserToken(),
     username: existing?.username?.trim() ? existing.username.trim().toLowerCase() : OWNER_DEFAULT_USERNAME,
     passwordSalt: existing?.passwordSalt || OWNER_DEFAULT_SCRYPT_SALT,
     passwordHash: existing?.passwordHash || OWNER_DEFAULT_SCRYPT_HASH_HEX,
@@ -2038,7 +2138,8 @@ function mergeUsersFromClientVault(
   vaultUsers: unknown,
   isAdminAuthorized = false
 ): number {
-  if (!Array.isArray(vaultUsers) || vaultUsers.length === 0) return 0;
+  // Security: Never accept unauthenticated account-vault merges from client requests.
+  if (!isAdminAuthorized || !Array.isArray(vaultUsers) || vaultUsers.length === 0) return 0;
   let restoredCount = 0;
 
   for (const raw of vaultUsers) {
@@ -2065,22 +2166,12 @@ function mergeUsersFromClientVault(
         registeredUsers.push(hydrated);
         restoredCount++;
       }
-    } else {
-      // Preserve passwordHash/passwordSalt if missing on server but present in vault
-      let updated = false;
-      if (!existing.passwordHash && candidate.passwordHash && candidate.passwordSalt) {
-        existing.passwordHash = candidate.passwordHash;
-        existing.passwordSalt = candidate.passwordSalt;
-        updated = true;
+    } else if (candidate.profileId && existing.profileId === 'personal-trial' && candidate.profileId !== 'personal-trial') {
+      const merged = coerceAndHydrateUserRecord(candidate, existing, registeredUsers);
+      if (merged) {
+        Object.assign(existing, merged);
+        restoredCount++;
       }
-      if (isAdminAuthorized && candidate.profileId && existing.profileId === 'personal-trial' && candidate.profileId !== 'personal-trial') {
-        const merged = coerceAndHydrateUserRecord(candidate, existing, registeredUsers);
-        if (merged) {
-          Object.assign(existing, merged);
-          updated = true;
-        }
-      }
-      if (updated) restoredCount++;
     }
   }
 
@@ -2092,50 +2183,22 @@ function mergeUsersFromClientVault(
 
 function findOrRestoreUserFromRequest(
   userToken: string,
-  cachedUserRaw?: unknown
+  _cachedUserRaw?: unknown
 ): RegisteredSBrailleUser | undefined {
-  let found = userToken ? registeredUsers.find((u) => u.userToken === userToken) : undefined;
-  if (found) return found;
-
-  if (userToken === MASTER_DEFAULT_USER_TOKEN || userToken.startsWith('utok_master_')) {
-    found = registeredUsers.find((u) => u.id === MASTER_USER_ID || u.isMasterAccount === true);
-    if (found) return found;
+  // Security: Only authenticate via exact match against server-stored cryptographically random session tokens.
+  // Never trust client-supplied cachedUser objects, token prefixes, or static/offline tokens.
+  if (!userToken || typeof userToken !== 'string') return undefined;
+  const trimmed = userToken.trim();
+  if (
+    trimmed.length < 20 ||
+    trimmed.startsWith('utok_offline_') ||
+    trimmed === LEGACY_STATIC_MASTER_TOKEN
+  ) {
+    return undefined;
   }
-
-  if (cachedUserRaw && typeof cachedUserRaw === 'object') {
-    const candidate = cachedUserRaw as Partial<RegisteredSBrailleUser>;
-    const candidateId = typeof candidate.id === 'string' ? candidate.id.trim() : '';
-    if (candidateId && deletedUserIds.has(candidateId)) {
-      return undefined;
-    }
-    if (candidate.isMasterAccount || candidateId === MASTER_USER_ID) {
-      return registeredUsers.find((u) => u.id === MASTER_USER_ID || u.isMasterAccount === true);
-    }
-    const normUser = typeof candidate.username === 'string' ? normalizeUsername(candidate.username) : '';
-    const normEmail = typeof candidate.email === 'string' ? candidate.email.trim().toLowerCase() : '';
-    const existingByIdentity = registeredUsers.find(
-      (u) =>
-        (candidateId && u.id === candidateId) ||
-        (normUser && typeof u.username === 'string' && normalizeUsername(u.username) === normUser) ||
-        (normEmail && u.email.toLowerCase() === normEmail)
-    );
-    if (existingByIdentity) {
-      if (userToken) existingByIdentity.userToken = userToken;
-      persistUsersStore();
-      return existingByIdentity;
-    }
-    const hydrated = coerceAndHydrateUserRecord(
-      { ...candidate, userToken: userToken || candidate.userToken },
-      undefined,
-      registeredUsers
-    );
-    if (hydrated) {
-      registeredUsers.push(hydrated);
-      persistUsersStore();
-      return hydrated;
-    }
-  }
-  return undefined;
+  return registeredUsers.find(
+    (u) => typeof u.userToken === 'string' && u.userToken.length > 0 && timingSafeStringMatch(u.userToken, trimmed)
+  );
 }
 
 registeredUsers = loadUsersStore();
@@ -3744,6 +3807,7 @@ async function startServer() {
         ok: true,
         user: sanitizeUserForClient(user),
         userToken: user.userToken,
+        ...issueSignedLicensePass(user),
       });
       return;
     }
@@ -3778,6 +3842,7 @@ async function startServer() {
       user: sanitizeUserForClient(user),
       vaultBackupUser: user,
       userToken: user.userToken,
+      ...issueSignedLicensePass(user),
     });
   });
 
@@ -3899,10 +3964,7 @@ async function startServer() {
     const normIdentifier = rawIdentifier.toLowerCase();
     const normUser = normalizeUsername(rawIdentifier);
 
-    // If client provided its local account vault backup, restore any non-deleted users after a cold-start
-    if (Array.isArray(req.body?.cachedAccountVault)) {
-      mergeUsersFromClientVault(req.body.cachedAccountVault, false);
-    }
+    // Security: Do not merge unauthenticated client-supplied account vaults on login.
 
     // Ensure owner account exists
     let masterUser = registeredUsers.find((u) => u.id === MASTER_USER_ID || u.isMasterAccount === true);
@@ -3994,8 +4056,8 @@ async function startServer() {
     res.json({
       ok: true,
       user: sanitizeUserForClient(matchedUser),
-      vaultBackupUser: matchedUser,
       userToken: matchedUser.userToken,
+      ...issueSignedLicensePass(matchedUser),
       ...(adminSession
         ? {
             adminToken: adminSession.token,
@@ -4529,8 +4591,9 @@ async function startServer() {
 
       res.json({
         ok: true,
-        user: masterUser,
+        user: sanitizeUserForClient(masterUser),
         userToken: masterUser.userToken,
+        ...issueSignedLicensePass(masterUser),
       });
       return;
     }
@@ -4565,8 +4628,9 @@ async function startServer() {
 
       res.json({
         ok: true,
-        user: matchedUser,
+        user: sanitizeUserForClient(matchedUser),
         userToken: matchedUser.userToken,
+        ...issueSignedLicensePass(matchedUser),
       });
       return;
     }
@@ -4658,8 +4722,9 @@ async function startServer() {
 
       res.json({
         ok: true,
-        user: licUser,
+        user: sanitizeUserForClient(licUser),
         userToken: licUser.userToken,
+        ...issueSignedLicensePass(licUser),
       });
       return;
     }
@@ -4792,8 +4857,9 @@ async function startServer() {
 
     res.json({
       ok: true,
-      user,
+      user: sanitizeUserForClient(user),
       userToken: user.userToken,
+      ...issueSignedLicensePass(user),
       alertDispatchedTo: alertRecord.toEmail,
     });
   });
@@ -4802,33 +4868,18 @@ async function startServer() {
     const userToken = typeof req.body?.userToken === 'string' ? req.body.userToken.trim() : '';
     const activeSecondsDelta = Math.max(0, Math.min(120, Number(req.body?.activeSecondsDelta) || 0));
 
-    if (!userToken) {
+    if (!userToken || userToken.startsWith('utok_offline_')) {
       res.status(401).json({ valid: false, reason: 'missing-token' });
       return;
     }
 
-    const cachedUserRaw = req.body?.cachedUser;
-    const cachedUserId =
-      cachedUserRaw && typeof cachedUserRaw === 'object' && typeof (cachedUserRaw as { id?: unknown }).id === 'string'
-        ? String((cachedUserRaw as { id: string }).id).trim()
-        : '';
-
-    if (cachedUserId && deletedUserIds.has(cachedUserId) && cachedUserId !== MASTER_USER_ID) {
-      res.status(404).json({
-        valid: false,
-        reason: 'removed',
-        error: 'Your user profile was removed by the administrator. Please register again on the Welcome screen.',
-      });
-      return;
-    }
-
-    const user = findOrRestoreUserFromRequest(userToken, cachedUserRaw);
+    const user = findOrRestoreUserFromRequest(userToken);
     if (!user) {
-      // Do NOT return 404 when no cachedUser was supplied after a container cold-start; preserve client's cached session
-      res.json({
-        valid: true,
-        preserveLocalSession: true,
+      res.status(401).json({
+        valid: false,
+        reason: 'invalid-token',
         requireWelcomeScreenGate: adminSystemConfig.requireWelcomeScreenGate,
+        error: 'Session could not be verified. Please sign in online.',
       });
       return;
     }
@@ -4843,7 +4894,7 @@ async function startServer() {
       res.status(403).json({
         valid: false,
         reason: 'banned',
-        user,
+        user: sanitizeUserForClient(user),
         error: `Your account is temporarily banned until ${user.bannedUntil}. ${user.banReason || ''}`,
       });
       return;
@@ -4853,7 +4904,7 @@ async function startServer() {
       res.status(403).json({
         valid: false,
         reason: 'expired',
-        user,
+        user: sanitizeUserForClient(user),
         error:
           'Your license duration has expired. Please contact Shahid Sohail Zafar at rjssz@live.com or WhatsApp +92 300 5155202 to renew your SBraille license.',
       });
@@ -4867,8 +4918,8 @@ async function startServer() {
     res.json({
       valid: true,
       user: sanitizeUserForClient(user),
-      vaultBackupUser: user,
       requireWelcomeScreenGate: adminSystemConfig.requireWelcomeScreenGate,
+      ...issueSignedLicensePass(user),
       ...(adminSession
         ? {
             adminToken: adminSession.token,
@@ -4889,9 +4940,9 @@ async function startServer() {
       return;
     }
 
-    const user = findOrRestoreUserFromRequest(userToken, req.body?.cachedUser);
+    const user = findOrRestoreUserFromRequest(userToken);
     if (!user) {
-      res.status(404).json({ ok: false, error: 'User record not found.' });
+      res.status(401).json({ ok: false, error: 'Session could not be verified.' });
       return;
     }
 
@@ -4908,7 +4959,7 @@ async function startServer() {
 
     res.json({
       ok: true,
-      user,
+      user: sanitizeUserForClient(user),
     });
   });
 

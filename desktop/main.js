@@ -128,7 +128,8 @@ function createWindow(startUrl) {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      spellcheck: false
+      spellcheck: false,
+      devTools: !app.isPackaged
     }
   });
 
@@ -170,6 +171,16 @@ function createWindow(startUrl) {
   // Low-vision zoom & fullscreen keyboard shortcuts inside standalone desktop window
   mainWindow.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
+    if (app.isPackaged) {
+      const keyUpper = (input.key || '').toUpperCase();
+      if (
+        keyUpper === 'F12' ||
+        ((input.control || input.meta) && input.shift && (keyUpper === 'I' || keyUpper === 'J' || keyUpper === 'C'))
+      ) {
+        event.preventDefault();
+        return;
+      }
+    }
     if ((input.control || input.meta) && (input.key === '=' || input.key === '+')) {
       event.preventDefault();
       const next = Math.min(3, mainWindow.webContents.getZoomLevel() + 0.5);

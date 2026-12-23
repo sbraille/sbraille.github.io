@@ -21,24 +21,40 @@ permissions:
 
 jobs:
   build-web:
-    name: Build SBraille Web Bundle
+    name: "1/4 Web Bundle (Offline App)"
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: "Step 1/4: Download latest SBraille source code"
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 22
+      - name: "Step 2/4: Set up Node.js 22"
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund --legacy-peer-deps
+      - name: "Step 3/4: Install project packages (1-2 min)"
+        run: |
+          echo "::notice title=Web Bundle::Installing npm packages for SBraille Version 1.0..."
+          npm install --no-audit --no-fund --legacy-peer-deps --loglevel=info
+          echo "Done installing packages."
 
-      - name: Build production offline bundle
-        run: npm run build
+      - name: "Step 4/4: Compile offline SBraille web bundle"
+        run: |
+          START=$(date +%s)
+          echo "::notice title=Web Bundle::Building production offline bundle (dist/)..."
+          npm run build
+          ELAPSED=$(( $(date +%s) - START ))
+          SIZE=$(du -sh dist | cut -f1)
+          echo "Built dist/ (${SIZE}) in ${ELAPSED}s."
+          {
+            echo "### 1/4 Web Bundle Ready"
+            echo ""
+            echo "| Item | Status | Size | Time |"
+            echo "| --- | --- | --- | --- |"
+            echo "| Offline Web Bundle (\`dist/\`) | Ready | ${SIZE} | ${ELAPSED}s |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload built dist bundle
+      - name: "Upload web bundle for Windows, Linux & Android builds"
         uses: actions/upload-artifact@v4
         with:
           name: sbraille-dist
@@ -46,7 +62,7 @@ jobs:
           retention-days: 7
 
   build-desktop:
-    name: Build Desktop (${{ matrix.os-label }})
+    name: "2/4 Desktop Installer (${{ matrix.os-label }})"
     needs: build-web
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -61,31 +77,55 @@ jobs:
             script: dist:linux
 
     steps:
-      - name: Checkout repository
+      - name: "Step 1/5: Download latest SBraille source code"
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 22
+      - name: "Step 2/5: Set up Node.js 22"
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Download built SBraille bundle
+      - name: "Step 3/5: Download compiled SBraille offline bundle"
         uses: actions/download-artifact@v4
         with:
           name: sbraille-dist
           path: desktop/www
 
-      - name: Install Electron builder dependencies
+      - name: "Step 4/5: Install Electron builder tools (1-2 min)"
         working-directory: desktop
-        run: npm install
+        shell: bash
+        run: |
+          echo "::notice title=${{ matrix.os-label }} Installer::Installing Electron packaging tools..."
+          npm install --no-audit --no-fund --loglevel=info
+          echo "Electron builder tools ready for ${{ matrix.os-label }}."
 
-      - name: Build native ${{ matrix.os-label }} installer
+      - name: "Step 5/5: Package ${{ matrix.os-label }} installer (2-4 min)"
         working-directory: desktop
+        shell: bash
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-        run: npm run ${{ matrix.script }}
+        run: |
+          START=$(date +%s)
+          echo "::notice title=${{ matrix.os-label }} Installer::Packaging standalone ${{ matrix.os-label }} installer..."
+          npm run ${{ matrix.script }}
+          ELAPSED=$(( $(date +%s) - START ))
+          echo ""
+          echo "=== Generated ${{ matrix.os-label }} Installers (${ELAPSED}s) ==="
+          ls -lh release/
+          {
+            echo "### ${{ matrix.os-label }} Desktop Installers Built (${ELAPSED}s)"
+            echo ""
+            echo "| File | Size | Status |"
+            echo "| --- | --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for f in release/*.exe release/*.dmg release/*.AppImage release/*.deb; do
+            [ -f "$f" ] || continue
+            NAME=$(basename "$f")
+            SIZE=$(du -h "$f" | cut -f1)
+            echo "| \`${NAME}\` | ${SIZE} | Built |" >> "$GITHUB_STEP_SUMMARY"
+          done
 
-      - name: Upload ${{ matrix.os-label }} installers
+      - name: "Upload ${{ matrix.os-label }} installer files"
         uses: actions/upload-artifact@v4
         with:
           name: installers-${{ matrix.os-label }}
@@ -98,44 +138,65 @@ jobs:
           retention-days: 30
 
   build-android:
-    name: Build Android APK
+    name: "3/4 Android APK"
     needs: build-web
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: "Step 1/6: Download latest SBraille source code"
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 22
+      - name: "Step 2/6: Set up Node.js 22"
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Set up Java 17
+      - name: "Step 3/6: Set up Java 17 for Android build"
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Download built SBraille bundle
+      - name: "Step 4/6: Download compiled SBraille offline bundle"
         uses: actions/download-artifact@v4
         with:
           name: sbraille-dist
           path: mobile/www
 
-      - name: Initialize Capacitor Android project & build APK
+      - name: "Step 5/6: Install Capacitor & sync Android project"
         working-directory: mobile
         run: |
+          echo "::notice title=Android APK::Installing Capacitor 6 Android packages..."
           npm init -y
-          npm install --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install --no-audit --no-fund --loglevel=info @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          echo "Adding Android platform..."
           npx cap add android
+          echo "Copying SBraille offline files into Android project..."
           npx cap sync android
+          echo "Android project synced and ready for Gradle."
+
+      - name: "Step 6/6: Compile Android APK with Gradle (2-4 min)"
+        working-directory: mobile
+        run: |
+          START=$(date +%s)
+          echo "::notice title=Android APK::Compiling SBraille-1.0.0-Android.apk with Gradle..."
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --console=plain
           mkdir -p ../release
           cp app/build/outputs/apk/debug/app-debug.apk ../release/SBraille-1.0.0-Android.apk
+          ELAPSED=$(( $(date +%s) - START ))
+          SIZE=$(du -h ../release/SBraille-1.0.0-Android.apk | cut -f1)
+          echo "=== Generated Android APK (${SIZE}) in ${ELAPSED}s ==="
+          ls -lh ../release/
+          {
+            echo "### Android APK Built (${ELAPSED}s)"
+            echo ""
+            echo "| File | Size | Status |"
+            echo "| --- | --- | --- |"
+            echo "| \`SBraille-1.0.0-Android.apk\` | ${SIZE} | Built |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload Android APK
+      - name: "Upload Android APK file"
         uses: actions/upload-artifact@v4
         with:
           name: installers-Android
@@ -144,30 +205,50 @@ jobs:
           retention-days: 30
 
   publish-release:
-    name: Publish Installers to GitHub Releases
+    name: "4/4 Publish Installers to GitHub Releases"
     needs: [build-web, build-desktop, build-android]
     if: ${{ always() && needs.build-web.result == 'success' && (needs.build-desktop.result == 'success' || needs.build-android.result == 'success') }}
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.tag.outputs.value }}
     steps:
-      - name: Download all ready native installers
+      - name: "Step 1/3: Collect all built installers"
         uses: actions/download-artifact@v4
         with:
           pattern: installers-*
           path: release-files
           merge-multiple: true
 
-      - name: Determine release tag
+      - name: "Step 2/3: Confirm release tag and list final files"
         id: tag
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "${{ github.event.inputs.release_tag }}" ]]; then
-            echo "value=${{ github.event.inputs.release_tag }}" >> "$GITHUB_OUTPUT"
+            TAG="${{ github.event.inputs.release_tag }}"
           else
-            echo "value=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            TAG="${GITHUB_REF_NAME}"
           fi
+          echo "value=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Publishing Release::Publishing SBraille installers under tag ${TAG}..."
+          echo "=== Final Release Files ==="
+          ls -lh release-files/
+          {
+            echo "## SBraille Release Summary — \`${TAG}\`"
+            echo ""
+            echo "| Installer File | Size | Download Page |"
+            echo "| --- | --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for f in release-files/*; do
+            [ -f "$f" ] || continue
+            NAME=$(basename "$f")
+            SIZE=$(du -h "$f" | cut -f1)
+            echo "| \`${NAME}\` | ${SIZE} | [Download](https://github.com/sbraille/sbraille.github.io/releases/tag/${TAG}) |" >> "$GITHUB_STEP_SUMMARY"
+          done
+          {
+            echo ""
+            echo "Direct latest release link: https://github.com/sbraille/sbraille.github.io/releases/latest"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Create / update GitHub Release with all OS installers
+      - name: "Step 3/3: Upload installers to GitHub Releases"
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.value }}
@@ -192,38 +273,46 @@ jobs:
             release-files/*.apk
 
   build-macos:
-    name: Build & Attach macOS DMG (optional)
+    name: "Optional: macOS DMG Installer"
     needs: [build-web, publish-release]
     if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.include_macos == 'true' }}
     runs-on: macos-latest
     continue-on-error: true
     timeout-minutes: 15
     steps:
-      - name: Checkout repository
+      - name: "Step 1/5: Download latest SBraille source code"
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 22
+      - name: "Step 2/5: Set up Node.js 22"
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Download built SBraille bundle
+      - name: "Step 3/5: Download compiled SBraille offline bundle"
         uses: actions/download-artifact@v4
         with:
           name: sbraille-dist
           path: desktop/www
 
-      - name: Install Electron builder dependencies
+      - name: "Step 4/5: Install Electron builder tools"
         working-directory: desktop
-        run: npm install --no-audit --no-fund
+        run: |
+          echo "::notice title=macOS DMG::Installing Electron builder tools..."
+          npm install --no-audit --no-fund --loglevel=info
 
-      - name: Build native macOS DMG
+      - name: "Step 5/5: Package macOS DMG installer"
         working-directory: desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-        run: npm run dist:mac
+        run: |
+          START=$(date +%s)
+          echo "::notice title=macOS DMG::Packaging SBraille-1.0.0-macOS.dmg..."
+          npm run dist:mac
+          ELAPSED=$(( $(date +%s) - START ))
+          ls -lh release/
+          echo "### macOS DMG Built (${ELAPSED}s)" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Attach macOS DMG to GitHub Release
+      - name: "Attach macOS DMG to GitHub Release"
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.publish-release.outputs.tag }}

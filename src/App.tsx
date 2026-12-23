@@ -73,6 +73,13 @@ import {
   type RegisteredSBrailleUser,
   type PredefinedUserProfileTemplate,
 } from './types/adminConfig';
+import {
+  advanceMonotonicClock,
+  clearSignedLicensePass,
+  storeSignedLicensePass,
+  verifySignedLicensePassForUser,
+  type LicenseVerificationReason,
+} from './utils/licensePass';
 import { DEFAULT_EMBOSSER_CONFIG } from './utils/embosserEngine';
 import {
   VisionThemeId,
@@ -273,17 +280,10 @@ export default function App() {
   const [dailyCheckNeedsOnline, setDailyCheckNeedsOnline] = useState<boolean>(false);
   const dailyAutoAnnouncedRef = useRef<boolean>(false);
   const [initialAccountTab, setInitialAccountTab] = useState<SignedInAccountTab>('overview');
-  const [requireWelcomeGate, setRequireWelcomeGate] = useState<boolean>(() => {
-    try {
-      return typeof window !== 'undefined'
-        ? localStorage.getItem('sbraille_v1_require_welcome_gate') !== 'false'
-        : true;
-    } catch {
-      return true;
-    }
-  });
-  // When Subscription / Welcome Gate is turned OFF in Admin Panel, operate in account-free mode without restrictions
-  const activeAccountUser: RegisteredSBrailleUser | null = requireWelcomeGate ? registeredUser : null;
+  // Fail closed: always require the Welcome Gate on startup until the live server confirms otherwise.
+  // Never trust localStorage to turn off the login gate or Pro restrictions.
+  const [requireWelcomeGate, setRequireWelcomeGate] = useState<boolean>(true);
+  const activeAccountUser: RegisteredSBrailleUser | null = registeredUser;
   const [trialProfileTemplate, setTrialProfileTemplate] = useState<PredefinedUserProfileTemplate>(
     () => DEFAULT_USER_PROFILE_TEMPLATES['personal-trial']
   );
@@ -295,9 +295,34 @@ export default function App() {
     description?: string;
   } | null>(null);
 
-  const isFreePersonalPlanUser = Boolean(
-    activeAccountUser && isPersonalUseRestrictedUser(activeAccountUser)
+  const [licenseStatus, setLicenseStatus] = useState<{
+    checked: boolean;
+    isProActive: boolean;
+    isMasterVerified: boolean;
+    reason: LicenseVerificationReason;
+    expiresAt: number | null;
+    remainingMs: number;
+  }>({
+    checked: false,
+    isProActive: false,
+    isMasterVerified: false,
+    reason: 'no-user',
+    expiresAt: null,
+    remainingMs: 0,
+  });
+  const proPauseAnnouncedRef = useRef<boolean>(false);
+
+  const accountClaimsPro = Boolean(
+    activeAccountUser && !isPersonalUseRestrictedUser(activeAccountUser)
   );
+  const isProPausedByDailyCheck = Boolean(
+    activeAccountUser && accountClaimsPro && licenseStatus.checked && !licenseStatus.isProActive
+  );
+  // Strict fail-closed check: Pro features are active ONLY with a valid, non-expired (24h, no grace) server-signed pass.
+  const isFreePersonalPlanUser =
+    !activeAccountUser ||
+    isPersonalUseRestrictedUser(activeAccountUser) ||
+    !licenseStatus.isProActive;
 
   const openProFeaturePrompt = useCallback((featureName: string, description?: string) => {
     setProFeaturePrompt({ featureName, description });
@@ -3768,14 +3793,6 @@ export default function App() {
       if (!cfg.requireWelcomeScreenGate) {
         setShowWelcomeOverlayManually(false);
       }
-      try {
-        localStorage.setItem(
-          'sbraille_v1_require_welcome_gate',
-          String(cfg.requireWelcomeScreenGate)
-        );
-      } catch {
-        // Ignore storage errors
-      }
     }
     if (cfg.profileTemplates && cfg.profileTemplates['personal-trial']) {
       setTrialProfileTemplate(cfg.profileTemplates['personal-trial']);
@@ -3814,6 +3831,9 @@ export default function App() {
             setAccessBlockReason(null);
             setAccessBlockMessage('');
             try {
+              if (syncData.licensePass) {
+                storeSignedLicensePass(syncData.licensePass, syncData.licensePublicKey, syncData.serverTime);
+              }
               localStorage.removeItem('sbraille_v1_pending_offline_registration');
               localStorage.setItem(
                 REGISTERED_USER_STORAGE_KEY,
@@ -3830,58 +3850,47 @@ export default function App() {
       }
 
       try {
-        let vaultRecord: Partial<RegisteredSBrailleUser> | undefined;
-        try {
-          const rawVault = localStorage.getItem('sbraille_v1_local_accounts_vault');
-          if (rawVault && registeredUser) {
-            const parsedVault = JSON.parse(rawVault);
-            if (Array.isArray(parsedVault)) {
-              vaultRecord = parsedVault.find(
-                (item: Partial<RegisteredSBrailleUser>) =>
-                  item &&
-                  (item.id === registeredUser.id ||
-                    (item.email &&
-                      registeredUser.email &&
-                      item.email.toLowerCase() === registeredUser.email.toLowerCase()))
-              );
-            }
-          }
-        } catch {
-          // Ignore vault read error
-        }
-
         const res = await fetch('/api/user/session-heartbeat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             userToken: userSessionToken,
             activeSecondsDelta: deltaSeconds,
-            cachedUser: registeredUser
-              ? {
-                  ...vaultRecord,
-                  ...registeredUser,
-                  passwordSalt: vaultRecord?.passwordSalt || registeredUser.passwordSalt,
-                  passwordHash: vaultRecord?.passwordHash || registeredUser.passwordHash,
-                }
-              : undefined,
           }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (typeof data.requireWelcomeScreenGate === 'boolean') {
           setRequireWelcomeGate(data.requireWelcomeScreenGate);
           if (!data.requireWelcomeScreenGate) {
             setShowWelcomeOverlayManually(false);
           }
+        }
+        if (res.status === 401) {
+          clearSignedLicensePass();
+          setLicenseStatus({
+            checked: true,
+            isProActive: false,
+            isMasterVerified: false,
+            reason: 'invalid-signature',
+            expiresAt: null,
+            remainingMs: 0,
+          });
+          setRegisteredUser(null);
+          setUserSessionToken(null);
+          setAccessBlockReason(null);
+          setAccessBlockMessage(
+            data.error || 'Your session expired or could not be verified. Please sign in again online.'
+          );
           try {
-            localStorage.setItem(
-              'sbraille_v1_require_welcome_gate',
-              String(data.requireWelcomeScreenGate)
-            );
+            localStorage.removeItem(REGISTERED_USER_STORAGE_KEY);
+            sessionStorage.removeItem(REGISTERED_USER_STORAGE_KEY);
           } catch {
             // Ignore storage errors
           }
-        }
-        if (res.ok && data.valid && data.preserveLocalSession) {
+          screenReader.announce(
+            'Your session could not be verified. Please sign in again online.',
+            'assertive'
+          );
           return;
         }
         if (res.ok && data.valid && data.user) {
@@ -3889,6 +3898,21 @@ export default function App() {
           updatedUser.fullName =
             (updatedUser.fullName || '').replace(/\s*\(Master User\)\s*/gi, '').trim() ||
             updatedUser.fullName;
+          if (data.licensePass) {
+            storeSignedLicensePass(data.licensePass, data.licensePublicKey, data.serverTime);
+            const verified = await verifySignedLicensePassForUser(updatedUser, userSessionToken);
+            setLicenseStatus({
+              checked: true,
+              isProActive: verified.isProActive,
+              isMasterVerified: verified.isMasterVerified,
+              reason: verified.reason,
+              expiresAt: verified.expiresAt,
+              remainingMs: verified.remainingMs,
+            });
+            if (verified.isProActive) {
+              proPauseAnnouncedRef.current = false;
+            }
+          }
           if (data.adminToken && updatedUser.isMasterAccount) {
             try {
               sessionStorage.setItem(
@@ -3916,25 +3940,10 @@ export default function App() {
             );
           }
           try {
-            localStorage.setItem(
-              REGISTERED_USER_STORAGE_KEY,
-              JSON.stringify({ user: updatedUser, userToken: userSessionToken })
-            );
-            if (data.vaultBackupUser) {
-              const rawVault = localStorage.getItem('sbraille_v1_local_accounts_vault');
-              const existingVault: RegisteredSBrailleUser[] = rawVault ? JSON.parse(rawVault) : [];
-              const list = Array.isArray(existingVault) ? existingVault : [];
-              const backup = data.vaultBackupUser as RegisteredSBrailleUser;
-              const nextVault = [
-                backup,
-                ...list.filter(
-                  (u) =>
-                    u &&
-                    u.id !== backup.id &&
-                    (!u.email || !backup.email || u.email.toLowerCase() !== backup.email.toLowerCase())
-                ),
-              ].slice(0, 50);
-              localStorage.setItem('sbraille_v1_local_accounts_vault', JSON.stringify(nextVault));
+            const serialized = JSON.stringify({ user: updatedUser, userToken: userSessionToken });
+            sessionStorage.setItem(REGISTERED_USER_STORAGE_KEY, serialized);
+            if (autoSignInNextTime) {
+              localStorage.setItem(REGISTERED_USER_STORAGE_KEY, serialized);
             }
           } catch {
             // Ignore storage errors
@@ -3942,6 +3951,7 @@ export default function App() {
           return;
         }
         if (res.status === 403 && data.reason === 'banned') {
+          clearSignedLicensePass();
           if (data.user) {
             setRegisteredUser(data.user as RegisteredSBrailleUser);
           }
@@ -3954,6 +3964,7 @@ export default function App() {
             'assertive'
           );
         } else if (res.status === 403 && data.reason === 'expired') {
+          clearSignedLicensePass();
           if (data.user) {
             setRegisteredUser(data.user as RegisteredSBrailleUser);
           }
@@ -3965,6 +3976,7 @@ export default function App() {
           );
           screenReader.announce(data.error || data.message || 'Your access duration has expired.', 'assertive');
         } else if (res.status === 404 && data.reason === 'removed') {
+          clearSignedLicensePass();
           setAccessBlockReason('removed');
           setAccessBlockMessage(
             data.error ||
@@ -3980,10 +3992,10 @@ export default function App() {
           }
         }
       } catch {
-        // Offline fallback preserves cached registeredUser
+        // Offline fallback preserves cached registeredUser — strict 24h signed pass check still governs Pro access
       }
     },
-    [userSessionToken, registeredUser]
+    [userSessionToken, registeredUser, autoSignInNextTime]
   );
 
   const handleUserSignOut = useCallback(async () => {
@@ -3994,6 +4006,7 @@ export default function App() {
     setAccessBlockMessage('');
     setShowWelcomeOverlayManually(true);
     try {
+      clearSignedLicensePass();
       localStorage.removeItem(REGISTERED_USER_STORAGE_KEY);
       sessionStorage.removeItem(REGISTERED_USER_STORAGE_KEY);
       localStorage.removeItem(LAST_DAILY_ONLINE_LOGIN_KEY);
@@ -4002,6 +4015,14 @@ export default function App() {
     } catch {
       // Ignore storage errors
     }
+    setLicenseStatus({
+      checked: true,
+      isProActive: false,
+      isMasterVerified: false,
+      reason: 'no-user',
+      expiresAt: null,
+      remainingMs: 0,
+    });
     if (tokenToLogout && !tokenToLogout.startsWith('utok_offline_') && navigator.onLine) {
       try {
         await fetch('/api/user/logout', {
@@ -4100,6 +4121,59 @@ export default function App() {
     }, 30000);
     return () => window.clearInterval(interval);
   }, [isSecretAdminRoute, userSessionToken, isOnline, verifyAndHeartbeatUserSession]);
+
+  // Strictly re-verify the server-signed 24-hour Pro license pass every 30s and on wake/focus/online.
+  // Zero grace period: Pro pauses into Free Personal mode the moment 24h expires or clock tampering is detected.
+  useEffect(() => {
+    let cancelled = false;
+    const evaluateLicensePass = async () => {
+      const result = await verifySignedLicensePassForUser(registeredUser, userSessionToken);
+      if (cancelled) return;
+      setLicenseStatus({
+        checked: true,
+        isProActive: result.isProActive,
+        isMasterVerified: result.isMasterVerified,
+        reason: result.reason,
+        expiresAt: result.expiresAt,
+        remainingMs: result.remainingMs,
+      });
+      if (
+        registeredUser &&
+        !isPersonalUseRestrictedUser(registeredUser) &&
+        !result.isProActive &&
+        !proPauseAnnouncedRef.current &&
+        result.reason !== 'no-user'
+      ) {
+        proPauseAnnouncedRef.current = true;
+        const msg =
+          result.reason === 'clock-tampered'
+            ? 'Device clock change detected. SBraille Pro is paused and switched to Free Personal mode until you verify online.'
+            : 'Your 24-hour offline Pro check has expired. SBraille Pro is paused and switched to Free Personal mode until you connect online once to verify.';
+        screenReader.announce(msg, 'assertive');
+      } else if (result.isProActive) {
+        proPauseAnnouncedRef.current = false;
+      }
+      advanceMonotonicClock();
+    };
+
+    void evaluateLicensePass();
+    const timer = window.setInterval(() => {
+      void evaluateLicensePass();
+    }, 30000);
+    const handleRevalidate = () => {
+      void evaluateLicensePass();
+    };
+    window.addEventListener('online', handleRevalidate);
+    window.addEventListener('focus', handleRevalidate);
+    document.addEventListener('visibilitychange', handleRevalidate);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener('online', handleRevalidate);
+      window.removeEventListener('focus', handleRevalidate);
+      document.removeEventListener('visibilitychange', handleRevalidate);
+    };
+  }, [registeredUser, userSessionToken, isOnline]);
 
   // Daily online login requirement: go online once each day to verify the account.
   // If Automatic Sign-In is ON, verify silently in the background as soon as online.
@@ -4320,6 +4394,17 @@ export default function App() {
             markDailyOnlineVerifiedNow();
             setDailyCheckNeedsOnline(false);
             dailyAutoAnnouncedRef.current = true;
+            proPauseAnnouncedRef.current = false;
+            void verifySignedLicensePassForUser(cleanUser, token).then((verified) => {
+              setLicenseStatus({
+                checked: true,
+                isProActive: verified.isProActive,
+                isMasterVerified: verified.isMasterVerified,
+                reason: verified.reason,
+                expiresAt: verified.expiresAt,
+                remainingMs: verified.remainingMs,
+              });
+            });
             // Keep the signed-in Account Hub visible right after sign-in so the user can review their account options or (for admin account only) use the Admin Panel Toggle Switch (OFF by default)
             setShowWelcomeOverlayManually(true);
             try {
@@ -4577,10 +4662,16 @@ export default function App() {
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 tabular-nums">
               <span
                 className={`font-extrabold ${
-                  registeredUser.profileId === 'full-access' ? 'text-amber-300' : 'text-emerald-300'
+                  isProPausedByDailyCheck
+                    ? 'text-rose-300'
+                    : registeredUser.profileId === 'full-access' && licenseStatus.isProActive
+                    ? 'text-amber-300'
+                    : 'text-emerald-300'
                 }`}
               >
-                {registeredUser.profileId === 'full-access'
+                {isProPausedByDailyCheck
+                  ? 'Pro Paused (Go Online to Resume)'
+                  : registeredUser.profileId === 'full-access' && licenseStatus.isProActive
                   ? 'Full Pro Edition'
                   : registeredUser.profileId === 'personal-free'
                     ? 'Expanded Personal Edition'
@@ -5045,24 +5136,46 @@ export default function App() {
         </div>
       )}
 
-      {/* Accessible Daily Online Sign-In Notice (only shown when offline on a new day) */}
-      {dailyCheckNeedsOnline && activeAccountUser && (
+      {/* Accessible Pro Pause / Daily Online Sign-In Notice */}
+      {isProPausedByDailyCheck ? (
         <div
-          role="status"
-          aria-live="polite"
-          className="bg-amber-950/90 border-b-2 border-amber-400 text-amber-100 px-4 py-2.5 text-sm font-semibold flex flex-wrap items-center justify-between gap-2"
+          role="alert"
+          aria-live="assertive"
+          className="bg-rose-950/95 border-b-2 border-rose-400 text-rose-50 px-4 py-2.5 text-sm font-semibold flex flex-wrap items-center justify-between gap-2"
         >
           <span>
-            Daily online sign-in check needed once today. Connect to the internet to verify your account automatically — every offline tool stays ready in the meantime.
+            {licenseStatus.reason === 'clock-tampered'
+              ? 'Device clock change detected — Pro features are paused and running in Free Personal mode until verified online.'
+              : 'Your 24-hour offline Pro check has expired (no grace period). Pro features are paused and running in Free Personal mode until you connect online once to verify.'}
           </span>
           <button
             type="button"
             onClick={() => void verifyAndHeartbeatUserSession(0)}
-            className="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-xs min-h-[36px] whitespace-nowrap"
+            className="px-3 py-1.5 rounded-lg bg-rose-400 text-slate-950 font-extrabold text-xs min-h-[36px] whitespace-nowrap"
           >
-            Check Now
+            Verify Online Now
           </button>
         </div>
+      ) : (
+        dailyCheckNeedsOnline &&
+        activeAccountUser && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="bg-amber-950/90 border-b-2 border-amber-400 text-amber-100 px-4 py-2.5 text-sm font-semibold flex flex-wrap items-center justify-between gap-2"
+          >
+            <span>
+              Daily online sign-in check needed once today. Connect to the internet to verify your account automatically — Free offline tools stay ready in the meantime.
+            </span>
+            <button
+              type="button"
+              onClick={() => void verifyAndHeartbeatUserSession(0)}
+              className="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-xs min-h-[36px] whitespace-nowrap"
+            >
+              Check Now
+            </button>
+          </div>
+        )
       )}
 
       {/* SINGLE ACTIVE WINDOW ROUTER */}
