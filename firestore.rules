@@ -1,0 +1,241 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny everything not explicitly allowed
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Entity 1 Validation Blueprint: CloudUserProfile
+    function isValidCloudUserProfile(data) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'lastActiveDocId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'lastActiveDocId', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.lastActiveDocId is string && data.lastActiveDocId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Entity 2 Validation Blueprint: CloudBrailleDocument
+    function isValidCloudBrailleDocument(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'editorMode', 'tableId',
+          'printText', 'rawAscii', 'directInputText', 'directBrailleFormat',
+          'wordCount', 'cellCount', 'lastCursorIndex', 'lastLine', 'lastCol', 'lastPage',
+          'bookmarksCount', 'deviceLabel', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'editorMode', 'tableId',
+          'printText', 'rawAscii', 'directInputText', 'directBrailleFormat',
+          'wordCount', 'cellCount', 'lastCursorIndex', 'lastLine', 'lastCol', 'lastPage',
+          'bookmarksCount', 'deviceLabel', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.editorMode in ['print', 'braille']
+        && data.tableId is string && data.tableId.size() >= 1 && data.tableId.size() <= 64
+        && data.printText is string && data.printText.size() <= 250000
+        && data.rawAscii is string && data.rawAscii.size() <= 250000
+        && data.directInputText is string && data.directInputText.size() <= 250000
+        && data.directBrailleFormat in ['unicode', 'ascii']
+        && data.wordCount is number && data.wordCount >= 0 && data.wordCount <= 500000
+        && data.cellCount is number && data.cellCount >= 0 && data.cellCount <= 500000
+        && data.lastCursorIndex is number && data.lastCursorIndex >= 0 && data.lastCursorIndex <= 500000
+        && data.lastLine is number && data.lastLine >= 1 && data.lastLine <= 500000
+        && data.lastCol is number && data.lastCol >= 1 && data.lastCol <= 500000
+        && data.lastPage is number && data.lastPage >= 1 && data.lastPage <= 100000
+        && data.bookmarksCount is number && data.bookmarksCount >= 0 && data.bookmarksCount <= 5000
+        && data.deviceLabel is string && data.deviceLabel.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Entity 3 Validation Blueprint: DocumentBookmark
+    function isValidDocumentBookmark(data, parentDocId) {
+      return data.keys().hasAll([
+          'ownerId', 'docId', 'label', 'note',
+          'cursorIndex', 'line', 'col', 'page', 'excerpt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'docId', 'label', 'note',
+          'cursorIndex', 'line', 'col', 'page', 'excerpt',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.docId)
+        && data.docId == parentDocId
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && data.note is string && data.note.size() <= 300
+        && data.cursorIndex is number && data.cursorIndex >= 0 && data.cursorIndex <= 500000
+        && data.line is number && data.line >= 1 && data.line <= 500000
+        && data.col is number && data.col >= 1 && data.col <= 500000
+        && data.page is number && data.page >= 1 && data.page <= 100000
+        && data.excerpt is string && data.excerpt.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Master Gate helper verifying parent document exists and is owned by caller
+    function ownsParentDocument(userId, docId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/documents/$(docId))
+        && get(/databases/$(database)/documents/users/$(userId)/documents/$(docId)).data.ownerId == request.auth.uid;
+    }
+
+    // Collection 1: /users/{userId}
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidCloudUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidCloudUserProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'lastActiveDocId', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['lastActiveDocId', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // Collection 2: /users/{userId}/documents/{docId}
+      match /documents/{docId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(docId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+
+        allow list: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(docId)
+          && isValidCloudBrailleDocument(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(docId)
+          && isValidCloudBrailleDocument(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action 1: Full document content & resume sync
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'editorMode', 'tableId',
+              'printText', 'rawAscii', 'directInputText', 'directBrailleFormat',
+              'wordCount', 'cellCount', 'lastCursorIndex', 'lastLine', 'lastCol', 'lastPage',
+              'bookmarksCount', 'deviceLabel', 'updatedAt'
+            ])
+            // Action 2: Resume cursor / auto-bookmark checkpoint update only
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastCursorIndex', 'lastLine', 'lastCol', 'lastPage', 'deviceLabel', 'updatedAt'
+            ])
+            // Action 3: Bookmark count adjustment only
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'bookmarksCount', 'updatedAt'
+            ])
+            // Action 4: Rename document title only
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(docId)
+          && existing().ownerId == request.auth.uid;
+
+        // Collection 3: /users/{userId}/documents/{docId}/bookmarks/{bookmarkId}
+        match /bookmarks/{bookmarkId} {
+          allow get: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(docId)
+            && isValidId(bookmarkId)
+            && (resource == null || existing().ownerId == request.auth.uid)
+            && ownsParentDocument(userId, docId);
+
+          allow list: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(docId)
+            && existing().ownerId == request.auth.uid
+            && ownsParentDocument(userId, docId);
+
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(docId)
+            && isValidId(bookmarkId)
+            && isValidDocumentBookmark(incoming(), docId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && ownsParentDocument(userId, docId);
+
+          allow update: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(docId)
+            && isValidId(bookmarkId)
+            && isValidDocumentBookmark(incoming(), docId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().docId == existing().docId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && ownsParentDocument(userId, docId)
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['label', 'note', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['label', 'note', 'cursorIndex', 'line', 'col', 'page', 'excerpt', 'updatedAt'])
+            );
+
+          allow delete: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(docId)
+            && isValidId(bookmarkId)
+            && existing().ownerId == request.auth.uid
+            && ownsParentDocument(userId, docId);
+        }
+      }
+    }
+  }
+}

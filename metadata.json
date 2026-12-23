@@ -1,0 +1,6 @@
+{
+  "name": "SBraille",
+  "description": "Every Dot. Every Device. Everywhere. — Your universal Braille transcriber for Android, iPhone, iPad, Mac, Windows, Web, and refreshable Braille displays. SBraille V1.0 Made with love and care by Shahid Sohail Zafar.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,537 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Atkinson Hyperlegible', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Noto Sans Symbols 2', ui-monospace, monospace;
+    --lv-focus-ring: #1D4ED8;
+    --braille-pin-raised: #000000;
+    --braille-pin-raised-stroke: #000000;
+    --braille-pin-empty: #FFFFFF;
+    --braille-pin-empty-stroke: #94A3B8;
+    --braille-pin-sky: #075985;
+    --braille-pin-emerald: #065F46;
+    --braille-pin-cursor: #1D4ED8;
+  }
+
+  html {
+    font-size: 16px;
+  }
+
+  html[data-text-scale="large"] {
+    font-size: 18px;
+  }
+
+  html[data-text-scale="xlarge"] {
+    font-size: 20.5px;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    background-color: #FFFFFF;
+    color: #000000;
+  }
+
+  /* Accessible high-visibility focus ring for TalkBack, VoiceOver, and Keyboard navigation */
+  *:focus-visible {
+    outline: 3px solid var(--lv-focus-ring) !important;
+    outline-offset: 2px !important;
+  }
+}
+
+/* Extra-bold outlines & focus rings for low-vision tracking */
+html[data-bold-outlines="true"] *:focus-visible {
+  outline: 4px solid var(--lv-focus-ring) !important;
+  outline-offset: 2px !important;
+}
+
+html[data-bold-outlines="true"] button,
+html[data-bold-outlines="true"] input,
+html[data-bold-outlines="true"] select,
+html[data-bold-outlines="true"] textarea {
+  border-width: 2px;
+}
+
+/* Built-in offline Braille dot tactile typography (backed by bundled Noto Sans Symbols 2) */
+.braille-font {
+  font-family: 'Noto Sans Symbols 2', 'Segoe UI Symbol', 'Apple Braille', 'JetBrains Mono', monospace;
+  letter-spacing: 0.14em;
+  font-feature-settings: "liga" 0;
+  font-variant-ligatures: none;
+  font-weight: 700;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+/* Extra-clear single-cell Braille dot rendering on the Refreshable Braille Display */
+.braille-dot-glyph {
+  letter-spacing: 0;
+  font-weight: 800;
+  line-height: 1;
+  -webkit-text-stroke: 0.45px currentColor;
+  transform: scale(1.08);
+  display: inline-block;
+}
+
+/* Crisp tabular alignment for cell positions, lines, and counters */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+ * ENHANCED LOW-VISION HIGH-CONTRAST THEMES (SYSTEM-WIDE ACROSS EVERY PAGE)
+ * Default: Black Dots on Crisp White Background (21:1 WCAG AAA contrast)
+ * ============================================================================ */
+
+/* 1. DEFAULT — BLACK DOTS ON CRISP WHITE BACKGROUND (BEST FOR LOW VISION) */
+html[data-vision-theme="high-contrast-light"] {
+  --lv-focus-ring: #1D4ED8;
+  --braille-pin-raised: #000000;
+  --braille-pin-raised-stroke: #000000;
+  --braille-pin-empty: #FFFFFF;
+  --braille-pin-empty-stroke: #94A3B8;
+  --braille-pin-sky: #075985;
+  --braille-pin-emerald: #065F46;
+  --braille-pin-cursor: #1D4ED8;
+}
+
+html[data-vision-theme="high-contrast-light"] body,
+html[data-vision-theme="high-contrast-light"] .bg-slate-950,
+html[data-vision-theme="high-contrast-light"] .bg-slate-950\/90,
+html[data-vision-theme="high-contrast-light"] .bg-slate-950\/80,
+html[data-vision-theme="high-contrast-light"] .bg-slate-950\/70,
+html[data-vision-theme="high-contrast-light"] .bg-slate-950\/60,
+html[data-vision-theme="high-contrast-light"] .bg-slate-950\/50 {
+  background-color: #F4F5F7;
+  color: #000000;
+}
+
+html[data-vision-theme="high-contrast-light"] .bg-slate-900,
+html[data-vision-theme="high-contrast-light"] .bg-slate-900\/95,
+html[data-vision-theme="high-contrast-light"] .bg-slate-900\/90,
+html[data-vision-theme="high-contrast-light"] .bg-slate-900\/80,
+html[data-vision-theme="high-contrast-light"] .bg-slate-900\/70,
+html[data-vision-theme="high-contrast-light"] .bg-slate-900\/60,
+html[data-vision-theme="high-contrast-light"] .bg-slate-900\/50 {
+  background-color: #FFFFFF;
+  color: #000000;
+}
+
+html[data-vision-theme="high-contrast-light"] .bg-slate-800,
+html[data-vision-theme="high-contrast-light"] .bg-slate-800\/80,
+html[data-vision-theme="high-contrast-light"] .bg-slate-800\/70,
+html[data-vision-theme="high-contrast-light"] .bg-slate-800\/60,
+html[data-vision-theme="high-contrast-light"] .bg-slate-800\/50,
+html[data-vision-theme="high-contrast-light"] .bg-slate-800\/40 {
+  background-color: #EAECEF;
+  color: #000000;
+}
+
+html[data-vision-theme="high-contrast-light"] .bg-sky-950,
+html[data-vision-theme="high-contrast-light"] .bg-sky-950\/60,
+html[data-vision-theme="high-contrast-light"] .bg-sky-900 {
+  background-color: #E0F2FE;
+  color: #0C4A6E;
+}
+
+html[data-vision-theme="high-contrast-light"] .bg-emerald-950,
+html[data-vision-theme="high-contrast-light"] .bg-emerald-950\/60,
+html[data-vision-theme="high-contrast-light"] .bg-emerald-900 {
+  background-color: #DCFCE7;
+  color: #064E3B;
+}
+
+html[data-vision-theme="high-contrast-light"] .bg-rose-950\/50,
+html[data-vision-theme="high-contrast-light"] .bg-rose-950\/40,
+html[data-vision-theme="high-contrast-light"] .bg-rose-950\/30 {
+  background-color: #FFE4E6;
+  color: #881337;
+}
+
+html[data-vision-theme="high-contrast-light"] .border-slate-800,
+html[data-vision-theme="high-contrast-light"] .border-slate-700,
+html[data-vision-theme="high-contrast-light"] .border-slate-600 {
+  border-color: #1E293B;
+}
+
+html[data-vision-theme="high-contrast-light"] .border-amber-400,
+html[data-vision-theme="high-contrast-light"] .border-amber-400\/80,
+html[data-vision-theme="high-contrast-light"] .border-amber-400\/70,
+html[data-vision-theme="high-contrast-light"] .border-amber-400\/50,
+html[data-vision-theme="high-contrast-light"] .border-amber-500,
+html[data-vision-theme="high-contrast-light"] .border-amber-500\/50,
+html[data-vision-theme="high-contrast-light"] .border-amber-500\/40 {
+  border-color: #0F172A;
+}
+
+html[data-vision-theme="high-contrast-light"] .text-white,
+html[data-vision-theme="high-contrast-light"] .text-slate-100,
+html[data-vision-theme="high-contrast-light"] .text-slate-200 {
+  color: #000000;
+}
+
+html[data-vision-theme="high-contrast-light"] .text-slate-300,
+html[data-vision-theme="high-contrast-light"] .text-slate-400,
+html[data-vision-theme="high-contrast-light"] .text-slate-500 {
+  color: #1E293B;
+}
+
+html[data-vision-theme="high-contrast-light"] .text-amber-200,
+html[data-vision-theme="high-contrast-light"] .text-amber-300,
+html[data-vision-theme="high-contrast-light"] .text-amber-400 {
+  color: #78350F;
+}
+
+/* Force pure pitch-black Braille dots on white backgrounds everywhere in Black-on-White mode */
+html[data-vision-theme="high-contrast-light"] .braille-font,
+html[data-vision-theme="high-contrast-light"] textarea.braille-font {
+  color: #000000;
+  background-color: #FFFFFF;
+}
+
+html[data-vision-theme="high-contrast-light"] .text-sky-200,
+html[data-vision-theme="high-contrast-light"] .text-sky-300,
+html[data-vision-theme="high-contrast-light"] .text-sky-400 {
+  color: #075985;
+}
+
+html[data-vision-theme="high-contrast-light"] .text-emerald-200,
+html[data-vision-theme="high-contrast-light"] .text-emerald-300,
+html[data-vision-theme="high-contrast-light"] .text-emerald-400 {
+  color: #065F46;
+}
+
+html[data-vision-theme="high-contrast-light"] .text-rose-200,
+html[data-vision-theme="high-contrast-light"] .text-rose-300,
+html[data-vision-theme="high-contrast-light"] .text-rose-400 {
+  color: #881337;
+}
+
+html[data-vision-theme="high-contrast-light"] .bg-amber-500,
+html[data-vision-theme="high-contrast-light"] .bg-amber-400,
+html[data-vision-theme="high-contrast-light"] .bg-emerald-500,
+html[data-vision-theme="high-contrast-light"] .bg-sky-500,
+html[data-vision-theme="high-contrast-light"] .bg-sky-400 {
+  color: #000000;
+}
+
+html[data-vision-theme="high-contrast-light"] .bg-rose-500,
+html[data-vision-theme="high-contrast-light"] .bg-rose-600 {
+  color: #FFFFFF;
+}
+
+/* 2. HIGH-CONTRAST DARK & VIVID GOLD */
+html[data-vision-theme="high-contrast-dark"] {
+  --lv-focus-ring: #FACC15;
+  --braille-pin-raised: #FBBF24;
+  --braille-pin-raised-stroke: #FDE68A;
+  --braille-pin-empty: #0B1220;
+  --braille-pin-empty-stroke: #475569;
+  --braille-pin-sky: #38BDF8;
+  --braille-pin-emerald: #34D399;
+  --braille-pin-cursor: #38BDF8;
+}
+
+html[data-vision-theme="high-contrast-dark"] body {
+  background-color: #05070C;
+  color: #FFFFFF;
+}
+
+html[data-vision-theme="high-contrast-dark"] .bg-slate-950 {
+  background-color: #05070C;
+}
+
+html[data-vision-theme="high-contrast-dark"] .bg-slate-900 {
+  background-color: #0E1420;
+}
+
+html[data-vision-theme="high-contrast-dark"] .text-slate-400 {
+  color: #CBD5E1;
+}
+
+html[data-vision-theme="high-contrast-dark"] .text-slate-500 {
+  color: #B6C5D8;
+}
+
+html[data-vision-theme="high-contrast-dark"] .border-slate-800 {
+  border-color: #334155;
+}
+
+html[data-vision-theme="high-contrast-dark"] .border-slate-700 {
+  border-color: #475569;
+}
+
+/* 3. MAXIMUM CONTRAST: YELLOW ON PURE BLACK (21:1) */
+html[data-vision-theme="black-yellow"] {
+  --lv-focus-ring: #FFFFFF;
+  --braille-pin-raised: #FFFF00;
+  --braille-pin-raised-stroke: #FFFFFF;
+  --braille-pin-empty: #000000;
+  --braille-pin-empty-stroke: #737300;
+  --braille-pin-sky: #7DD3FC;
+  --braille-pin-emerald: #86EFAC;
+  --braille-pin-cursor: #FFFFFF;
+}
+
+html[data-vision-theme="black-yellow"] body,
+html[data-vision-theme="black-yellow"] .bg-slate-950,
+html[data-vision-theme="black-yellow"] .bg-slate-900,
+html[data-vision-theme="black-yellow"] .bg-slate-900\/95,
+html[data-vision-theme="black-yellow"] .bg-slate-900\/90,
+html[data-vision-theme="black-yellow"] .bg-slate-900\/80,
+html[data-vision-theme="black-yellow"] .bg-slate-900\/70,
+html[data-vision-theme="black-yellow"] .bg-slate-900\/60,
+html[data-vision-theme="black-yellow"] .bg-slate-950\/90,
+html[data-vision-theme="black-yellow"] .bg-slate-950\/80,
+html[data-vision-theme="black-yellow"] .bg-slate-950\/70,
+html[data-vision-theme="black-yellow"] .bg-slate-950\/60 {
+  background-color: #000000;
+  color: #FFFFFF;
+}
+
+html[data-vision-theme="black-yellow"] .bg-slate-800,
+html[data-vision-theme="black-yellow"] .bg-slate-800\/80,
+html[data-vision-theme="black-yellow"] .bg-slate-800\/70 {
+  background-color: #121200;
+}
+
+html[data-vision-theme="black-yellow"] .border-slate-800,
+html[data-vision-theme="black-yellow"] .border-slate-700,
+html[data-vision-theme="black-yellow"] .border-amber-500\/40,
+html[data-vision-theme="black-yellow"] .border-amber-500\/50 {
+  border-color: #FFFF00;
+}
+
+html[data-vision-theme="black-yellow"] .text-white,
+html[data-vision-theme="black-yellow"] .text-slate-100,
+html[data-vision-theme="black-yellow"] .text-slate-200 {
+  color: #FFFFFF;
+}
+
+html[data-vision-theme="black-yellow"] .text-slate-300,
+html[data-vision-theme="black-yellow"] .text-slate-400,
+html[data-vision-theme="black-yellow"] .text-slate-500 {
+  color: #FFF59D;
+}
+
+html[data-vision-theme="black-yellow"] .text-amber-300,
+html[data-vision-theme="black-yellow"] .text-amber-400,
+html[data-vision-theme="black-yellow"] .text-amber-200 {
+  color: #FFFF00;
+}
+
+html[data-vision-theme="black-yellow"] .text-sky-300,
+html[data-vision-theme="black-yellow"] .text-sky-400 {
+  color: #7DD3FC;
+}
+
+html[data-vision-theme="black-yellow"] .text-emerald-300,
+html[data-vision-theme="black-yellow"] .text-emerald-400 {
+  color: #86EFAC;
+}
+
+/* 4. GLARE-REDUCED YELLOW ON DEEP NAVY (RNIB LOW-VISION STANDARD) */
+html[data-vision-theme="navy-yellow"] {
+  --lv-focus-ring: #FFE600;
+  --braille-pin-raised: #FFE600;
+  --braille-pin-raised-stroke: #FFFFFF;
+  --braille-pin-empty: #04112B;
+  --braille-pin-empty-stroke: #3B5B99;
+  --braille-pin-sky: #7DD3FC;
+  --braille-pin-emerald: #6EE7B7;
+  --braille-pin-cursor: #FFFFFF;
+}
+
+html[data-vision-theme="navy-yellow"] body,
+html[data-vision-theme="navy-yellow"] .bg-slate-950,
+html[data-vision-theme="navy-yellow"] .bg-slate-950\/90,
+html[data-vision-theme="navy-yellow"] .bg-slate-950\/80,
+html[data-vision-theme="navy-yellow"] .bg-slate-950\/70,
+html[data-vision-theme="navy-yellow"] .bg-slate-950\/60 {
+  background-color: #04112B;
+  color: #FFFFFF;
+}
+
+html[data-vision-theme="navy-yellow"] .bg-slate-900,
+html[data-vision-theme="navy-yellow"] .bg-slate-900\/95,
+html[data-vision-theme="navy-yellow"] .bg-slate-900\/90,
+html[data-vision-theme="navy-yellow"] .bg-slate-900\/80,
+html[data-vision-theme="navy-yellow"] .bg-slate-900\/70,
+html[data-vision-theme="navy-yellow"] .bg-slate-900\/60 {
+  background-color: #0A1E47;
+  color: #FFFFFF;
+}
+
+html[data-vision-theme="navy-yellow"] .bg-slate-800,
+html[data-vision-theme="navy-yellow"] .bg-slate-800\/80,
+html[data-vision-theme="navy-yellow"] .bg-slate-800\/70 {
+  background-color: #132C5E;
+}
+
+html[data-vision-theme="navy-yellow"] .border-slate-800,
+html[data-vision-theme="navy-yellow"] .border-slate-700 {
+  border-color: #60A5FA;
+}
+
+html[data-vision-theme="navy-yellow"] .text-slate-300,
+html[data-vision-theme="navy-yellow"] .text-slate-400,
+html[data-vision-theme="navy-yellow"] .text-slate-500 {
+  color: #DBEAFE;
+}
+
+html[data-vision-theme="navy-yellow"] .text-amber-200,
+html[data-vision-theme="navy-yellow"] .text-amber-300,
+html[data-vision-theme="navy-yellow"] .text-amber-400 {
+  color: #FFE600;
+}
+
+/* ============================================================================
+ * DEDICATED BRAILLE HARDWARE CHASSIS & CELL STYLING ACROSS ALL 4 THEMES
+ * ============================================================================ */
+.braille-hardware-chassis {
+  background-color: #FFFFFF;
+  border-color: #000000;
+}
+
+.braille-hardware-bed {
+  background-color: #E2E8F0;
+}
+
+.braille-hardware-cell {
+  background-color: #FFFFFF;
+  border-color: #000000;
+  color: #000000;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.18);
+}
+
+.braille-hardware-cell-blank {
+  background-color: #EDF2F7;
+  border-color: #94A3B8;
+  border-style: dashed;
+  color: #94A3B8;
+}
+
+html[data-vision-theme="high-contrast-dark"] .braille-hardware-chassis {
+  background-color: #090E18;
+  border-color: #FACC15;
+}
+
+html[data-vision-theme="high-contrast-dark"] .braille-hardware-bed {
+  background-color: #02050A;
+}
+
+html[data-vision-theme="high-contrast-dark"] .braille-hardware-cell {
+  background-color: #111C33;
+  border-color: #94A3B8;
+  color: #FEF08A;
+}
+
+html[data-vision-theme="high-contrast-dark"] .braille-hardware-cell-blank {
+  background-color: #060A12;
+  border-color: #273449;
+  border-style: dashed;
+  color: #475569;
+}
+
+html[data-vision-theme="black-yellow"] .braille-hardware-chassis {
+  background-color: #000000;
+  border-color: #FFFF00;
+}
+
+html[data-vision-theme="black-yellow"] .braille-hardware-bed {
+  background-color: #000000;
+}
+
+html[data-vision-theme="black-yellow"] .braille-hardware-cell {
+  background-color: #0D0D00;
+  border-color: #FFFF00;
+  color: #FFFF00;
+}
+
+html[data-vision-theme="black-yellow"] .braille-hardware-cell-blank {
+  background-color: #000000;
+  border-color: #666600;
+  border-style: dashed;
+  color: #555500;
+}
+
+html[data-vision-theme="navy-yellow"] .braille-hardware-chassis {
+  background-color: #0A1E47;
+  border-color: #FFE600;
+}
+
+html[data-vision-theme="navy-yellow"] .braille-hardware-bed {
+  background-color: #04112B;
+}
+
+html[data-vision-theme="navy-yellow"] .braille-hardware-cell {
+  background-color: #122E66;
+  border-color: #FFE600;
+  color: #FFE600;
+}
+
+.braille-clean-line {
+  background-color: #FFFFFF;
+  border-color: #000000;
+  color: #000000;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.braille-clean-dots {
+  font-family: 'Noto Sans Symbols 2', 'Segoe UI Symbol', 'Apple Braille', 'JetBrains Mono', monospace;
+  letter-spacing: 0.16em;
+  line-height: 1.15;
+  font-weight: 800;
+  font-feature-settings: "liga" 0;
+  font-variant-ligatures: none;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-stroke: 0.45px currentColor;
+  text-rendering: geometricPrecision;
+}
+
+html[data-vision-theme="high-contrast-dark"] .braille-clean-line {
+  background-color: #0B1220;
+  border-color: #FACC15;
+  color: #FEF08A;
+}
+
+html[data-vision-theme="black-yellow"] .braille-clean-line {
+  background-color: #000000;
+  border-color: #FFFF00;
+  color: #FFFF00;
+}
+
+html[data-vision-theme="navy-yellow"] .braille-clean-line {
+  background-color: #08193B;
+  border-color: #FFE600;
+  color: #FFE600;
+}
+
+html[data-vision-theme="navy-yellow"] .braille-hardware-cell-blank {
+  background-color: #061533;
+  border-color: #2A467D;
+  border-style: dashed;
+  color: #60A5FA;
+}
+
+/* Respect Android/OS reduced motion accessibility preferences */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Safe area insets for Android notches & system navigation bars */
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 1rem));
+}
+
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0.75rem));
+}

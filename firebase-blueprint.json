@@ -1,0 +1,251 @@
+{
+  "entities": {
+    "CloudUserProfile": {
+      "title": "CloudUserProfile",
+      "description": "Lightweight per-user cloud sync profile storing display name and last active document reference without duplicating PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "User display name shown in Cloud Library."
+        },
+        "lastActiveDocId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "description": "Most recently opened cloud document ID for cross-device resume."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the cloud sync profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the cloud sync profile was last updated."
+        }
+      },
+      "required": ["ownerId", "displayName", "lastActiveDocId", "createdAt", "updatedAt"]
+    },
+    "CloudBrailleDocument": {
+      "title": "CloudBrailleDocument",
+      "description": "A user's synced Braille book or draft with translation settings and automatic resume cursor/page state.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the document owner."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Document title."
+        },
+        "editorMode": {
+          "type": "string",
+          "enum": ["print", "braille"],
+          "description": "Active composer mode when saved."
+        },
+        "tableId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Liblouis Braille table ID used for this document."
+        },
+        "printText": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 250000,
+          "description": "Print text content of the document."
+        },
+        "rawAscii": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 250000,
+          "description": "Braille ASCII content of the document."
+        },
+        "directInputText": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 250000,
+          "description": "Direct Braille editor text (Unicode or ASCII)."
+        },
+        "directBrailleFormat": {
+          "type": "string",
+          "enum": ["unicode", "ascii"],
+          "description": "Direct Braille format preference for this document."
+        },
+        "wordCount": {
+          "type": "number",
+          "description": "Cached word count for library listings."
+        },
+        "cellCount": {
+          "type": "number",
+          "description": "Cached Braille cell count for library listings."
+        },
+        "lastCursorIndex": {
+          "type": "number",
+          "description": "Auto-saved character cursor offset for Resume Where I Left Off."
+        },
+        "lastLine": {
+          "type": "number",
+          "description": "Auto-saved 1-based line number for Resume Where I Left Off."
+        },
+        "lastCol": {
+          "type": "number",
+          "description": "Auto-saved 1-based column number for Resume Where I Left Off."
+        },
+        "lastPage": {
+          "type": "number",
+          "description": "Auto-saved 1-based Braille page number for Resume Where I Left Off."
+        },
+        "bookmarksCount": {
+          "type": "number",
+          "description": "Count of named bookmarks inside this document."
+        },
+        "deviceLabel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Friendly label of the device that last synced this document."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when document was last synced."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "editorMode",
+        "tableId",
+        "printText",
+        "rawAscii",
+        "directInputText",
+        "directBrailleFormat",
+        "wordCount",
+        "cellCount",
+        "lastCursorIndex",
+        "lastLine",
+        "lastCol",
+        "lastPage",
+        "bookmarksCount",
+        "deviceLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DocumentBookmark": {
+      "title": "DocumentBookmark",
+      "description": "A named bookmark pointing to a specific line, column, Braille page, and cursor offset inside a CloudBrailleDocument.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the bookmark owner."
+        },
+        "docId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent CloudBrailleDocument ID."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "User-facing bookmark title."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Optional proofreading or transcription note."
+        },
+        "cursorIndex": {
+          "type": "number",
+          "description": "0-based character cursor index in the editor."
+        },
+        "line": {
+          "type": "number",
+          "description": "1-based line number."
+        },
+        "col": {
+          "type": "number",
+          "description": "1-based column number."
+        },
+        "page": {
+          "type": "number",
+          "description": "1-based Braille page number."
+        },
+        "excerpt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "Short preview snippet from the bookmarked line."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when bookmark was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when bookmark was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "docId",
+        "label",
+        "note",
+        "cursorIndex",
+        "line",
+        "col",
+        "page",
+        "excerpt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/CloudUserProfile" },
+      "description": "Owner-only cloud sync profile for each authenticated SBraille user."
+    },
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/CloudBrailleDocument" },
+      "description": "Owner-only synced Braille books and drafts with last-cursor resume state."
+    },
+    "/users/{userId}/documents/{docId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/DocumentBookmark" },
+      "description": "Owner-only named bookmarks scoped to a parent cloud Braille document."
+    }
+  }
+}

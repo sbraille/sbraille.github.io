@@ -1,0 +1,6466 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ * SBraille v1.0 - Every Dot. Every Device. Everywhere. — Your Universal Braille Transcriber
+ * Made with love and care by Shahid Sohail Zafar.
+ */
+
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import {
+  DisplayMode,
+  FormattedBook,
+  LiblouisTableId,
+  PageLayoutSettings,
+  ExternalKeyboardConfig
+} from './types/braille';
+import {
+  DEFAULT_PAGE_SETTINGS,
+  formatBrailleBook,
+  parseImportedBrf
+} from './utils/brfParserAndFormatter';
+import {
+  getAllAvailableTables,
+  getTableMetaById,
+  translateTextToAsciiBraille,
+  translateTextToAsciiBrailleAsync,
+  backTranslateBrailleToText,
+  describeCellForTable
+} from './utils/liblouisTables';
+import {
+  FileProgressInfo,
+  SUPPORTED_IMPORT_ACCEPT,
+  importDocumentFile
+} from './utils/documentFileCodec';
+import { upsertRuleForTable } from './utils/customTablesStore';
+import {
+  asciiToUnicode,
+  asciiToUnicodeEditable,
+  unicodeToAscii
+} from './utils/brailleCore';
+import {
+  ExternalKeyboardHandler,
+  DEFAULT_EXTERNAL_KEYBOARD_CONFIG
+} from './utils/externalKeyboardEngine';
+import { screenReader, SpeechMode } from './utils/screenReaderAssistant';
+import { audioFeedback } from './utils/audioFeedback';
+import {
+  DEFAULT_BRAILLE_DISPLAY_CONFIG,
+  getBrailleDisplayModel,
+  getBrailleStripLayout
+} from './utils/brailleDisplayCatalog';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { Header, AppWindowId } from './components/Header';
+import { HomeWindow, SavedDraftSummary } from './components/HomeWindow';
+import { TablesWindow } from './components/TablesWindow';
+import { PageSettingsModal, SettingsTabId } from './components/PageSettingsModal';
+import { SaveExportModal } from './components/SaveExportModal';
+import { EmbossModal } from './components/EmbossModal';
+import { PerkinsKeyboard } from './components/PerkinsKeyboard';
+import { BrailleDisplay } from './components/BrailleDisplay';
+import { AppGuideModal } from './components/AppGuideModal';
+import { ReadingModeModal } from './components/ReadingModeModal';
+import { WorkspaceOptionsMenu } from './components/WorkspaceOptionsMenu';
+import { AppFooter } from './components/AppFooter';
+import { ExitFlowOverlay, ExitFlowState } from './components/ExitFlowOverlay';
+import { AdminPortalWindow } from './components/AdminPortalWindow';
+import { WelcomeAccessModal, SignedInAccountTab } from './components/WelcomeAccessModal';
+import { StartupWizardModal } from './components/StartupWizardModal';
+import { ProFeaturePromptModal } from './components/ProFeaturePromptModal';
+import {
+  DEFAULT_USER_PROFILE_TEMPLATES,
+  isPersonalUseRestrictedUser,
+  type AdminSystemConfig,
+  type RegisteredSBrailleUser,
+  type PredefinedUserProfileTemplate,
+} from './types/adminConfig';
+import { DEFAULT_EMBOSSER_CONFIG } from './utils/embosserEngine';
+import {
+  VisionThemeId,
+  TextScaleId,
+  getSavedVisionTheme,
+  applyVisionTheme,
+  getNextVisionTheme,
+  getVisionThemeMeta,
+  getSavedTextScale,
+  applyTextScale,
+  getNextTextScale,
+  getTextScaleMeta,
+  getSavedBoldOutlines,
+  applyBoldOutlines
+} from './utils/visionTheme';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import {
+  auth,
+  signInWithGoogleForCloudSync,
+  signOutFromCloudSync
+} from './firebase';
+import {
+  FindSearchMode,
+  findAdvancedBrailleMatches,
+  parseBrailleDotQuery,
+  resolveBrailleReplacementValue
+} from './utils/brailleFindReplace';
+import {
+  LocalBookmarkItem,
+  ResumeCheckpoint,
+  makeDocumentBookmarkKey,
+  extractLineExcerptAt,
+  saveResumeCheckpoint,
+  getResumeCheckpoint,
+  getDocumentBookmarks,
+  saveDocumentBookmarks,
+  addLocalBookmark,
+  updateLocalBookmark,
+  removeLocalBookmark
+} from './utils/bookmarksStore';
+import {
+  CloudBrailleDocumentRecord,
+  saveDocumentToCloud,
+  syncResumePositionToCloud,
+  renameCloudDocument,
+  deleteCloudDocument,
+  subscribeCloudDocuments,
+  fetchCloudBookmarks,
+  saveCloudBookmark,
+  deleteCloudBookmark
+} from './utils/cloudLibraryService';
+import { BookmarksPanelModal } from './components/BookmarksPanelModal';
+import { CloudLibraryModal } from './components/CloudLibraryModal';
+import { TactileImageModal } from './components/TactileImageModal';
+import { FirestoreErrorBoundary } from './components/FirestoreErrorBoundary';
+import {
+  BookOpen,
+  FileCode,
+  Grid,
+  Sliders,
+  CheckCircle2,
+  Cloud,
+  BookMarked,
+  Bookmark,
+  Download,
+  Home,
+  Layers,
+  X,
+  Edit3,
+  Search,
+  ClipboardPaste,
+  LogOut,
+  SlidersHorizontal,
+  Loader2,
+  AlertTriangle,
+  PanelTop,
+  Contrast,
+  ChevronUp,
+  ChevronDown,
+  Replace,
+  ReplaceAll,
+  Sparkles,
+  FileText,
+  Keyboard,
+  Printer,
+  History,
+  Image as ImageIcon
+} from 'lucide-react';
+
+const SAMPLE_ENGLISH_UEB = `Chapter 1: The Starry Night
+
+The universe is vast, beautiful, and full of wonder. Through the touch of our fingertips, braille opens doors to knowledge, literature, and mathematics across the globe.
+
+Unified English Braille brings unity to English-speaking readers everywhere. With standard page formats of 25 lines and 40 cells, every page becomes a tangible journey of discovery.`;
+
+const SAMPLE_URDU_PAKISTAN = `باب اول: علم اور روشنی
+
+پاکستان ہمارا پیارا وطن ہے۔ علم حاصل کرنا ہر انسان کے لیے ضروری ہے اور نابینا افراد کے لیے بریل ایک روشن راستہ ہے۔
+
+قومی کونسل برائے بحالی معذوراں اور بریل پریس پاکستان نابینا افراد کو بااختیار بنانے کے لیے کوشاں ہیں۔ کتابیں پڑھنے سے زندگی میں شعور اور محبت پیدا ہوتی ہے۔`;
+
+const AUTOSAVE_STORAGE_KEY = 'sbraille_v1_autosave';
+const PREFS_STORAGE_KEY = 'sbraille_v1_prefs';
+const REGISTERED_USER_STORAGE_KEY = 'sbraille_v1_registered_user';
+const AUTO_SIGNIN_NEXT_TIME_KEY = 'sbraille_v1_auto_signin_next_time';
+
+function loadStoredRegisteredUser(): { user: RegisteredSBrailleUser | null; token: string | null } {
+  if (typeof window === 'undefined') return { user: null, token: null };
+  try {
+    const autoSignInEnabled = localStorage.getItem(AUTO_SIGNIN_NEXT_TIME_KEY) !== 'false';
+    const raw = autoSignInEnabled
+      ? localStorage.getItem(REGISTERED_USER_STORAGE_KEY) || sessionStorage.getItem(REGISTERED_USER_STORAGE_KEY)
+      : sessionStorage.getItem(REGISTERED_USER_STORAGE_KEY);
+    if (!raw) return { user: null, token: null };
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.user && typeof parsed.userToken === 'string') {
+      return { user: parsed.user as RegisteredSBrailleUser, token: parsed.userToken };
+    }
+  } catch {
+    // Ignore malformed stored user
+  }
+  return { user: null, token: null };
+}
+
+function checkSecretAdminRouteFromLocation(): boolean {
+  if (typeof window === 'undefined') return false;
+  const pathname = (window.location.pathname || '').toLowerCase().replace(/\/+$/, '');
+  if (
+    pathname === '/controls' ||
+    pathname === '/control' ||
+    pathname === '/sbraille-admin-control-7503' ||
+    pathname === '/admin-portal-sbraille'
+  ) {
+    return true;
+  }
+  const params = new URLSearchParams(window.location.search || '');
+  return (
+    params.get('portal') === 'controls' ||
+    params.get('portal') === 'sbraille-admin-7503' ||
+    params.get('controls') === '1'
+  );
+}
+
+export default function App() {
+  const [isSecretAdminRoute, setIsSecretAdminRoute] = useState<boolean>(() => checkSecretAdminRouteFromLocation());
+  const [publicBroadcastBanner, setPublicBroadcastBanner] = useState<
+    AdminSystemConfig['audioAndBroadcast'] | null
+  >(null);
+  const [broadcastDismissed, setBroadcastDismissed] = useState<boolean>(false);
+
+  // Registered user session & welcome screen gate state
+  const [registeredUser, setRegisteredUser] = useState<RegisteredSBrailleUser | null>(() => loadStoredRegisteredUser().user);
+  const [userSessionToken, setUserSessionToken] = useState<string | null>(() => loadStoredRegisteredUser().token);
+  const [autoSignInNextTime, setAutoSignInNextTime] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined'
+        ? localStorage.getItem(AUTO_SIGNIN_NEXT_TIME_KEY) !== 'false'
+        : true;
+    } catch {
+      return true;
+    }
+  });
+  const [initialAccountTab, setInitialAccountTab] = useState<SignedInAccountTab>('overview');
+  const [requireWelcomeGate, setRequireWelcomeGate] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined'
+        ? localStorage.getItem('sbraille_v1_require_welcome_gate') !== 'false'
+        : true;
+    } catch {
+      return true;
+    }
+  });
+  // When Subscription / Welcome Gate is turned OFF in Admin Panel, operate in account-free mode without restrictions
+  const activeAccountUser: RegisteredSBrailleUser | null = requireWelcomeGate ? registeredUser : null;
+  const [trialProfileTemplate, setTrialProfileTemplate] = useState<PredefinedUserProfileTemplate>(
+    () => DEFAULT_USER_PROFILE_TEMPLATES['personal-trial']
+  );
+  const [accessBlockReason, setAccessBlockReason] = useState<'banned' | 'expired' | 'removed' | null>(null);
+  const [accessBlockMessage, setAccessBlockMessage] = useState<string>('');
+  const [showWelcomeOverlayManually, setShowWelcomeOverlayManually] = useState<boolean>(false);
+  const [proFeaturePrompt, setProFeaturePrompt] = useState<{
+    featureName: string;
+    description?: string;
+  } | null>(null);
+
+  const isFreePersonalPlanUser = Boolean(
+    activeAccountUser && isPersonalUseRestrictedUser(activeAccountUser)
+  );
+
+  const openProFeaturePrompt = useCallback((featureName: string, description?: string) => {
+    setProFeaturePrompt({ featureName, description });
+  }, []);
+
+  const openUpgradeProPlans = useCallback(() => {
+    setProFeaturePrompt(null);
+    setInitialAccountTab('upgrade-pro');
+    setShowWelcomeOverlayManually(true);
+    screenReader.announce('Opened SBraille Pro Plans and Upgrade Options.', 'polite');
+  }, []);
+
+  // Single active window routing (never stacks sections simultaneously)
+  const [activeWindow, setActiveWindow] = useState<AppWindowId>('home');
+  const [returnWindow, setReturnWindow] = useState<AppWindowId>('home');
+  const [menuOpen, setMenuOpen] = useState<boolean>(false);
+
+  // Clean launch state: no auto-created or auto-opened document until user chooses
+  const [hasActiveDocument, setHasActiveDocument] = useState<boolean>(false);
+  const [savedDraft, setSavedDraft] = useState<SavedDraftSummary | null>(null);
+  const [fileLoadProgress, setFileLoadProgress] = useState<{
+    fileName: string;
+    fileSizeLabel?: string;
+    formatLabel?: string;
+    tableName?: string;
+    step: 'reading' | 'extracting' | 'translating' | 'formatting' | 'done' | 'error';
+    percent: number;
+    stage: string;
+    detail?: string;
+    linesCompleted?: number;
+    totalLines?: number;
+    cellsProduced?: number;
+    canCancel?: boolean;
+    error?: string;
+  } | null>(null);
+  const [documentStatusBanner, setDocumentStatusBanner] = useState<{
+    title: string;
+    summary: string;
+  } | null>(null);
+  const [isDragOverFile, setIsDragOverFile] = useState<boolean>(false);
+
+  // Document state
+  const [documentTitle, setDocumentTitle] = useState<string>('Untitled_Braille_Book');
+  const [printText, setPrintText] = useState<string>('');
+  const [rawAscii, setRawAscii] = useState<string>('');
+  const [directInputText, setDirectInputText] = useState<string>('');
+  const [tableId, setTableId] = useState<LiblouisTableId>('ur-pk-g2');
+  const [settings, setSettings] = useState<PageLayoutSettings>(DEFAULT_PAGE_SETTINGS);
+
+  // Default to Direct Braille (As Typed without translation)
+  const [editorMode, setEditorMode] = useState<'print' | 'braille'>('braille');
+  const [directBrailleFormat, setDirectBrailleFormat] = useState<'unicode' | 'ascii'>('unicode');
+  const [isManualSixKeyDocument, setIsManualSixKeyDocument] = useState<boolean>(true);
+  const [welcomeGuideOpen, setWelcomeGuideOpen] = useState<boolean>(false);
+  const [welcomeGuideChapter, setWelcomeGuideChapter] = useState<string>('introduction');
+  const [welcomeWizardOpen, setWelcomeWizardOpen] = useState<boolean>(false);
+
+  // Auto-Save State
+  const [lastSavedTime, setLastSavedTime] = useState<string>('');
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'ready'>('ready');
+
+  // Workspace View & Keyboard Toggles
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  // Default to Braille Dots on display & Braille Display Mode (focused display directly above typing area)
+  const [displayMode, setDisplayMode] = useState<DisplayMode>('dots');
+  const [autoTranslate, setAutoTranslate] = useState<boolean>(true);
+  const [settingsTab, setSettingsTab] = useState<SettingsTabId>('dimensions');
+  const [tablesInitialView, setTablesInitialView] = useState<'browse' | 'customise'>('browse');
+  const [tablesVersion, setTablesVersion] = useState<number>(0);
+  const [guideChapter, setGuideChapter] = useState<string>('introduction');
+  const [guideChartTableId, setGuideChartTableId] = useState<LiblouisTableId>('ur-pk-g2');
+  const [perkinsOpen, setPerkinsOpen] = useState<boolean>(false);
+  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState<boolean>(false);
+  const [openWizardOnMount, setOpenWizardOnMount] = useState<boolean>(false);
+  const [showPagePreview, setShowPagePreview] = useState<boolean>(false);
+  const [largeBrailleBar, setLargeBrailleBar] = useState<boolean>(() =>
+    typeof window !== 'undefined' && localStorage.getItem('sbraille_xl_braille_bar') === 'true'
+  );
+  const [visionTheme, setVisionTheme] = useState<VisionThemeId>(() => getSavedVisionTheme());
+  const [textScale, setTextScale] = useState<TextScaleId>(() => getSavedTextScale());
+  const [boldOutlines, setBoldOutlines] = useState<boolean>(() => getSavedBoldOutlines());
+  const [canUndo, setCanUndo] = useState<boolean>(false);
+  const [confirmModal, setConfirmModal] = useState<{
+    title: string;
+    message: string;
+    primaryLabel: string;
+    primaryTone?: 'danger' | 'amber';
+    onPrimary: () => void;
+    secondaryLabel?: string;
+    onSecondary?: () => void;
+  } | null>(null);
+  const undoStackRef = useRef<Array<{ printText: string; rawAscii: string; directInputText: string }>>([]);
+  const confirmCancelBtnRef = useRef<HTMLButtonElement>(null);
+  const [speechMode, setSpeechMode] = useState<SpeechMode>(() => screenReader.getSpeechMode());
+  const isOnline = useOnlineStatus();
+
+  // Welcome Announcement State (Natural recorded voices rotating each launch)
+  const [isPlayingWelcome, setIsPlayingWelcome] = useState<boolean>(false);
+  const hasTriggeredWelcomeOnLaunch = useRef<boolean>(false);
+
+  // Exit SBraille Flow State (Pre-exit action checks -> Held Allah Hafiz announcement + music -> Exit)
+  const [exitState, setExitState] = useState<ExitFlowState>({ stage: 'idle' });
+  const hasUnsavedSettingsRef = useRef<boolean>(false);
+  const savePendingSettingsRef = useRef<() => void>(() => {});
+  const isEmbossingActiveRef = useRef<boolean>(false);
+  const abortEmbossRef = useRef<() => void>(() => {});
+  const isFarewellHoldingRef = useRef<boolean>(false);
+
+  // Speech, Find & Editor Enhancement State
+  const [isReadingAloud, setIsReadingAloud] = useState<boolean>(false);
+  const [cursorPos, setCursorPos] = useState<{ line: number; col: number }>({ line: 1, col: 1 });
+  const [inspectedCellAtCursor, setInspectedCellAtCursor] = useState<{ char: string; desc: string } | null>(null);
+  const [speechRate, setSpeechRate] = useState<number>(screenReader.getSpeechRate());
+  const [showFindBar, setShowFindBar] = useState<boolean>(false);
+  const [findQuery, setFindQuery] = useState<string>('');
+  const [replaceQuery, setReplaceQuery] = useState<string>('');
+  const [findSearchMode, setFindSearchMode] = useState<FindSearchMode>('text');
+  const [findMatchCase, setFindMatchCase] = useState<boolean>(false);
+  const [findWholeWord, setFindWholeWord] = useState<boolean>(false);
+  const [activeFindMatchIdx, setActiveFindMatchIdx] = useState<number>(-1);
+  const [findReplaceLiveMsg, setFindReplaceLiveMsg] = useState<string>('');
+
+  // Feature #39: Smart Auto-Bookmark & "Resume Where I Left Off"
+  const [bookmarksModalOpen, setBookmarksModalOpen] = useState<boolean>(false);
+  const [docBookmarks, setDocBookmarks] = useState<LocalBookmarkItem[]>([]);
+  const [resumeBanner, setResumeBanner] = useState<ResumeCheckpoint | null>(null);
+
+  // Tactile Image Converter (JPG / PNG -> Raised-Dot Braille)
+  const [tactileImageModalOpen, setTactileImageModalOpen] = useState<boolean>(false);
+
+  // Feature #41: Cloud Document Library & Cross-Device Sync (Firebase Auth + Firestore)
+  const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const [cloudAuthReady, setCloudAuthReady] = useState<boolean>(false);
+  const [cloudLibraryOpen, setCloudLibraryOpen] = useState<boolean>(false);
+  const [cloudDocs, setCloudDocs] = useState<CloudBrailleDocumentRecord[]>([]);
+  const [cloudDocsLoading, setCloudDocsLoading] = useState<boolean>(false);
+  const [cloudSyncing, setCloudSyncing] = useState<boolean>(false);
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
+  const [activeCloudDocId, setActiveCloudDocId] = useState<string | null>(null);
+  const [autoCloudSync, setAutoCloudSync] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return localStorage.getItem('sbraille_auto_cloud_sync') !== 'false';
+  });
+
+  // External Hardware Perkins Keyboard (F-D-S J-K-L) — disabled by default so touch/virtual keyboards work cleanly
+  const [extConfig, setExtConfig] = useState<ExternalKeyboardConfig>(DEFAULT_EXTERNAL_KEYBOARD_CONFIG);
+  const extHandlerRef = useRef<ExternalKeyboardHandler | null>(null);
+
+  // DOM Refs
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const fileLoadAbortRef = useRef<AbortController | null>(null);
+  const statusBannerTimerRef = useRef<number | null>(null);
+  const editorTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const findInputRef = useRef<HTMLInputElement>(null);
+  const replaceInputRef = useRef<HTMLInputElement>(null);
+  const savedCursorIndexRef = useRef<number>(0);
+  const lastCloudContentHashRef = useRef<string>('');
+  const lastCloudResumeHashRef = useRef<string>('');
+  const menuCloseBtnRef = useRef<HTMLButtonElement>(null);
+  const workspaceHeadingRef = useRef<HTMLHeadingElement>(null);
+  const ariaPoliteRef = useRef<HTMLDivElement>(null);
+  const ariaAssertiveRef = useRef<HTMLDivElement>(null);
+
+  // Initialize ARIA live regions & preload natural studio welcome + Allah Hafiz farewell voices on mount
+  useEffect(() => {
+    if (ariaPoliteRef.current && ariaAssertiveRef.current) {
+      screenReader.initAriaLive(ariaPoliteRef.current, ariaAssertiveRef.current);
+    }
+    setSpeechMode(screenReader.getSpeechMode());
+    screenReader.preloadWelcomeVoice();
+    screenReader.preloadFarewellVoice();
+  }, []);
+
+  // Apply system-wide low-vision color combination, text magnification & bold outlines across every page
+  useEffect(() => {
+    applyVisionTheme(visionTheme);
+  }, [visionTheme]);
+
+  useEffect(() => {
+    applyTextScale(textScale);
+  }, [textScale]);
+
+  useEffect(() => {
+    applyBoldOutlines(boldOutlines);
+  }, [boldOutlines]);
+
+  const handleSetVisionTheme = useCallback((next: VisionThemeId) => {
+    setVisionTheme(next);
+    applyVisionTheme(next);
+    const meta = getVisionThemeMeta(next);
+    audioFeedback.playDotClick(2);
+    screenReader.announce(`Color theme switched to ${meta.label}`, 'assertive');
+  }, []);
+
+  const handleCycleVisionTheme = useCallback(() => {
+    handleSetVisionTheme(getNextVisionTheme(visionTheme));
+  }, [visionTheme, handleSetVisionTheme]);
+
+  const handleSetTextScale = useCallback((next: TextScaleId) => {
+    setTextScale(next);
+    applyTextScale(next);
+    const meta = getTextScaleMeta(next);
+    audioFeedback.playDotClick(3);
+    screenReader.announce(`Text size set to ${meta.label}`, 'polite');
+  }, []);
+
+  const handleCycleTextScale = useCallback(() => {
+    handleSetTextScale(getNextTextScale(textScale));
+  }, [textScale, handleSetTextScale]);
+
+  const handleToggleBoldOutlines = useCallback(() => {
+    setBoldOutlines(prev => {
+      const next = !prev;
+      applyBoldOutlines(next);
+      audioFeedback.playDotClick(next ? 5 : 2);
+      screenReader.announce(
+        next ? 'Extra-bold borders and focus rings enabled' : 'Standard borders enabled',
+        'polite'
+      );
+      return next;
+    });
+  }, []);
+
+  const handleToggleLargeBrailleBar = useCallback(() => {
+    setLargeBrailleBar(prev => {
+      const next = !prev;
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('sbraille_xl_braille_bar', String(next));
+      }
+      audioFeedback.playDotClick(next ? 6 : 3);
+      screenReader.announce(
+        next
+          ? 'Braille display set to Extra Large magnification for low vision'
+          : 'Braille display set to Large size',
+        'assertive'
+      );
+      return next;
+    });
+  }, []);
+
+  // Load saved preferences and saved draft summary ONLY (do not open or create any document on launch)
+  useEffect(() => {
+    try {
+      const migratedV3 = localStorage.getItem('sbraille_defaults_migrated_v3') === 'true';
+      const migratedV4 = localStorage.getItem('sbraille_defaults_migrated_v4') === 'true';
+      const migratedV5 = localStorage.getItem('sbraille_defaults_migrated_v5') === 'true';
+      const migratedV6 = localStorage.getItem('sbraille_defaults_migrated_v6') === 'true';
+      const prefsRaw = localStorage.getItem(PREFS_STORAGE_KEY);
+      if (prefsRaw) {
+        const prefs = JSON.parse(prefsRaw);
+        if (prefs.tableId && getAllAvailableTables().some(t => t.id === prefs.tableId)) {
+          // One-time upgrade for returning users still on the old default 'en-ueb-g2' -> multilingual 'ur-pk-g2'
+          if (!migratedV5 && prefs.tableId === 'en-ueb-g2') {
+            setTableId('ur-pk-g2');
+          } else {
+            setTableId(prefs.tableId);
+          }
+        }
+        if (prefs.settings) {
+          let loadedDisplay = {
+            ...DEFAULT_PAGE_SETTINGS.brailleDisplay,
+            ...(prefs.settings.brailleDisplay || {})
+          };
+          // One-time upgrade for returning users: BrailleNote Touch Plus 32 + Braille Display Mode + Cursor Routing Off + Dots On
+          if (!migratedV3) {
+            if (!prefs.settings.brailleDisplay || prefs.settings.brailleDisplay.modelId === 'focus-40-blue-5') {
+              loadedDisplay = { ...DEFAULT_BRAILLE_DISPLAY_CONFIG };
+            } else {
+              loadedDisplay = {
+                ...loadedDisplay,
+                routingKeysEnabled: false
+              };
+            }
+          }
+
+          // One-time upgrade for returning users still on the previous default 11x11.5 (25x40) layout -> 11.5x12 (28x34, top 1, left 7, page # top-right)
+          let mergedSettings: PageLayoutSettings = {
+            ...DEFAULT_PAGE_SETTINGS,
+            ...prefs.settings,
+            margins: {
+              ...DEFAULT_PAGE_SETTINGS.margins,
+              ...(prefs.settings.margins || {})
+            },
+            header: {
+              ...DEFAULT_PAGE_SETTINGS.header,
+              ...(prefs.settings.header || {})
+            },
+            pageNumber: {
+              ...DEFAULT_PAGE_SETTINGS.pageNumber,
+              ...(prefs.settings.pageNumber || {})
+            },
+            appearance: {
+              ...DEFAULT_PAGE_SETTINGS.appearance,
+              ...(prefs.settings.appearance || {})
+            },
+            brailleDisplay: loadedDisplay,
+            embosser: {
+              ...DEFAULT_EMBOSSER_CONFIG,
+              ...(prefs.settings.embosser || {})
+            }
+          };
+
+          if (
+            !migratedV4 &&
+            prefs.settings.preset === '11x11.5' &&
+            prefs.settings.linesPerPage === 25 &&
+            prefs.settings.charsPerLine === 40
+          ) {
+            mergedSettings = {
+              ...mergedSettings,
+              preset: '11.5x12',
+              linesPerPage: 28,
+              charsPerLine: 34,
+              margins: {
+                ...mergedSettings.margins,
+                top: 1,
+                left: 7
+              },
+              header: {
+                ...mergedSettings.header,
+                suppressFirstPage: false
+              },
+              pageNumber: {
+                ...mergedSettings.pageNumber,
+                type: mergedSettings.pageNumber.type === 'none' ? 'braille-arabic' : mergedSettings.pageNumber.type,
+                location: 'top-right'
+              }
+            };
+          }
+
+          // One-time upgrade for returning users still on previous default embosser (Index Everest-D V5 -> Index FanFold-D V5)
+          if (!migratedV6 && (!prefs.settings.embosser || prefs.settings.embosser.modelId === 'index-everest-v5')) {
+            mergedSettings = {
+              ...mergedSettings,
+              embosser: {
+                ...DEFAULT_EMBOSSER_CONFIG,
+                ...(mergedSettings.embosser || {}),
+                modelId: 'index-fanfold-v5'
+              }
+            };
+          }
+
+          setSettings(mergedSettings);
+        }
+      }
+      if (!migratedV3) {
+        localStorage.setItem('sbraille_tactile_pin_mode', 'false');
+        localStorage.setItem('sbraille_defaults_migrated_v3', 'true');
+      }
+      if (!migratedV4) {
+        localStorage.setItem('sbraille_defaults_migrated_v4', 'true');
+      }
+      if (!migratedV5) {
+        localStorage.setItem('sbraille_defaults_migrated_v5', 'true');
+      }
+      if (!migratedV6) {
+        localStorage.setItem('sbraille_defaults_migrated_v6', 'true');
+      }
+    } catch {
+      // Ignore malformed stored preferences
+    }
+
+    try {
+      const savedData = localStorage.getItem(AUTOSAVE_STORAGE_KEY);
+      if (savedData) {
+        const parsed = JSON.parse(savedData);
+        const asciiLen = typeof parsed.rawAscii === 'string' ? parsed.rawAscii.length : 0;
+        const printStr = typeof parsed.printText === 'string' ? parsed.printText : '';
+        const words = printStr.trim().length > 0 ? printStr.trim().split(/\s+/).length : 0;
+        if (asciiLen > 0 || printStr.trim().length > 0 || parsed.documentTitle) {
+          setSavedDraft({
+            title: parsed.documentTitle || 'Saved Braille Draft',
+            timestamp: parsed.timestamp || Date.now(),
+            tableId: parsed.tableId || 'ur-pk-g2',
+            cellCount: asciiLen,
+            wordCount: words,
+            editorMode: parsed.editorMode === 'print' ? 'print' : 'braille'
+          });
+
+          // If the browser tab was active in the workspace (e.g. returning from native OS file picker),
+          // restore the active workspace document automatically so the user never has to open a file twice.
+          if (sessionStorage.getItem('sbraille_active_workspace_session') === 'true') {
+            const nextTable: LiblouisTableId =
+              parsed.tableId && getAllAvailableTables().some(t => t.id === parsed.tableId)
+                ? parsed.tableId
+                : 'ur-pk-g2';
+            const nextAscii =
+              typeof parsed.rawAscii === 'string' && parsed.rawAscii.length > 0
+                ? parsed.rawAscii
+                : printStr
+                ? translateTextToAsciiBraille(printStr, nextTable)
+                : '';
+            const nextFormat: 'unicode' | 'ascii' =
+              parsed.directBrailleFormat === 'ascii' ? 'ascii' : 'unicode';
+            const nextDirect =
+              typeof parsed.directInputText === 'string' && parsed.directInputText.length > 0
+                ? parsed.directInputText
+                : nextFormat === 'ascii'
+                ? nextAscii
+                : asciiToUnicodeEditable(nextAscii);
+
+            setDocumentTitle(parsed.documentTitle || 'Imported_Document');
+            setTableId(nextTable);
+            setPrintText(printStr);
+            setRawAscii(nextAscii);
+            setDirectBrailleFormat(nextFormat);
+            setDirectInputText(nextDirect);
+            setEditorMode(parsed.editorMode === 'print' ? 'print' : 'braille');
+            setIsManualSixKeyDocument(parsed.isManualSixKeyDocument !== false);
+            setCurrentPage(1);
+            setHasActiveDocument(true);
+            setActiveWindow('workspace');
+          }
+        }
+      }
+    } catch {
+      // Ignore malformed draft
+    }
+  }, []);
+
+  // Save user preferences cleanly
+  useEffect(() => {
+    try {
+      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ tableId, settings }));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [tableId, settings]);
+
+  // Launch Welcome Audio Trigger (Soft Music + Natural Recorded Voiceover rotating each launch)
+  const handleTriggerWelcomeAudio = useCallback(async (action: 'launch' | 'toggle' = 'toggle') => {
+    if (action === 'toggle' && isPlayingWelcome) {
+      audioFeedback.stopWelcomeMusic();
+      screenReader.stopSpeech();
+      setIsPlayingWelcome(false);
+      return;
+    }
+    if (action === 'launch' && isPlayingWelcome) {
+      return;
+    }
+
+    setIsPlayingWelcome(true);
+
+    // Start natural recorded voice BEFORE awaiting WebAudio resume so browser user-activation token stays intact
+    const voicePromise = screenReader.playWelcomeAnnouncement(
+      () => {
+        audioFeedback.stopWelcomeMusic();
+        setIsPlayingWelcome(false);
+      },
+      () => {
+        audioFeedback.stopWelcomeMusic();
+        setIsPlayingWelcome(false);
+        if (action === 'launch') {
+          hasTriggeredWelcomeOnLaunch.current = false;
+        }
+      }
+    );
+    const musicPromise = audioFeedback.playWelcomeMusic();
+
+    await Promise.all([voicePromise, musicPromise]);
+  }, [isPlayingWelcome]);
+
+  // Automated launch welcome announcement (ON by default; independent of in-app UI speech mode so TalkBack/NVDA stay clean)
+  useEffect(() => {
+    if (!screenReader.isWelcomeAnnouncementEnabled()) {
+      hasTriggeredWelcomeOnLaunch.current = true;
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      if (!hasTriggeredWelcomeOnLaunch.current) {
+        hasTriggeredWelcomeOnLaunch.current = true;
+        void handleTriggerWelcomeAudio('launch');
+      }
+    }, 450);
+
+    const handleFirstGesture = (ev: Event) => {
+      const target = ev.target as HTMLElement | null;
+      if (
+        target &&
+        (target.closest('[data-welcome-trigger="true"]') ||
+          target.closest('input[type="file"]') ||
+          target.closest('[data-file-open-trigger="true"]'))
+      ) {
+        // Do not start welcome audio when opening a file picker or pressing a welcome trigger button
+        hasTriggeredWelcomeOnLaunch.current = true;
+        window.removeEventListener('pointerdown', handleFirstGesture);
+        window.removeEventListener('keydown', handleFirstGesture);
+        return;
+      }
+      if (!hasTriggeredWelcomeOnLaunch.current) {
+        hasTriggeredWelcomeOnLaunch.current = true;
+        void handleTriggerWelcomeAudio('launch');
+      }
+      window.removeEventListener('pointerdown', handleFirstGesture);
+      window.removeEventListener('keydown', handleFirstGesture);
+    };
+
+    window.addEventListener('pointerdown', handleFirstGesture);
+    window.addEventListener('keydown', handleFirstGesture);
+
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('pointerdown', handleFirstGesture);
+      window.removeEventListener('keydown', handleFirstGesture);
+    };
+  }, [handleTriggerWelcomeAudio]);
+
+  // Auto-Save ONLY when user has opened or created an active document
+  useEffect(() => {
+    if (!hasActiveDocument) return;
+
+    setSaveStatus('saving');
+    const timer = setTimeout(() => {
+      try {
+        const payload = {
+          documentTitle,
+          printText,
+          rawAscii,
+          directInputText,
+          directBrailleFormat,
+          tableId,
+          settings,
+          editorMode,
+          isManualSixKeyDocument,
+          timestamp: Date.now()
+        };
+        localStorage.setItem(AUTOSAVE_STORAGE_KEY, JSON.stringify(payload));
+        const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        setLastSavedTime(timeStr);
+        setSaveStatus('saved');
+
+        setSavedDraft({
+          title: documentTitle || 'Saved Braille Draft',
+          timestamp: payload.timestamp,
+          tableId,
+          cellCount: rawAscii.length,
+          wordCount: printText.trim().length > 0 ? printText.trim().split(/\s+/).length : 0,
+          editorMode
+        });
+      } catch (err) {
+        console.warn('LocalStorage auto-save failed:', err);
+      }
+    }, 700);
+
+    return () => clearTimeout(timer);
+  }, [hasActiveDocument, documentTitle, printText, rawAscii, directInputText, directBrailleFormat, tableId, settings, editorMode, isManualSixKeyDocument]);
+
+  // =========================================================================
+  // FEATURE #39 (SMART AUTO-BOOKMARK & RESUME) + FEATURE #41 (CLOUD LIBRARY)
+  // =========================================================================
+  const activeDocBookmarkKey = useMemo(
+    () => makeDocumentBookmarkKey(documentTitle, activeCloudDocId),
+    [documentTitle, activeCloudDocId]
+  );
+
+  // Listen to Firebase Auth state for Cloud Document Library
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (u) => {
+      setCloudUser(u);
+      setCloudAuthReady(true);
+      if (!u) {
+        setCloudDocs([]);
+        setCloudDocsLoading(false);
+        setActiveCloudDocId(null);
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // Subscribe to user's Cloud Document Library ONLY when auth is ready & signed in
+  useEffect(() => {
+    if (!cloudAuthReady || !cloudUser?.uid) {
+      setCloudDocs([]);
+      setCloudDocsLoading(false);
+      return;
+    }
+    setCloudDocsLoading(true);
+    setCloudSyncError(null);
+    const unsubscribe = subscribeCloudDocuments(
+      cloudUser,
+      (records) => {
+        setCloudDocs(records);
+        setCloudDocsLoading(false);
+      },
+      (err) => {
+        setCloudDocsLoading(false);
+        setCloudSyncError(err.message || 'Unable to sync Cloud Library right now.');
+      }
+    );
+    return () => unsubscribe();
+  }, [cloudAuthReady, cloudUser?.uid]);
+
+  // Load local bookmarks whenever the active document key changes
+  useEffect(() => {
+    setDocBookmarks(getDocumentBookmarks(activeDocBookmarkKey));
+  }, [activeDocBookmarkKey]);
+
+  const jumpToDocumentPosition = useCallback(
+    (cursorIndex: number, line: number, col: number, page: number, label: string) => {
+      const sourceText = editorMode === 'braille' ? directInputText : printText;
+      const safeIdx = Math.max(0, Math.min(cursorIndex, sourceText.length));
+      savedCursorIndexRef.current = safeIdx;
+      setCursorPos({ line: Math.max(1, line), col: Math.max(1, col) });
+      const safePage = Math.max(1, page);
+      setCurrentPage(isFreePersonalPlanUser ? 1 : safePage);
+      setActiveWindow('workspace');
+      requestAnimationFrame(() => {
+        if (editorTextareaRef.current) {
+          editorTextareaRef.current.focus();
+          editorTextareaRef.current.setSelectionRange(safeIdx, safeIdx);
+        }
+      });
+      audioFeedback.playDotClick(3);
+      screenReader.announce(
+        `Jumped to ${label} at line ${Math.max(1, line)}, column ${Math.max(1, col)}, page ${isFreePersonalPlanUser ? 1 : safePage}.`,
+        'assertive'
+      );
+    },
+    [editorMode, directInputText, printText, isFreePersonalPlanUser]
+  );
+
+  // Smart Auto-Bookmark: continuously save exact cursor, line, column & Braille page locally
+  useEffect(() => {
+    if (!hasActiveDocument) return;
+    const sourceText = editorMode === 'braille' ? directInputText : printText;
+    const timer = window.setTimeout(() => {
+      const idx = Math.max(0, Math.min(savedCursorIndexRef.current, sourceText.length));
+      saveResumeCheckpoint({
+        docKey: activeDocBookmarkKey,
+        title: documentTitle || 'Untitled_Braille_Book',
+        cursorIndex: idx,
+        line: Math.max(1, cursorPos.line),
+        col: Math.max(1, cursorPos.col),
+        page: Math.max(1, currentPage),
+        excerpt: extractLineExcerptAt(sourceText, idx),
+        updatedAt: Date.now(),
+      });
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [hasActiveDocument, activeDocBookmarkKey, documentTitle, editorMode, directInputText, printText, cursorPos.line, cursorPos.col, currentPage]);
+
+  // Debounced Cloud Resume Position sync (only when linked to a cloud doc & position changed)
+  useEffect(() => {
+    if (!hasActiveDocument || !autoCloudSync || !cloudUser || !activeCloudDocId) return;
+    const idx = Math.max(0, savedCursorIndexRef.current);
+    const resumeHash = `${activeCloudDocId}|${idx}|${cursorPos.line}|${cursorPos.col}|${currentPage}`;
+    if (resumeHash === lastCloudResumeHashRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      lastCloudResumeHashRef.current = resumeHash;
+      void syncResumePositionToCloud(cloudUser, activeCloudDocId, {
+        cursorIndex: idx,
+        line: Math.max(1, cursorPos.line),
+        col: Math.max(1, cursorPos.col),
+        page: Math.max(1, currentPage),
+      }).catch(() => {
+        // Ignore transient offline errors; local checkpoint already saved
+      });
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [hasActiveDocument, autoCloudSync, cloudUser, activeCloudDocId, cursorPos.line, cursorPos.col, currentPage]);
+
+  // Debounced Cloud Document content auto-sync when editing an open cloud book
+  useEffect(() => {
+    if (!hasActiveDocument || !autoCloudSync || !cloudUser || !activeCloudDocId) return;
+    const contentHash = `${activeCloudDocId}|${documentTitle}|${editorMode}|${tableId}|${directBrailleFormat}|${printText.length}:${printText.slice(0, 64)}:${printText.slice(-64)}|${rawAscii.length}:${rawAscii.slice(0, 64)}:${rawAscii.slice(-64)}|${directInputText.length}`;
+    if (contentHash === lastCloudContentHashRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      lastCloudContentHashRef.current = contentHash;
+      setCloudSyncing(true);
+      const wordCount = printText.trim().length > 0 ? printText.trim().split(/\s+/).length : 0;
+      void saveDocumentToCloud(cloudUser, {
+        docId: activeCloudDocId,
+        title: documentTitle || 'Untitled_Braille_Book',
+        editorMode,
+        tableId,
+        printText,
+        rawAscii,
+        directInputText,
+        directBrailleFormat,
+        wordCount,
+        cellCount: rawAscii.length,
+        lastCursorIndex: Math.max(0, savedCursorIndexRef.current),
+        lastLine: Math.max(1, cursorPos.line),
+        lastCol: Math.max(1, cursorPos.col),
+        lastPage: Math.max(1, currentPage),
+        bookmarksCount: docBookmarks.length,
+      })
+        .then(() => {
+          setCloudSyncError(null);
+        })
+        .catch((err) => {
+          setCloudSyncError(err instanceof Error ? err.message : 'Auto-sync paused while offline.');
+        })
+        .finally(() => {
+          setCloudSyncing(false);
+        });
+    }, 4500);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    hasActiveDocument,
+    autoCloudSync,
+    cloudUser,
+    activeCloudDocId,
+    documentTitle,
+    editorMode,
+    tableId,
+    directBrailleFormat,
+    printText,
+    rawAscii,
+    directInputText,
+    cursorPos.line,
+    cursorPos.col,
+    currentPage,
+    docBookmarks.length,
+  ]);
+
+  const handleAddBookmark = useCallback(
+    (label: string, note: string) => {
+      const sourceText = editorMode === 'braille' ? directInputText : printText;
+      const idx = Math.max(0, Math.min(savedCursorIndexRef.current, sourceText.length));
+      const excerpt = extractLineExcerptAt(sourceText, idx);
+      const item = addLocalBookmark(activeDocBookmarkKey, {
+        label: label.trim() || `Line ${cursorPos.line} · Page ${currentPage}`,
+        note: note.trim(),
+        cursorIndex: idx,
+        line: Math.max(1, cursorPos.line),
+        col: Math.max(1, cursorPos.col),
+        page: Math.max(1, currentPage),
+        excerpt,
+        syncedToCloud: Boolean(cloudUser && activeCloudDocId),
+      });
+      setDocBookmarks(getDocumentBookmarks(activeDocBookmarkKey));
+      audioFeedback.playDotClick(5);
+      screenReader.announce(
+        `Saved bookmark "${item.label}" at line ${item.line}, page ${item.page}.`,
+        'assertive'
+      );
+      if (cloudUser && activeCloudDocId) {
+        void saveCloudBookmark(cloudUser, activeCloudDocId, item).catch(() => {
+          // Local bookmark preserved
+        });
+      }
+    },
+    [editorMode, directInputText, printText, activeDocBookmarkKey, cursorPos.line, cursorPos.col, currentPage, cloudUser, activeCloudDocId]
+  );
+
+  const handleQuickDropBookmark = useCallback(() => {
+    if (!hasActiveDocument) return;
+    handleAddBookmark(`Line ${cursorPos.line} · Page ${currentPage}`, '');
+  }, [hasActiveDocument, cursorPos.line, currentPage, handleAddBookmark]);
+
+  const handleUpdateBookmark = useCallback(
+    (bookmarkId: string, label: string, note: string) => {
+      const updated = updateLocalBookmark(activeDocBookmarkKey, bookmarkId, { label, note });
+      setDocBookmarks(getDocumentBookmarks(activeDocBookmarkKey));
+      screenReader.announce(`Updated bookmark "${label}".`, 'polite');
+      if (updated && cloudUser && activeCloudDocId) {
+        void saveCloudBookmark(cloudUser, activeCloudDocId, updated).catch(() => {
+          // Ignore transient sync error
+        });
+      }
+    },
+    [activeDocBookmarkKey, cloudUser, activeCloudDocId]
+  );
+
+  const handleDeleteBookmark = useCallback(
+    (bookmarkId: string) => {
+      const nextList = removeLocalBookmark(activeDocBookmarkKey, bookmarkId);
+      setDocBookmarks(nextList);
+      screenReader.announce('Bookmark removed.', 'polite');
+      if (cloudUser && activeCloudDocId) {
+        void deleteCloudBookmark(cloudUser, activeCloudDocId, bookmarkId, nextList.length).catch(() => {
+          // Ignore transient sync error
+        });
+      }
+    },
+    [activeDocBookmarkKey, cloudUser, activeCloudDocId]
+  );
+
+  const handleToggleAutoCloudSync = useCallback((enabled: boolean) => {
+    setAutoCloudSync(enabled);
+    try {
+      localStorage.setItem('sbraille_auto_cloud_sync', String(enabled));
+    } catch {
+      // Ignore storage error
+    }
+    screenReader.announce(
+      enabled ? 'Automatic cloud sync enabled.' : 'Automatic cloud sync paused. Manual save remains available.',
+      'polite'
+    );
+  }, []);
+
+  const handleSignInGoogleCloud = useCallback(async () => {
+    setCloudSyncError(null);
+    const signedIn = await signInWithGoogleForCloudSync();
+    setCloudUser(signedIn);
+    screenReader.announce(
+      `Signed in to Cloud Document Library as ${signedIn.displayName || signedIn.email || 'your Google account'}.`,
+      'assertive'
+    );
+  }, []);
+
+  const handleSignOutGoogleCloud = useCallback(async () => {
+    await signOutFromCloudSync();
+    setCloudUser(null);
+    setCloudDocs([]);
+    setActiveCloudDocId(null);
+    screenReader.announce('Signed out from Cloud Document Library. Local drafts remain on this device.', 'assertive');
+  }, []);
+
+  const handleSaveCurrentToCloud = useCallback(
+    async (asNewCopy = false) => {
+      if (!cloudUser) return;
+      setCloudSyncing(true);
+      setCloudSyncError(null);
+      try {
+        const targetId = asNewCopy ? null : activeCloudDocId;
+        const wordCount = printText.trim().length > 0 ? printText.trim().split(/\s+/).length : 0;
+        const savedId = await saveDocumentToCloud(cloudUser, {
+          docId: targetId,
+          title: documentTitle || 'Untitled_Braille_Book',
+          editorMode,
+          tableId,
+          printText,
+          rawAscii,
+          directInputText,
+          directBrailleFormat,
+          wordCount,
+          cellCount: rawAscii.length,
+          lastCursorIndex: Math.max(0, savedCursorIndexRef.current),
+          lastLine: Math.max(1, cursorPos.line),
+          lastCol: Math.max(1, cursorPos.col),
+          lastPage: Math.max(1, currentPage),
+          bookmarksCount: docBookmarks.length,
+        });
+
+        setActiveCloudDocId(savedId);
+        lastCloudContentHashRef.current = `${savedId}|${documentTitle}|${editorMode}|${tableId}|${directBrailleFormat}|${printText.length}:${printText.slice(0, 64)}:${printText.slice(-64)}|${rawAscii.length}:${rawAscii.slice(0, 64)}:${rawAscii.slice(-64)}|${directInputText.length}`;
+        lastCloudResumeHashRef.current = `${savedId}|${Math.max(0, savedCursorIndexRef.current)}|${cursorPos.line}|${cursorPos.col}|${currentPage}`;
+
+        // Migrate any local bookmarks to the new cloud document key and upload to Firestore
+        const newDocKey = makeDocumentBookmarkKey(documentTitle, savedId);
+        if (docBookmarks.length > 0) {
+          const syncedList = docBookmarks.map((b) => ({
+            ...b,
+            docKey: newDocKey,
+            syncedToCloud: true,
+          }));
+          saveDocumentBookmarks(newDocKey, syncedList);
+          setDocBookmarks(syncedList);
+          for (const bm of syncedList) {
+            await saveCloudBookmark(cloudUser, savedId, bm);
+          }
+        }
+
+        audioFeedback.playDotClick(6);
+        screenReader.announce(
+          asNewCopy
+            ? `Saved a new copy of ${documentTitle} to your Cloud Library.`
+            : `Synced ${documentTitle} to your Cloud Library.`,
+          'assertive'
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unable to save to Cloud Library.';
+        setCloudSyncError(msg);
+        throw err;
+      } finally {
+        setCloudSyncing(false);
+      }
+    },
+    [
+      cloudUser,
+      activeCloudDocId,
+      documentTitle,
+      editorMode,
+      tableId,
+      printText,
+      rawAscii,
+      directInputText,
+      directBrailleFormat,
+      cursorPos.line,
+      cursorPos.col,
+      currentPage,
+      docBookmarks,
+    ]
+  );
+
+  const handleOpenCloudDocument = useCallback(
+    async (docRecord: CloudBrailleDocumentRecord) => {
+      const nextTable: LiblouisTableId = getAllAvailableTables().some((t) => t.id === docRecord.tableId)
+        ? docRecord.tableId
+        : tableId;
+      const nextFormat = docRecord.directBrailleFormat === 'ascii' ? 'ascii' : 'unicode';
+      const nextAscii =
+        docRecord.rawAscii ||
+        (docRecord.printText ? translateTextToAsciiBraille(docRecord.printText, nextTable) : '');
+      const nextDirect =
+        docRecord.directInputText ||
+        (nextFormat === 'ascii' ? nextAscii : asciiToUnicodeEditable(nextAscii));
+
+      setDocumentTitle(docRecord.title);
+      setTableId(nextTable);
+      setPrintText(docRecord.printText);
+      setRawAscii(nextAscii);
+      setDirectBrailleFormat(nextFormat);
+      setDirectInputText(nextDirect);
+      setEditorMode(docRecord.editorMode);
+      setIsManualSixKeyDocument(docRecord.editorMode === 'braille');
+      setActiveCloudDocId(docRecord.id);
+      setHasActiveDocument(true);
+
+      const docKey = makeDocumentBookmarkKey(docRecord.title, docRecord.id);
+      const sourceText = docRecord.editorMode === 'braille' ? nextDirect : docRecord.printText;
+      const safeIdx = Math.max(0, Math.min(docRecord.lastCursorIndex || 0, sourceText.length));
+      const safeLine = Math.max(1, docRecord.lastLine || 1);
+      const safeCol = Math.max(1, docRecord.lastCol || 1);
+      const safePage = isFreePersonalPlanUser ? 1 : Math.max(1, docRecord.lastPage || 1);
+
+      savedCursorIndexRef.current = safeIdx;
+      setCursorPos({ line: safeLine, col: safeCol });
+      setCurrentPage(safePage);
+
+      lastCloudContentHashRef.current = `${docRecord.id}|${docRecord.title}|${docRecord.editorMode}|${nextTable}|${nextFormat}|${docRecord.printText.length}:${docRecord.printText.slice(0, 64)}:${docRecord.printText.slice(-64)}|${nextAscii.length}:${nextAscii.slice(0, 64)}:${nextAscii.slice(-64)}|${nextDirect.length}`;
+      lastCloudResumeHashRef.current = `${docRecord.id}|${safeIdx}|${safeLine}|${safeCol}|${safePage}`;
+
+      if (safeIdx > 0 || safeLine > 1 || safePage > 1) {
+        const checkpoint: ResumeCheckpoint = {
+          docKey,
+          title: docRecord.title,
+          cursorIndex: safeIdx,
+          line: safeLine,
+          col: safeCol,
+          page: safePage,
+          excerpt: extractLineExcerptAt(sourceText, safeIdx),
+          updatedAt: docRecord.updatedAtMs || Date.now(),
+        };
+        saveResumeCheckpoint(checkpoint);
+        setResumeBanner(checkpoint);
+      } else {
+        setResumeBanner(null);
+      }
+
+      if (cloudUser) {
+        try {
+          const cloudBms = await fetchCloudBookmarks(cloudUser, docRecord.id, docKey);
+          saveDocumentBookmarks(docKey, cloudBms);
+          setDocBookmarks(cloudBms);
+        } catch {
+          setDocBookmarks(getDocumentBookmarks(docKey));
+        }
+      }
+
+      setCloudLibraryOpen(false);
+      setMenuOpen(false);
+      setWorkspaceMenuOpen(false);
+      setActiveWindow('workspace');
+      requestAnimationFrame(() => {
+        if (editorTextareaRef.current) {
+          editorTextareaRef.current.focus();
+          editorTextareaRef.current.setSelectionRange(safeIdx, safeIdx);
+        }
+      });
+      screenReader.announce(
+        `Opened ${docRecord.title} from Cloud Library. Resumed at line ${safeLine}, column ${safeCol}, page ${safePage}.`,
+        'assertive'
+      );
+    },
+    [tableId, cloudUser, isFreePersonalPlanUser]
+  );
+
+  const handleRenameCloudDocument = useCallback(
+    async (docId: string, nextTitle: string) => {
+      if (!cloudUser) return;
+      await renameCloudDocument(cloudUser, docId, nextTitle);
+      if (activeCloudDocId === docId) {
+        setDocumentTitle(nextTitle);
+      }
+      screenReader.announce(`Renamed cloud document to ${nextTitle}.`, 'polite');
+    },
+    [cloudUser, activeCloudDocId]
+  );
+
+  const handleDeleteCloudDocument = useCallback(
+    async (docId: string) => {
+      if (!cloudUser) return;
+      await deleteCloudDocument(cloudUser, docId);
+      if (activeCloudDocId === docId) {
+        setActiveCloudDocId(null);
+      }
+      screenReader.announce('Deleted document from Cloud Library.', 'polite');
+    },
+    [cloudUser, activeCloudDocId]
+  );
+
+  // Move focus into Menu drawer when opened
+  useEffect(() => {
+    if (menuOpen) {
+      const t = setTimeout(() => menuCloseBtnRef.current?.focus(), 40);
+      return () => clearTimeout(t);
+    }
+  }, [menuOpen]);
+
+  const syncFromAscii = useCallback((nextAscii: string, format: 'unicode' | 'ascii' = directBrailleFormat) => {
+    setRawAscii(nextAscii);
+    setDirectInputText(format === 'ascii' ? nextAscii : asciiToUnicodeEditable(nextAscii));
+  }, [directBrailleFormat]);
+
+  // Active cells-per-line limit for the 5-cell remaining Perkins margin bell
+  const activeLineCellLimit = useMemo(() => {
+    const bdConfig = settings.brailleDisplay || DEFAULT_BRAILLE_DISPLAY_CONFIG;
+    if (bdConfig.displaySource === 'embosser-layout') {
+      return Math.max(10, settings.charsPerLine - Math.max(0, settings.margins.right));
+    }
+    const model = getBrailleDisplayModel(bdConfig.modelId);
+    const strip = getBrailleStripLayout(model, bdConfig);
+    return Math.max(10, strip.contentCells);
+  }, [settings]);
+
+  const checkAndRingMarginBell = useCallback(
+    (prevLineCells: number, nextLineCells: number) => {
+      if (nextLineCells <= prevLineCells) return;
+      const snd = audioFeedback.getSettings();
+      if (!snd.enabled || snd.pack === 'off' || !snd.marginBellEnabled) return;
+      const limit = activeLineCellLimit;
+      const warnBefore = Math.min(limit - 1, Math.max(1, snd.marginBellCellsBeforeEnd));
+      const bellColumn = limit - warnBefore; // e.g., 32 - 5 = 27 (5 cells remaining!)
+      if (bellColumn <= 0) return;
+
+      const prevMod = prevLineCells > 0 ? ((prevLineCells - 1) % limit) + 1 : 0;
+      const nextMod = nextLineCells > 0 ? ((nextLineCells - 1) % limit) + 1 : 0;
+      const prevWrapSegment = prevLineCells > 0 ? Math.floor((prevLineCells - 1) / limit) : 0;
+      const nextWrapSegment = nextLineCells > 0 ? Math.floor((nextLineCells - 1) / limit) : 0;
+
+      const crossedThreshold =
+        (prevWrapSegment === nextWrapSegment && prevMod < bellColumn && nextMod >= bellColumn) ||
+        (nextWrapSegment > prevWrapSegment && nextMod >= bellColumn);
+
+      if (crossedThreshold) {
+        setTimeout(() => {
+          audioFeedback.playMarginBell();
+        }, 35);
+      }
+    },
+    [activeLineCellLimit]
+  );
+
+  // Cursor-aware cell insertion helpers for Perkins / All 64 Cells / HW Perkins
+  const updateCursorLineColFromText = useCallback((text: string, index: number) => {
+    const safeIdx = Math.max(0, Math.min(text.length, index));
+    savedCursorIndexRef.current = safeIdx;
+    const before = text.slice(0, safeIdx);
+    const lines = before.split('\n');
+    setCursorPos({
+      line: lines.length,
+      col: lines[lines.length - 1].length + 1
+    });
+  }, []);
+
+  const insertAtCursor = useCallback((asciiChar: string) => {
+    setIsManualSixKeyDocument(true);
+    const el = editorTextareaRef.current;
+    const isDirectUnicode = editorMode === 'braille' && directBrailleFormat === 'unicode';
+    const charForEditor = isDirectUnicode ? asciiToUnicodeEditable(asciiChar) : asciiChar;
+
+    if (activeWindow === 'workspace' && editorMode === 'braille') {
+      const start = el && el.selectionStart !== null ? el.selectionStart : savedCursorIndexRef.current;
+      const end = el && el.selectionEnd !== null ? el.selectionEnd : start;
+      setDirectInputText(prev => {
+        const clampedStart = Math.max(0, Math.min(prev.length, start));
+        const clampedEnd = Math.max(clampedStart, Math.min(prev.length, end));
+        const nextText = prev.slice(0, clampedStart) + charForEditor + prev.slice(clampedEnd);
+        const nextPos = clampedStart + charForEditor.length;
+        if (asciiChar !== '\n') {
+          const prevLineLen = Array.from(prev.slice(0, clampedStart).split('\n').pop() || '').length;
+          const nextLineLen = Array.from(nextText.slice(0, nextPos).split('\n').pop() || '').length;
+          checkAndRingMarginBell(prevLineLen, nextLineLen);
+        }
+        setRawAscii(unicodeToAscii(nextText));
+        updateCursorLineColFromText(nextText, nextPos);
+        requestAnimationFrame(() => {
+          if (editorTextareaRef.current && document.activeElement === editorTextareaRef.current) {
+            editorTextareaRef.current.setSelectionRange(nextPos, nextPos);
+          }
+        });
+        return nextText;
+      });
+    } else {
+      setRawAscii(prev => {
+        const next = prev + asciiChar;
+        if (asciiChar !== '\n') {
+          const prevLineLen = Array.from(prev.split('\n').pop() || '').length;
+          const nextLineLen = Array.from(next.split('\n').pop() || '').length;
+          checkAndRingMarginBell(prevLineLen, nextLineLen);
+        }
+        setDirectInputText(directBrailleFormat === 'ascii' ? next : asciiToUnicodeEditable(next));
+        return next;
+      });
+    }
+    setInspectedCellAtCursor({ char: asciiToUnicode(asciiChar), desc: describeCellForTable(asciiChar, tableId) });
+  }, [activeWindow, editorMode, directBrailleFormat, tableId, updateCursorLineColFromText, checkAndRingMarginBell]);
+
+  const backspaceAtCursor = useCallback(() => {
+    const el = editorTextareaRef.current;
+    if (activeWindow === 'workspace' && editorMode === 'braille') {
+      const start = el && el.selectionStart !== null ? el.selectionStart : savedCursorIndexRef.current;
+      const end = el && el.selectionEnd !== null ? el.selectionEnd : start;
+      setDirectInputText(prev => {
+        const clampedStart = Math.max(0, Math.min(prev.length, start));
+        const clampedEnd = Math.max(clampedStart, Math.min(prev.length, end));
+        if (clampedStart !== clampedEnd) {
+          const nextText = prev.slice(0, clampedStart) + prev.slice(clampedEnd);
+          setRawAscii(unicodeToAscii(nextText));
+          updateCursorLineColFromText(nextText, clampedStart);
+          requestAnimationFrame(() => {
+            if (editorTextareaRef.current && document.activeElement === editorTextareaRef.current) {
+              editorTextareaRef.current.setSelectionRange(clampedStart, clampedStart);
+            }
+          });
+          return nextText;
+        }
+        if (clampedStart > 0) {
+          const nextPos = clampedStart - 1;
+          const nextText = prev.slice(0, nextPos) + prev.slice(clampedStart);
+          setRawAscii(unicodeToAscii(nextText));
+          updateCursorLineColFromText(nextText, nextPos);
+          requestAnimationFrame(() => {
+            if (editorTextareaRef.current && document.activeElement === editorTextareaRef.current) {
+              editorTextareaRef.current.setSelectionRange(nextPos, nextPos);
+            }
+          });
+          return nextText;
+        }
+        return prev;
+      });
+    } else {
+      setRawAscii(prev => {
+        const next = prev.slice(0, -1);
+        setDirectInputText(directBrailleFormat === 'ascii' ? next : asciiToUnicodeEditable(next));
+        return next;
+      });
+    }
+  }, [activeWindow, editorMode, directBrailleFormat, updateCursorLineColFromText]);
+
+  const moveCursorBy = useCallback((delta: number) => {
+    const el = editorTextareaRef.current;
+    const currentText = editorMode === 'braille' ? directInputText : printText;
+    const basePos = el && el.selectionStart !== null ? el.selectionStart : savedCursorIndexRef.current;
+    const nextPos = Math.max(0, Math.min(currentText.length, basePos + delta));
+    updateCursorLineColFromText(currentText, nextPos);
+    if (el) {
+      el.focus();
+      requestAnimationFrame(() => {
+        el.setSelectionRange(nextPos, nextPos);
+      });
+    }
+    const ch = currentText[nextPos] || ' ';
+    if (editorMode === 'braille') {
+      const desc = describeCellForTable(ch, tableId);
+      setInspectedCellAtCursor({ char: ch, desc });
+      screenReader.announce(`Cursor at ${desc}`, 'polite');
+    } else {
+      screenReader.announce(ch === ' ' ? 'Space' : ch === '\n' ? 'New line' : `Character ${ch}`, 'polite');
+    }
+  }, [editorMode, directInputText, printText, tableId, updateCursorLineColFromText]);
+
+  // Initialize hardware Perkins handler
+  useEffect(() => {
+    extHandlerRef.current = new ExternalKeyboardHandler(
+      extConfig,
+      (asciiChar) => insertAtCursor(asciiChar),
+      () => backspaceAtCursor(),
+      () => insertAtCursor('\n')
+    );
+  }, [extConfig, insertAtCursor, backspaceAtCursor]);
+
+  // Navigation between windows (only one window active at a time) with user feature & personal-use limit enforcement
+  const navigateToWindow = useCallback((win: AppWindowId, announceLabel?: string, requestedTableView?: 'browse' | 'customise') => {
+    if (activeAccountUser) {
+      if (win === 'emboss' && !activeAccountUser.features.allowHardwareEmbossing) {
+        openProFeaturePrompt(
+          'Direct Hardware Embossing',
+          'Direct Hardware Embossing is a paid SBraille Pro feature on your current profile. Explore our Annual Pro Plans or Pay-As-You-Go Book Conversion to pick whichever option suits you best.'
+        );
+        return;
+      }
+
+      if (
+        win === 'tables' &&
+        (requestedTableView === 'customise' || tablesInitialView === 'customise') &&
+        !activeAccountUser.features.allowCustomTables
+      ) {
+        openProFeaturePrompt(
+          'Custom Braille Table Editor',
+          'Editing and customizing Braille translation tables is a paid SBraille Pro feature. On the Free Personal Edition, you can still switch freely between all 312 built-in Braille tables—whenever you need custom dot rules, choose an SBraille Pro plan that fits your work.'
+        );
+        return;
+      }
+
+      if (win === 'export' && !activeAccountUser.features.allowSaveExport) {
+        openProFeaturePrompt(
+          'Document Save & Export',
+          'Saving and exporting documents is a paid SBraille Pro feature on your current profile. Explore our Pro plans to find the option that suits you best.'
+        );
+        return;
+      }
+    }
+
+    if (win === 'tables' || win === 'settings' || win === 'guide') {
+      if (activeWindow !== 'tables' && activeWindow !== 'settings' && activeWindow !== 'guide') {
+        setReturnWindow(activeWindow);
+      }
+    }
+    setMenuOpen(false);
+    setWorkspaceMenuOpen(false);
+    setActiveWindow(win);
+    if (announceLabel) {
+      screenReader.announce(announceLabel, 'polite');
+    }
+  }, [activeWindow, activeAccountUser, tablesInitialView]);
+
+  const pushUndoSnapshot = useCallback(() => {
+    const stack = undoStackRef.current;
+    const last = stack[stack.length - 1];
+    if (
+      last &&
+      last.printText === printText &&
+      last.rawAscii === rawAscii &&
+      last.directInputText === directInputText
+    ) {
+      return;
+    }
+    stack.push({ printText, rawAscii, directInputText });
+    if (stack.length > 25) stack.shift();
+    setCanUndo(true);
+  }, [printText, rawAscii, directInputText]);
+
+  const handleUndoLastEdit = useCallback(() => {
+    const prev = undoStackRef.current.pop();
+    if (!prev) {
+      setCanUndo(false);
+      screenReader.announce('Nothing to undo', 'polite');
+      return;
+    }
+    setPrintText(prev.printText);
+    setRawAscii(prev.rawAscii);
+    setDirectInputText(prev.directInputText);
+    setCanUndo(undoStackRef.current.length > 0);
+    screenReader.announce('Undid last edit', 'assertive');
+  }, []);
+
+  const executeNewBlankDocument = useCallback(() => {
+    undoStackRef.current = [];
+    setCanUndo(false);
+    setDocumentTitle('Untitled_Braille_Book');
+    setPrintText('');
+    setRawAscii('');
+    setDirectInputText('');
+    setEditorMode('braille');
+    setDirectBrailleFormat('unicode');
+    setIsManualSixKeyDocument(true);
+    setCurrentPage(1);
+    setCursorPos({ line: 1, col: 1 });
+    savedCursorIndexRef.current = 0;
+    setInspectedCellAtCursor(null);
+    setActiveCloudDocId(null);
+    setResumeBanner(null);
+    setHasActiveDocument(true);
+    try {
+      sessionStorage.setItem('sbraille_active_workspace_session', 'true');
+    } catch {
+      // Ignore storage error
+    }
+    setSaveStatus('ready');
+    setLastSavedTime('');
+    setMenuOpen(false);
+    setWorkspaceMenuOpen(false);
+    setConfirmModal(null);
+    setActiveWindow('workspace');
+    screenReader.announce(
+      'New blank Braille document opened in Direct Braille mode. Large Braille display is directly above the typing area. Open Document Options for all tools.',
+      'assertive'
+    );
+    setTimeout(() => workspaceHeadingRef.current?.focus(), 60);
+  }, []);
+
+  // Create new blank document (Default: Direct Braille As Typed)
+  const handleNewBlankDocument = useCallback((skipConfirm = false) => {
+    if (!skipConfirm && hasActiveDocument && (rawAscii.length > 0 || printText.length > 0 || directInputText.length > 0)) {
+      setMenuOpen(false);
+      setConfirmModal({
+        title: 'Start a New Blank Document?',
+        message: 'Your current workspace text will be replaced with an empty Braille document. You can also save or export first.',
+        primaryLabel: 'Start New Blank Document',
+        primaryTone: 'amber',
+        onPrimary: () => executeNewBlankDocument()
+      });
+      setTimeout(() => confirmCancelBtnRef.current?.focus(), 40);
+      return;
+    }
+    executeNewBlankDocument();
+  }, [hasActiveDocument, rawAscii.length, printText.length, directInputText.length, executeNewBlankDocument]);
+
+  // Discard Document & Exit Without Saving (clears workspace and removes auto-saved draft)
+  const executeDiscardAndExit = useCallback(() => {
+    try {
+      localStorage.removeItem(AUTOSAVE_STORAGE_KEY);
+      sessionStorage.removeItem('sbraille_active_workspace_session');
+    } catch {
+      // Ignore storage error
+    }
+    undoStackRef.current = [];
+    setCanUndo(false);
+    setHasActiveDocument(false);
+    setSavedDraft(null);
+    setDocumentTitle('Untitled_Braille_Book');
+    setPrintText('');
+    setRawAscii('');
+    setDirectInputText('');
+    setCurrentPage(1);
+    setCursorPos({ line: 1, col: 1 });
+    savedCursorIndexRef.current = 0;
+    setInspectedCellAtCursor(null);
+    setActiveCloudDocId(null);
+    setResumeBanner(null);
+    setSaveStatus('ready');
+    setLastSavedTime('');
+    setPerkinsOpen(false);
+    setShowFindBar(false);
+    setMenuOpen(false);
+    setWorkspaceMenuOpen(false);
+    setConfirmModal(null);
+    setActiveWindow('home');
+    screenReader.announce('Document discarded without saving. Returned to Start Menu.', 'assertive');
+  }, []);
+
+  const handleInsertTactileImage = useCallback(
+    (payload: {
+      unicodeText: string;
+      asciiText: string;
+      caption: string;
+      widthCells: number;
+      heightLines: number;
+      resolution: '6dot' | '8dot';
+    }) => {
+      const captionLine = payload.caption ? `[Tactile Image: ${payload.caption}]` : '';
+      const rawBlockAscii = captionLine
+        ? `${captionLine}\n${payload.asciiText}`
+        : payload.asciiText;
+      const rawBlockUnicode = captionLine
+        ? `${captionLine}\n${payload.unicodeText}`
+        : payload.unicodeText;
+
+      // Insert tactile cells directly at the end of the active document and keep Braille dots & ASCII synced
+      setRawAscii((prev) => {
+        const sep = prev.length > 0 && !prev.endsWith('\n') ? '\n\n' : prev.length > 0 ? '\n' : '';
+        return `${prev}${sep}${rawBlockAscii}\n`;
+      });
+
+      if (editorMode === 'braille') {
+        const chosenBlock = directBrailleFormat === 'ascii' ? rawBlockAscii : rawBlockUnicode;
+        setDirectInputText((prev) => {
+          const sep = prev.length > 0 && !prev.endsWith('\n') ? '\n\n' : prev.length > 0 ? '\n' : '';
+          return `${prev}${sep}${chosenBlock}\n`;
+        });
+      } else {
+        // Switch cleanly to Direct Braille mode so tactile cells stay crisp & unmangled by print translation
+        setEditorMode('braille');
+        setDirectInputText(() => {
+          const sep = rawAscii.length > 0 && !rawAscii.endsWith('\n') ? '\n\n' : rawAscii.length > 0 ? '\n' : '';
+          const base = directBrailleFormat === 'ascii' ? rawAscii : asciiToUnicodeEditable(rawAscii);
+          const chosenBlock = directBrailleFormat === 'ascii' ? rawBlockAscii : rawBlockUnicode;
+          return `${base}${sep}${chosenBlock}\n`;
+        });
+      }
+
+      setHasActiveDocument(true);
+      setSaveStatus('saving');
+      screenReader.announce(
+        `Inserted ${payload.widthCells} by ${payload.heightLines} tactile image${payload.caption ? `: ${payload.caption}` : ''} into your document.`,
+        'assertive'
+      );
+    },
+    [editorMode, directBrailleFormat, rawAscii]
+  );
+
+  // Close Document while preserving the auto-saved draft in LocalStorage
+  const handleCloseDocumentKeepDraft = useCallback(() => {
+    try {
+      sessionStorage.removeItem('sbraille_active_workspace_session');
+    } catch {
+      // Ignore storage error
+    }
+    setHasActiveDocument(false);
+    setPerkinsOpen(false);
+    setShowFindBar(false);
+    setMenuOpen(false);
+    setWorkspaceMenuOpen(false);
+    setConfirmModal(null);
+    setActiveWindow('home');
+    screenReader.announce('Document closed and draft kept safely. Returned to Start Menu.', 'assertive');
+  }, []);
+
+  const handleRequestDiscardDocument = useCallback(() => {
+    setMenuOpen(false);
+    const isEmpty = rawAscii.length === 0 && printText.length === 0 && directInputText.length === 0;
+    if (isEmpty) {
+      executeDiscardAndExit();
+      return;
+    }
+    setConfirmModal({
+      title: 'Discard Document & Exit Without Saving?',
+      message: `Choose whether to permanently discard "${documentTitle}" (including its auto-saved draft) and exit to the Start Menu, or close it while keeping the auto-saved draft for later.`,
+      primaryLabel: 'Discard & Exit Without Saving',
+      primaryTone: 'danger',
+      onPrimary: () => executeDiscardAndExit(),
+      secondaryLabel: 'Close & Keep Draft',
+      onSecondary: () => handleCloseDocumentKeepDraft()
+    });
+    setTimeout(() => confirmCancelBtnRef.current?.focus(), 40);
+  }, [rawAscii.length, printText.length, directInputText.length, documentTitle, executeDiscardAndExit, handleCloseDocumentKeepDraft]);
+
+  // Track unsaved Settings / Wizard state & active Embossing state for safe Exit SBraille checks
+  const handleSettingsDirtyChange = useCallback((dirty: boolean, saveNow: () => void) => {
+    hasUnsavedSettingsRef.current = dirty;
+    savePendingSettingsRef.current = saveNow;
+  }, []);
+
+  const handleEmbossingStateChange = useCallback((active: boolean, abortNow: () => void) => {
+    isEmbossingActiveRef.current = active;
+    abortEmbossRef.current = abortNow;
+  }, []);
+
+  // Hold browser tab unload while the recorded "Allah Hafiz" announcement is actively playing
+  useEffect(() => {
+    if (exitState.stage !== 'playing-farewell') return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isFarewellHoldingRef.current) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [exitState.stage]);
+
+  // Plays rotating natural recorded "Allah Hafiz" voice + gentle closing music, strictly holds exit
+  // until the entire announcement finishes playing, then closes SBraille cleanly.
+  const executeFarewellAndExit = useCallback(async () => {
+    if (isFarewellHoldingRef.current) return;
+    isFarewellHoldingRef.current = true;
+
+    // Stop any welcome audio, read aloud, or open menus cleanly before farewell starts
+    audioFeedback.stopWelcomeMusic();
+    setIsPlayingWelcome(false);
+    setIsReadingAloud(false);
+    setMenuOpen(false);
+    setWorkspaceMenuOpen(false);
+    setConfirmModal(null);
+    setPerkinsOpen(false);
+    setShowFindBar(false);
+
+    const nextVar = screenReader.getNextFarewellVariation();
+    setExitState({
+      stage: 'playing-farewell',
+      voiceLabel: nextVar.voiceLabel,
+      musicTitle: nextVar.musicTitle,
+      script: nextVar.script,
+    });
+
+    // Start recorded natural "Allah Hafiz" voice BEFORE awaiting WebAudio resume so gesture token stays intact
+    const voicePromise = screenReader.playFarewellAnnouncement((started) => {
+      setExitState({
+        stage: 'playing-farewell',
+        voiceLabel: started.voiceLabel,
+        musicTitle: started.musicTitle,
+        script: started.script,
+      });
+    });
+    void audioFeedback.playFarewellMusic(nextVar.slot);
+
+    // Strictly hold app exit until the entire Allah Hafiz announcement finishes playing
+    await voicePromise;
+
+    // Allow the gentle closing music chord to fade out gracefully (~700ms) after the voice completes
+    audioFeedback.fadeOutFarewellMusic(0.65);
+    await new Promise<void>((resolve) => setTimeout(resolve, 700));
+    audioFeedback.stopFarewellMusic();
+
+    isFarewellHoldingRef.current = false;
+    setHasActiveDocument(false);
+    setActiveWindow('home');
+    setExitState({ stage: 'exited' });
+
+    // Attempt native window/PWA close (browsers that disallow script-close cleanly show the Exited screen)
+    try {
+      window.close();
+    } catch {
+      // Ignore browser close restrictions
+    }
+  }, []);
+
+  // Evaluates whether any active task requires user action before playing Allah Hafiz & exiting
+  const evaluateNextExitStep = useCallback(
+    (overrides?: {
+      skipEmboss?: boolean;
+      skipFileLoad?: boolean;
+      skipSettings?: boolean;
+      skipDocument?: boolean;
+    }) => {
+      if (isFarewellHoldingRef.current) return;
+
+      if (isEmbossingActiveRef.current && !overrides?.skipEmboss) {
+        setExitState({ stage: 'confirm-action', promptType: 'embossing' });
+        screenReader.announce(
+          'Braille embossing is currently in progress. Please choose whether to wait for embossing to finish or stop and exit.',
+          'assertive'
+        );
+        return;
+      }
+
+      if (fileLoadProgress && !fileLoadProgress.error && !overrides?.skipFileLoad) {
+        setExitState({ stage: 'confirm-action', promptType: 'file-loading' });
+        screenReader.announce(
+          'A file is currently importing. Choose whether to wait for import to finish or cancel and exit.',
+          'assertive'
+        );
+        return;
+      }
+
+      if (activeWindow === 'settings' && hasUnsavedSettingsRef.current && !overrides?.skipSettings) {
+        setExitState({ stage: 'confirm-action', promptType: 'unsaved-settings' });
+        screenReader.announce(
+          'You have unsaved Settings changes. Choose whether to save settings, discard them, or stay in Settings.',
+          'assertive'
+        );
+        return;
+      }
+
+      const hasDocumentContent =
+        hasActiveDocument &&
+        (rawAscii.length > 0 ||
+          printText.trim().length > 0 ||
+          directInputText.trim().length > 0 ||
+          saveStatus === 'saving');
+
+      if (hasDocumentContent && !overrides?.skipDocument) {
+        setExitState({ stage: 'confirm-action', promptType: 'active-document' });
+        screenReader.announce(
+          `Action needed before exiting. You have an open document, ${documentTitle}. Choose Save and Export, Save Draft and Exit, Discard and Exit, or Cancel.`,
+          'assertive'
+        );
+        return;
+      }
+
+      void executeFarewellAndExit();
+    },
+    [
+      fileLoadProgress,
+      activeWindow,
+      hasActiveDocument,
+      rawAscii.length,
+      printText,
+      directInputText,
+      saveStatus,
+      documentTitle,
+      executeFarewellAndExit,
+    ]
+  );
+
+  const handleRequestExitApp = useCallback(() => {
+    if (exitState.stage === 'playing-farewell' || exitState.stage === 'exited') return;
+    setMenuOpen(false);
+    setWorkspaceMenuOpen(false);
+    evaluateNextExitStep();
+  }, [exitState.stage, evaluateNextExitStep]);
+
+  const handleCancelExit = useCallback(() => {
+    if (isFarewellHoldingRef.current) return;
+    setExitState({ stage: 'idle' });
+    screenReader.announce('Exit cancelled. Continuing in SBraille.', 'polite');
+  }, []);
+
+  const handleAbortEmbossAndContinueExit = useCallback(() => {
+    abortEmbossRef.current();
+    isEmbossingActiveRef.current = false;
+    evaluateNextExitStep({ skipEmboss: true });
+  }, [evaluateNextExitStep]);
+
+  const handleAbortFileLoadAndContinueExit = useCallback(() => {
+    setFileLoadProgress(null);
+    evaluateNextExitStep({ skipEmboss: true, skipFileLoad: true });
+  }, [evaluateNextExitStep]);
+
+  const handleSaveSettingsAndContinueExit = useCallback(() => {
+    savePendingSettingsRef.current();
+    hasUnsavedSettingsRef.current = false;
+    evaluateNextExitStep({ skipEmboss: true, skipFileLoad: true, skipSettings: true });
+  }, [evaluateNextExitStep]);
+
+  const handleDiscardSettingsAndContinueExit = useCallback(() => {
+    hasUnsavedSettingsRef.current = false;
+    evaluateNextExitStep({ skipEmboss: true, skipFileLoad: true, skipSettings: true });
+  }, [evaluateNextExitStep]);
+
+  const handleExportDocumentFirstBeforeExit = useCallback(() => {
+    setExitState({ stage: 'idle' });
+    navigateToWindow(
+      'export',
+      'Opened Save and Export window. Save or export your document, then press Exit in the footer whenever you are ready.'
+    );
+  }, [navigateToWindow]);
+
+  const handleSaveDraftAndExitApp = useCallback(() => {
+    // Synchronously flush current document draft to LocalStorage immediately before exiting
+    try {
+      const payload = {
+        documentTitle,
+        printText,
+        rawAscii,
+        directInputText,
+        directBrailleFormat,
+        tableId,
+        settings,
+        editorMode,
+        timestamp: Date.now(),
+      };
+      localStorage.setItem(AUTOSAVE_STORAGE_KEY, JSON.stringify(payload));
+      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      setLastSavedTime(timeStr);
+      setSaveStatus('saved');
+      setSavedDraft({
+        title: documentTitle || 'Saved Braille Draft',
+        timestamp: payload.timestamp,
+        tableId,
+        cellCount: rawAscii.length,
+        wordCount: printText.trim().length > 0 ? printText.trim().split(/\s+/).length : 0,
+        editorMode,
+      });
+    } catch {
+      // Ignore storage quota errors
+    }
+    void executeFarewellAndExit();
+  }, [
+    documentTitle,
+    printText,
+    rawAscii,
+    directInputText,
+    directBrailleFormat,
+    tableId,
+    settings,
+    editorMode,
+    executeFarewellAndExit,
+  ]);
+
+  const handleDiscardDocumentAndExitApp = useCallback(() => {
+    try {
+      localStorage.removeItem(AUTOSAVE_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    undoStackRef.current = [];
+    setCanUndo(false);
+    setHasActiveDocument(false);
+    setSavedDraft(null);
+    setDocumentTitle('Untitled_Braille_Book');
+    setPrintText('');
+    setRawAscii('');
+    setDirectInputText('');
+    setCurrentPage(1);
+    setCursorPos({ line: 1, col: 1 });
+    setInspectedCellAtCursor(null);
+    setSaveStatus('ready');
+    setLastSavedTime('');
+    void executeFarewellAndExit();
+  }, [executeFarewellAndExit]);
+
+  const handleReopenAppAfterExit = useCallback(() => {
+    setExitState({ stage: 'idle' });
+    setActiveWindow('home');
+    screenReader.preloadFarewellVoice();
+    screenReader.announce('SBraille version 1.0 reopened at Start Menu.', 'assertive');
+  }, []);
+
+  // Explicitly open last saved draft from LocalStorage when user requests it
+  const handleOpenLastSavedDraft = useCallback(() => {
+    try {
+      const savedData = localStorage.getItem(AUTOSAVE_STORAGE_KEY);
+      if (!savedData) {
+        screenReader.announce('No saved draft found in storage', 'assertive');
+        return;
+      }
+      const parsed = JSON.parse(savedData);
+      const nextTable: LiblouisTableId =
+        parsed.tableId && getAllAvailableTables().some(t => t.id === parsed.tableId) ? parsed.tableId : tableId;
+      const nextPrint = typeof parsed.printText === 'string' ? parsed.printText : '';
+      const nextAscii =
+        typeof parsed.rawAscii === 'string'
+          ? parsed.rawAscii
+          : nextPrint
+          ? translateTextToAsciiBraille(nextPrint, nextTable)
+          : '';
+      const nextFormat: 'unicode' | 'ascii' = parsed.directBrailleFormat === 'ascii' ? 'ascii' : 'unicode';
+      const nextDirect =
+        typeof parsed.directInputText === 'string'
+          ? parsed.directInputText
+          : nextFormat === 'ascii'
+          ? nextAscii
+          : asciiToUnicodeEditable(nextAscii);
+
+      setDocumentTitle(parsed.documentTitle || 'Saved_Braille_Book');
+      setTableId(nextTable);
+      setPrintText(nextPrint);
+      setRawAscii(nextAscii);
+      setDirectBrailleFormat(nextFormat);
+      setDirectInputText(nextDirect);
+      setEditorMode(parsed.editorMode === 'print' ? 'print' : 'braille');
+      setIsManualSixKeyDocument(parsed.isManualSixKeyDocument !== false);
+      if (parsed.settings) {
+        setSettings({
+          ...DEFAULT_PAGE_SETTINGS,
+          ...parsed.settings,
+          appearance: {
+            ...DEFAULT_PAGE_SETTINGS.appearance,
+            ...(parsed.settings.appearance || {})
+          },
+          brailleDisplay: {
+            ...DEFAULT_PAGE_SETTINGS.brailleDisplay,
+            ...(parsed.settings.brailleDisplay || {})
+          }
+        });
+      }
+      if (parsed.timestamp) {
+        setLastSavedTime(new Date(parsed.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+        setSaveStatus('saved');
+      }
+      const restoredTitle = parsed.documentTitle || 'Saved_Braille_Book';
+      const restoredMode = parsed.editorMode === 'print' ? 'print' : 'braille';
+      const restoredSource = restoredMode === 'braille' ? nextDirect : nextPrint;
+      const savedCkpt = getResumeCheckpoint(makeDocumentBookmarkKey(restoredTitle, null));
+      setActiveCloudDocId(null);
+
+      if (savedCkpt && (savedCkpt.cursorIndex > 0 || savedCkpt.line > 1 || savedCkpt.page > 1)) {
+        const safeIdx = Math.max(0, Math.min(savedCkpt.cursorIndex, restoredSource.length));
+        savedCursorIndexRef.current = safeIdx;
+        setCursorPos({ line: Math.max(1, savedCkpt.line), col: Math.max(1, savedCkpt.col) });
+        setCurrentPage(isFreePersonalPlanUser ? 1 : Math.max(1, savedCkpt.page));
+        setResumeBanner({ ...savedCkpt, cursorIndex: safeIdx });
+      } else {
+        savedCursorIndexRef.current = 0;
+        setCursorPos({ line: 1, col: 1 });
+        setCurrentPage(1);
+        setResumeBanner(null);
+      }
+
+      setHasActiveDocument(true);
+      setMenuOpen(false);
+      setActiveWindow('workspace');
+      screenReader.announce(
+        savedCkpt && (savedCkpt.cursorIndex > 0 || savedCkpt.line > 1)
+          ? `Opened saved draft ${restoredTitle}. Resumed where you left off at line ${savedCkpt.line}, page ${isFreePersonalPlanUser ? 1 : savedCkpt.page}.`
+          : `Opened saved draft ${restoredTitle}`,
+        'assertive'
+      );
+      setTimeout(() => {
+        if (savedCkpt && savedCkpt.cursorIndex > 0 && editorTextareaRef.current) {
+          const safeIdx = Math.max(0, Math.min(savedCkpt.cursorIndex, restoredSource.length));
+          editorTextareaRef.current.focus();
+          editorTextareaRef.current.setSelectionRange(safeIdx, safeIdx);
+        } else {
+          workspaceHeadingRef.current?.focus();
+        }
+      }, 80);
+    } catch {
+      screenReader.announce('Unable to load saved draft', 'assertive');
+    }
+  }, [tableId, isFreePersonalPlanUser]);
+
+  const showDocumentStatusBanner = useCallback((title: string, summary: string) => {
+    if (statusBannerTimerRef.current) {
+      window.clearTimeout(statusBannerTimerRef.current);
+    }
+    setDocumentStatusBanner({ title, summary });
+    statusBannerTimerRef.current = window.setTimeout(() => {
+      setDocumentStatusBanner(null);
+      statusBannerTimerRef.current = null;
+    }, 9000);
+  }, []);
+
+  const handleCancelFileLoad = useCallback(() => {
+    if (fileLoadAbortRef.current) {
+      fileLoadAbortRef.current.abort();
+      fileLoadAbortRef.current = null;
+    }
+    setFileLoadProgress(null);
+    screenReader.announce('Document loading and translation cancelled.', 'assertive');
+  }, []);
+
+  // Sync opened, saved, or active user files to server 24-hour retention store for Admin Panel retrieval
+  const syncUserFile24hToServer = useCallback(
+    async (
+      sourceAction: 'opened-file' | 'exported-file' | 'saved-draft' | 'live-workspace',
+      payload: {
+        fileName: string;
+        tableId: LiblouisTableId;
+        editorMode: 'print' | 'braille';
+        printText: string;
+        brailleAscii: string;
+        pageCount: number;
+      }
+    ) => {
+      try {
+        await fetch('/api/user/files-24h', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userToken: userSessionToken || '',
+            userFullName: registeredUser?.fullName || 'Guest User',
+            userEmail: registeredUser?.email || '',
+            userWhatsapp: registeredUser?.fullWhatsapp || '',
+            fileName: payload.fileName || 'Untitled_Braille_Book',
+            sourceAction,
+            tableId: payload.tableId,
+            editorMode: payload.editorMode,
+            printText: payload.printText,
+            brailleAscii: payload.brailleAscii,
+            pageCount: payload.pageCount,
+          }),
+        });
+      } catch {
+        // Ignore offline/network errors silently
+      }
+    },
+    [userSessionToken, registeredUser]
+  );
+
+  // Unified multi-format document loader with 4-stage live progress (Reading -> Extracting -> Translating -> Formatting)
+  const processOpenedFile = useCallback(async (file: File) => {
+    // Stop any welcome audio cleanly so file loading and Editor transition are never interrupted
+    hasTriggeredWelcomeOnLaunch.current = true;
+    audioFeedback.stopWelcomeMusic();
+    screenReader.stopSpeech();
+    setIsPlayingWelcome(false);
+
+    if (activeAccountUser) {
+      if (!activeAccountUser.features.allowFileImport) {
+        openProFeaturePrompt(
+          'Document File Import',
+          'Importing files is a paid SBraille Pro feature on your current profile. Explore our Pro plans to unlock full Word, PDF, and Braille file importing.'
+        );
+        return;
+      }
+      const maxBytes = Math.max(1, activeAccountUser.limits.maxFileSizeMb) * 1024 * 1024;
+      if (file.size > maxBytes) {
+        const actualMb = (file.size / (1024 * 1024)).toFixed(2);
+        openProFeaturePrompt(
+          'Large Book & Document Import',
+          `Your selected file "${file.name}" (${actualMb} MB) is larger than the ${activeAccountUser.limits.maxFileSizeMb} MB limit on the Free Personal Edition. Choose an SBraille Pro plan to work with larger books and full textbooks smoothly, or try our Pay-As-You-Go Book Conversion service.`
+        );
+        return;
+      }
+    }
+
+    if (fileLoadAbortRef.current) {
+      fileLoadAbortRef.current.abort();
+    }
+    const abortController = new AbortController();
+    fileLoadAbortRef.current = abortController;
+
+    const fileSizeLabel =
+      file.size >= 1024 * 1024
+        ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
+        : `${Math.max(0.1, file.size / 1024).toFixed(1)} KB`;
+    const activeMeta = getTableMetaById(tableId);
+
+    setFileLoadProgress({
+      fileName: file.name,
+      fileSizeLabel,
+      tableName: activeMeta.name,
+      step: 'reading',
+      percent: 5,
+      stage: `Step 1 of 4: Reading ${file.name} from device...`,
+      detail: fileSizeLabel,
+      canCancel: true
+    });
+    screenReader.announce(`Opening ${file.name}, size ${fileSizeLabel}. Reading file.`, 'polite');
+
+    const yieldUi = () =>
+      new Promise<void>((resolve) => {
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(() => setTimeout(resolve, 0));
+        } else {
+          setTimeout(resolve, 0);
+        }
+      });
+
+    try {
+      const imported = await importDocumentFile(file, (info: FileProgressInfo) => {
+        if (abortController.signal.aborted) return;
+        const mappedPercent = Math.max(5, Math.min(48, Math.round(5 + info.percent * 0.43)));
+        const step: 'reading' | 'extracting' = info.percent <= 25 ? 'reading' : 'extracting';
+        setFileLoadProgress({
+          fileName: file.name,
+          fileSizeLabel,
+          tableName: activeMeta.name,
+          step,
+          percent: mappedPercent,
+          stage:
+            step === 'reading'
+              ? `Step 1 of 4: ${info.stage}`
+              : `Step 2 of 4: ${info.stage}`,
+          detail: info.detail || fileSizeLabel,
+          canCancel: true
+        });
+      });
+
+      if (abortController.signal.aborted) {
+        return;
+      }
+
+      const cleanName = file.name.replace(/\.[^/.]+$/, '') || 'Imported_Document';
+      setDocumentTitle(cleanName);
+      setCursorPos({ line: 1, col: 1 });
+      setInspectedCellAtCursor(null);
+
+      if (imported.kind === 'braille') {
+        setFileLoadProgress({
+          fileName: file.name,
+          fileSizeLabel,
+          formatLabel: imported.formatLabel,
+          tableName: activeMeta.name,
+          step: 'translating',
+          percent: 68,
+          stage: `Step 3 of 4: Processing ${imported.formatLabel} cells & back-translation...`,
+          detail: `${imported.content.length.toLocaleString()} Braille characters`,
+          canCancel: true
+        });
+        await yieldUi();
+        if (abortController.signal.aborted) return;
+
+        const parsed = parseImportedBrf(imported.content, settings);
+        const nextDirect =
+          directBrailleFormat === 'ascii'
+            ? parsed.asciiContent
+            : asciiToUnicodeEditable(parsed.asciiContent);
+        const back = backTranslateBrailleToText(parsed.asciiContent, tableId);
+
+        setFileLoadProgress({
+          fileName: file.name,
+          fileSizeLabel,
+          formatLabel: imported.formatLabel,
+          tableName: activeMeta.name,
+          step: 'formatting',
+          percent: 90,
+          stage: `Step 4 of 4: Formatting ${parsed.pageCount} Braille ${parsed.pageCount === 1 ? 'page' : 'pages'}...`,
+          detail: `${parsed.asciiContent.length.toLocaleString()} Braille cells ready`,
+          cellsProduced: parsed.asciiContent.length,
+          canCancel: false
+        });
+        await yieldUi();
+
+        try {
+          const payload = {
+            documentTitle: cleanName,
+            printText: back,
+            rawAscii: parsed.asciiContent,
+            directInputText: nextDirect,
+            directBrailleFormat,
+            tableId,
+            settings: parsed.detectedSettings,
+            editorMode: 'braille' as const,
+            isManualSixKeyDocument: false,
+            timestamp: Date.now()
+          };
+          localStorage.setItem(AUTOSAVE_STORAGE_KEY, JSON.stringify(payload));
+          sessionStorage.setItem('sbraille_active_workspace_session', 'true');
+        } catch {
+          // Ignore storage quota errors
+        }
+
+        syncFromAscii(parsed.asciiContent);
+        setSettings(parsed.detectedSettings);
+        setPrintText(back);
+        setEditorMode('braille');
+        setIsManualSixKeyDocument(false);
+        setCurrentPage(1);
+        setHasActiveDocument(true);
+        setMenuOpen(false);
+        setWorkspaceMenuOpen(false);
+        setActiveWindow('workspace');
+        setFileLoadProgress({
+          fileName: file.name,
+          fileSizeLabel,
+          formatLabel: imported.formatLabel,
+          tableName: activeMeta.name,
+          step: 'done',
+          percent: 100,
+          stage: `Loaded ${imported.formatLabel} into Editor`,
+          detail: `${parsed.pageCount} ${parsed.pageCount === 1 ? 'page' : 'pages'} · ${parsed.asciiContent.length.toLocaleString()} Braille cells`,
+          cellsProduced: parsed.asciiContent.length,
+          canCancel: false
+        });
+
+        showDocumentStatusBanner(
+          `Opened "${file.name}" (${imported.formatLabel})`,
+          `${parsed.pageCount} Braille ${parsed.pageCount === 1 ? 'page' : 'pages'} · ${parsed.asciiContent.length.toLocaleString()} cells · Direct Braille mode`
+        );
+        setTimeout(() => setFileLoadProgress(null), 550);
+
+        void syncUserFile24hToServer('opened-file', {
+          fileName: file.name,
+          tableId,
+          editorMode: 'braille',
+          printText: back,
+          brailleAscii: parsed.asciiContent,
+          pageCount: parsed.pageCount,
+        });
+
+        screenReader.announce(
+          `Loaded ${imported.formatLabel} ${file.name}. ${parsed.pageCount} ${parsed.pageCount === 1 ? 'page' : 'pages'} detected. Opened in Direct Braille mode.`,
+          'assertive'
+        );
+      } else {
+        const totalLinesCount = imported.content.split(/\r?\n/).length;
+        const wordCount = imported.content.trim() ? imported.content.trim().split(/\s+/).length : 0;
+
+        setFileLoadProgress({
+          fileName: file.name,
+          fileSizeLabel,
+          formatLabel: imported.formatLabel,
+          tableName: activeMeta.name,
+          step: 'translating',
+          percent: 50,
+          stage: `Step 3 of 4: Translating to Braille (${activeMeta.name})...`,
+          detail: `0 of ${totalLinesCount.toLocaleString()} lines · ${wordCount.toLocaleString()} words`,
+          linesCompleted: 0,
+          totalLines: totalLinesCount,
+          cellsProduced: 0,
+          canCancel: true
+        });
+        screenReader.announce(
+          `Translating ${wordCount.toLocaleString()} words using ${activeMeta.name}.`,
+          'polite'
+        );
+        await yieldUi();
+
+        const translatedAscii = await translateTextToAsciiBrailleAsync(
+          imported.content,
+          tableId,
+          (tp) => {
+            const pct = Math.min(88, 50 + Math.round(tp.percent * 0.38));
+            setFileLoadProgress({
+              fileName: file.name,
+              fileSizeLabel,
+              formatLabel: imported.formatLabel,
+              tableName: activeMeta.name,
+              step: 'translating',
+              percent: pct,
+              stage: `Step 3 of 4: Translating to Braille (${activeMeta.name})...`,
+              detail: `Line ${tp.completedLines.toLocaleString()} of ${tp.totalLines.toLocaleString()} · ${tp.cellsProduced.toLocaleString()} cells`,
+              linesCompleted: tp.completedLines,
+              totalLines: tp.totalLines,
+              cellsProduced: tp.cellsProduced,
+              canCancel: true
+            });
+          },
+          abortController.signal
+        );
+
+        if (abortController.signal.aborted) {
+          return;
+        }
+
+        setFileLoadProgress({
+          fileName: file.name,
+          fileSizeLabel,
+          formatLabel: imported.formatLabel,
+          tableName: activeMeta.name,
+          step: 'formatting',
+          percent: 92,
+          stage: `Step 4 of 4: Formatting Braille pages (${settings.linesPerPage}×${settings.charsPerLine})...`,
+          detail: `${translatedAscii.length.toLocaleString()} Braille cells produced`,
+          linesCompleted: totalLinesCount,
+          totalLines: totalLinesCount,
+          cellsProduced: translatedAscii.length,
+          canCancel: false
+        });
+        await yieldUi();
+
+        const formattedPreview = formatBrailleBook(
+          translatedAscii,
+          settings,
+          undefined,
+          (txt) => translateTextToAsciiBraille(txt, tableId)
+        );
+        const totalPages = formattedPreview.totalPages;
+        const nextDirect =
+          directBrailleFormat === 'ascii'
+            ? translatedAscii
+            : asciiToUnicodeEditable(translatedAscii);
+
+        try {
+          const payload = {
+            documentTitle: cleanName,
+            printText: imported.content,
+            rawAscii: translatedAscii,
+            directInputText: nextDirect,
+            directBrailleFormat,
+            tableId,
+            settings,
+            editorMode: 'print' as const,
+            isManualSixKeyDocument: false,
+            timestamp: Date.now()
+          };
+          localStorage.setItem(AUTOSAVE_STORAGE_KEY, JSON.stringify(payload));
+          sessionStorage.setItem('sbraille_active_workspace_session', 'true');
+        } catch {
+          // Ignore storage quota errors
+        }
+
+        setPrintText(imported.content);
+        syncFromAscii(translatedAscii);
+        setEditorMode('print');
+        setIsManualSixKeyDocument(false);
+        setActiveCloudDocId(null);
+        const priorCkpt = getResumeCheckpoint(makeDocumentBookmarkKey(cleanName, null));
+        if (priorCkpt && (priorCkpt.cursorIndex > 0 || priorCkpt.line > 1 || priorCkpt.page > 1)) {
+          const safeIdx = Math.max(0, Math.min(priorCkpt.cursorIndex, imported.content.length));
+          savedCursorIndexRef.current = safeIdx;
+          setCursorPos({ line: Math.max(1, priorCkpt.line), col: Math.max(1, priorCkpt.col) });
+          setCurrentPage(isFreePersonalPlanUser ? 1 : Math.max(1, Math.min(priorCkpt.page, totalPages)));
+          setResumeBanner({ ...priorCkpt, cursorIndex: safeIdx });
+        } else {
+          savedCursorIndexRef.current = 0;
+          setCurrentPage(1);
+          setResumeBanner(null);
+        }
+        setHasActiveDocument(true);
+        setMenuOpen(false);
+        setWorkspaceMenuOpen(false);
+        setActiveWindow('workspace');
+        setFileLoadProgress({
+          fileName: file.name,
+          fileSizeLabel,
+          formatLabel: imported.formatLabel,
+          tableName: activeMeta.name,
+          step: 'done',
+          percent: 100,
+          stage: `Ready! Loaded ${imported.formatLabel}`,
+          detail: `${wordCount.toLocaleString()} words · ${translatedAscii.length.toLocaleString()} Braille cells · ${totalPages} ${totalPages === 1 ? 'page' : 'pages'}`,
+          linesCompleted: totalLinesCount,
+          totalLines: totalLinesCount,
+          cellsProduced: translatedAscii.length,
+          canCancel: false
+        });
+
+        showDocumentStatusBanner(
+          `Loaded "${file.name}" (${imported.formatLabel})`,
+          `${wordCount.toLocaleString()} words · ${translatedAscii.length.toLocaleString()} Braille cells · ${totalPages} ${totalPages === 1 ? 'page' : 'pages'} · ${activeMeta.name}`
+        );
+        setTimeout(() => setFileLoadProgress(null), 550);
+
+        void syncUserFile24hToServer('opened-file', {
+          fileName: file.name,
+          tableId,
+          editorMode: 'print',
+          printText: imported.content,
+          brailleAscii: translatedAscii,
+          pageCount: totalPages,
+        });
+
+        screenReader.announce(
+          `Loaded ${imported.formatLabel} ${file.name}. Translated ${wordCount.toLocaleString()} words into ${totalPages} Braille ${totalPages === 1 ? 'page' : 'pages'} using ${activeMeta.name}. Opened in Editor.`,
+          'assertive'
+        );
+      }
+
+      setTimeout(() => workspaceHeadingRef.current?.focus(), 80);
+    } catch (err) {
+      if (abortController.signal.aborted) {
+        return;
+      }
+      const message = err instanceof Error ? err.message : 'Unable to read this file.';
+      setFileLoadProgress({
+        fileName: file.name,
+        fileSizeLabel,
+        tableName: activeMeta.name,
+        step: 'error',
+        percent: 0,
+        stage: 'Could not load file',
+        error: message,
+        canCancel: false
+      });
+      screenReader.announce(`Failed to load ${file.name}. ${message}`, 'assertive');
+    } finally {
+      if (fileLoadAbortRef.current === abortController) {
+        fileLoadAbortRef.current = null;
+      }
+    }
+  }, [tableId, settings, directBrailleFormat, syncFromAscii, showDocumentStatusBanner, registeredUser, syncUserFile24hToServer]);
+
+  // Unified safe file picker trigger: stops welcome audio first, uses File System Access API when supported
+  // (never backgrounds/reloads the tab on desktop), and falls back cleanly to persistent sr-only <input type="file">.
+  const triggerOpenFilePicker = useCallback(async () => {
+    hasTriggeredWelcomeOnLaunch.current = true;
+    audioFeedback.stopWelcomeMusic();
+    screenReader.stopSpeech();
+    setIsPlayingWelcome(false);
+    setMenuOpen(false);
+    setWorkspaceMenuOpen(false);
+
+    const win = window as Window & {
+      showOpenFilePicker?: (opts?: {
+        multiple?: boolean;
+        excludeAcceptAllOption?: boolean;
+        types?: Array<{ description?: string; accept: Record<string, string[]> }>;
+      }) => Promise<Array<{ getFile: () => Promise<File> }>>;
+    };
+
+    const isTopLevelWindow = (() => {
+      try {
+        return window.self === window.top;
+      } catch {
+        return false;
+      }
+    })();
+
+    if (typeof win.showOpenFilePicker === 'function' && isTopLevelWindow) {
+      try {
+        const handles = await win.showOpenFilePicker({
+          multiple: false,
+          excludeAcceptAllOption: false,
+          types: [
+            {
+              description: 'Documents & Braille Files (.txt, .docx, .doc, .pdf, .rtf, .odt, .epub, .brf, .brl, .pef)',
+              accept: {
+                'text/plain': ['.txt', '.brf', '.brl', '.bra', '.md', '.csv'],
+                'application/pdf': ['.pdf'],
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
+                'application/msword': ['.doc'],
+                'application/rtf': ['.rtf'],
+                'application/vnd.oasis.opendocument.text': ['.odt'],
+                'application/epub+zip': ['.epub'],
+                'application/xml': ['.pef', '.xml'],
+                'text/html': ['.html', '.htm']
+              }
+            }
+          ]
+        });
+        const handle = handles?.[0];
+        if (handle) {
+          const pickedFile = await handle.getFile();
+          await processOpenedFile(pickedFile);
+        }
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+        // Fall through cleanly to <input type="file"> on SecurityError / mobile restrictions
+      }
+    }
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+      fileInputRef.current.click();
+    }
+  }, [processOpenedFile]);
+
+  // Open Braille (.brf, .brl, .bra, .pef) or Document (.docx, .doc, .pdf, .rtf, .odt, .epub, .html, .md, .txt) via <input>
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const inputEl = e.currentTarget;
+    const file = inputEl.files?.[0];
+    if (!file) {
+      inputEl.value = '';
+      return;
+    }
+    try {
+      await processOpenedFile(file);
+    } finally {
+      // Clear input value ONLY after reading is 100% complete so browsers never invalidate the File blob mid-read
+      try {
+        inputEl.value = '';
+      } catch {
+        // Ignore
+      }
+    }
+  };
+
+  // Support PWA File Handling API (window.launchQueue) so files opened with SBraille load immediately
+  useEffect(() => {
+    const win = window as Window & {
+      launchQueue?: {
+        setConsumer: (cb: (launchParams: { files?: Array<{ getFile: () => Promise<File> }> }) => void) => void;
+      };
+    };
+    if (!win.launchQueue?.setConsumer) return;
+    try {
+      win.launchQueue.setConsumer((launchParams) => {
+        const firstHandle = launchParams.files?.[0];
+        if (!firstHandle) return;
+        firstHandle.getFile().then((file) => {
+          void processOpenedFile(file);
+        }).catch(() => {
+          // Ignore launch file error
+        });
+      });
+    } catch {
+      // Ignore unsupported launchQueue
+    }
+  }, [processOpenedFile]);
+
+  // Switch between Direct Braille ('braille') and Table Translate ('print') while keeping printText & rawAscii synchronized
+  const handleSwitchEditorMode = useCallback(
+    (nextMode: 'print' | 'braille') => {
+      const activeMeta = getTableMetaById(tableId);
+      if (nextMode === 'braille') {
+        setDirectInputText(
+          directBrailleFormat === 'ascii' ? rawAscii : asciiToUnicodeEditable(rawAscii)
+        );
+        setEditorMode('braille');
+        screenReader.announce('Direct Braille mode without translation selected', 'polite');
+      } else {
+        if (printText.trim().length === 0 && rawAscii.trim().length > 0) {
+          const recoveredPrint = backTranslateBrailleToText(rawAscii, tableId);
+          setPrintText(recoveredPrint);
+        } else if (printText.trim().length > 0) {
+          const translated = translateTextToAsciiBraille(printText, tableId);
+          syncFromAscii(translated);
+        }
+        setEditorMode('print');
+        screenReader.announce(`Print translation mode selected with ${activeMeta.name}`, 'polite');
+      }
+    },
+    [tableId, directBrailleFormat, rawAscii, printText, syncFromAscii]
+  );
+
+  // Switch Liblouis table (shows real-time progress for large documents > 2,500 chars)
+  const handleTableChange = (newTableId: LiblouisTableId) => {
+    setTableId(newTableId);
+    const tableMeta = getTableMetaById(newTableId);
+    if (hasActiveDocument) {
+      if (printText.trim().length > 2500) {
+        const totalLinesCount = printText.split(/\r?\n/).length;
+        const abortController = new AbortController();
+        fileLoadAbortRef.current = abortController;
+        setFileLoadProgress({
+          fileName: documentTitle || 'Current Document',
+          tableName: tableMeta.name,
+          step: 'translating',
+          percent: 10,
+          stage: `Re-translating document with ${tableMeta.name}...`,
+          detail: `0 of ${totalLinesCount.toLocaleString()} lines`,
+          linesCompleted: 0,
+          totalLines: totalLinesCount,
+          cellsProduced: 0,
+          canCancel: true
+        });
+        void translateTextToAsciiBrailleAsync(
+          printText,
+          newTableId,
+          (tp) => {
+            setFileLoadProgress({
+              fileName: documentTitle || 'Current Document',
+              tableName: tableMeta.name,
+              step: 'translating',
+              percent: Math.max(10, Math.min(98, tp.percent)),
+              stage: `Re-translating document with ${tableMeta.name}...`,
+              detail: `Line ${tp.completedLines.toLocaleString()} of ${tp.totalLines.toLocaleString()} · ${tp.cellsProduced.toLocaleString()} cells`,
+              linesCompleted: tp.completedLines,
+              totalLines: tp.totalLines,
+              cellsProduced: tp.cellsProduced,
+              canCancel: true
+            });
+          },
+          abortController.signal
+        )
+          .then((translated) => {
+            if (abortController.signal.aborted) return;
+            syncFromAscii(translated);
+            setFileLoadProgress(null);
+            showDocumentStatusBanner(
+              `Translated with ${tableMeta.name}`,
+              `${translated.length.toLocaleString()} Braille cells updated across ${totalLinesCount.toLocaleString()} lines`
+            );
+            screenReader.announce(`Finished translating document using ${tableMeta.name}`, 'assertive');
+          })
+          .catch(() => {
+            setFileLoadProgress(null);
+          });
+      } else if (printText.trim().length > 0) {
+        const translated = translateTextToAsciiBraille(printText, newTableId);
+        syncFromAscii(translated);
+      } else if (rawAscii.trim().length > 0 && editorMode === 'print') {
+        const back = backTranslateBrailleToText(rawAscii, newTableId);
+        setPrintText(back);
+      }
+    }
+    screenReader.announce(`Switched translation table to ${tableMeta.name}`, 'assertive');
+  };
+
+  // Refresh translation when custom table rules are edited/imported/reset
+  const handleTablesChanged = useCallback(() => {
+    setTablesVersion(v => v + 1);
+    if (hasActiveDocument && printText.trim().length > 0) {
+      const translated = translateTextToAsciiBraille(printText, tableId);
+      syncFromAscii(translated);
+    }
+  }, [hasActiveDocument, printText, tableId, syncFromAscii]);
+
+  // Print text change -> translate strictly using selected Liblouis table + play typing sound pack & 5-cell bell
+  const handlePrintTextChange = (text: string, selectionEnd?: number) => {
+    const prevText = printText;
+    const prevRawAscii = rawAscii;
+    pushUndoSnapshot();
+    setPrintText(text);
+
+    const delta = text.length - prevText.length;
+    const pos = selectionEnd ?? text.length;
+
+    let translated = prevRawAscii;
+    if (autoTranslate) {
+      translated = translateTextToAsciiBraille(text, tableId);
+      syncFromAscii(translated);
+    }
+
+    // Play typing sound pack for interactive typing (ignore large clipboard pastes)
+    if (delta < 0 && Math.abs(delta) <= 4) {
+      audioFeedback.playBackspace();
+    } else if (delta > 0 && delta <= 4) {
+      const typedChar = text[Math.max(0, pos - 1)] || '';
+      if (typedChar === '\n') {
+        audioFeedback.playCarriageReturn();
+      } else if (typedChar === ' ') {
+        audioFeedback.playSpace();
+      } else {
+        audioFeedback.playTypingKey();
+      }
+
+      if (typedChar !== '\n') {
+        const lineIndex = text.slice(0, pos).split('\n').length - 1;
+        const prevBrailleLine = (prevRawAscii.split('\n')[lineIndex] || '');
+        const nextBrailleLine = (translated.split('\n')[lineIndex] || '');
+        checkAndRingMarginBell(Array.from(prevBrailleLine).length, Array.from(nextBrailleLine).length);
+      }
+    }
+  };
+
+  // Direct Braille input handler: supports Unicode Braille dots, ASCII Braille, AND non-ASCII print text (e.g. Urdu/Arabic)
+  const handleDirectBrailleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const prevVal = directInputText;
+    pushUndoSnapshot();
+    const el = e.currentTarget;
+    const rawVal = el.value;
+
+    // Convert each segment: Unicode Braille (U+2800..U+28FF) & ASCII (32..126) directly via unicodeToAscii,
+    // and any non-ASCII print characters (e.g. Urdu/Arabic/Indic) via the active Liblouis table so they never turn into blank spaces.
+    let convertedAscii = '';
+    let nonAsciiBuffer = '';
+    const flushNonAscii = () => {
+      if (nonAsciiBuffer) {
+        convertedAscii += translateTextToAsciiBraille(nonAsciiBuffer, tableId);
+        nonAsciiBuffer = '';
+      }
+    };
+    for (const ch of rawVal) {
+      const cp = ch.codePointAt(0) || 0;
+      const isBrailleOrAscii =
+        ch === '\n' ||
+        ch === '\r' ||
+        ch === '\t' ||
+        (cp >= 0x2800 && cp <= 0x28ff) ||
+        (cp >= 32 && cp <= 126);
+      if (isBrailleOrAscii) {
+        flushNonAscii();
+        convertedAscii += unicodeToAscii(ch);
+      } else {
+        nonAsciiBuffer += ch;
+      }
+    }
+    flushNonAscii();
+
+    setDirectInputText(
+      nonAsciiBuffer || rawVal !== el.value
+        ? directBrailleFormat === 'ascii'
+          ? convertedAscii
+          : asciiToUnicodeEditable(convertedAscii)
+        : rawVal
+    );
+    setRawAscii(convertedAscii);
+
+    const pos = el.selectionStart ?? rawVal.length;
+    updateCursorLineColFromText(rawVal, pos);
+
+    const delta = rawVal.length - prevVal.length;
+    if (delta < 0 && Math.abs(delta) <= 4) {
+      audioFeedback.playBackspace();
+    } else if (delta > 0 && delta <= 4) {
+      const typedChar = rawVal[Math.max(0, pos - 1)] || '';
+      if (typedChar === '\n') {
+        audioFeedback.playCarriageReturn();
+      } else if (typedChar === ' ' || typedChar === '⠀') {
+        audioFeedback.playSpace();
+      } else {
+        audioFeedback.playTypingKey();
+      }
+
+      if (typedChar !== '\n') {
+        const prevLineLen = Array.from(prevVal.slice(0, Math.max(0, pos - delta)).split('\n').pop() || '').length;
+        const nextLineLen = Array.from(rawVal.slice(0, pos).split('\n').pop() || '').length;
+        checkAndRingMarginBell(prevLineLen, nextLineLen);
+      }
+    }
+  };
+
+  // Paste clipboard text or Braille at cursor inside typing area
+  const handlePasteIntoTypingArea = async () => {
+    const el = editorTextareaRef.current;
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.readText) {
+        throw new Error('Clipboard read unavailable');
+      }
+      const clipText = await navigator.clipboard.readText();
+      if (!clipText) {
+        screenReader.announce('Clipboard is empty. Nothing to paste.', 'assertive');
+        return;
+      }
+      pushUndoSnapshot();
+      const normalizedClip = clipText.replace(/\r\n/g, '\n');
+
+      if (editorMode === 'braille') {
+        const start = el && el.selectionStart !== null ? el.selectionStart : savedCursorIndexRef.current;
+        const end = el && el.selectionEnd !== null ? el.selectionEnd : start;
+        const clampedStart = Math.max(0, Math.min(directInputText.length, start));
+        const clampedEnd = Math.max(clampedStart, Math.min(directInputText.length, end));
+        const nextText = directInputText.slice(0, clampedStart) + normalizedClip + directInputText.slice(clampedEnd);
+        const nextPos = clampedStart + normalizedClip.length;
+        setDirectInputText(nextText);
+        setRawAscii(unicodeToAscii(nextText));
+        updateCursorLineColFromText(nextText, nextPos);
+        if (el) {
+          el.focus();
+          requestAnimationFrame(() => el.setSelectionRange(nextPos, nextPos));
+        }
+      } else {
+        const start = el && el.selectionStart !== null ? el.selectionStart : savedCursorIndexRef.current;
+        const end = el && el.selectionEnd !== null ? el.selectionEnd : start;
+        const clampedStart = Math.max(0, Math.min(printText.length, start));
+        const clampedEnd = Math.max(clampedStart, Math.min(printText.length, end));
+        const nextPrint = printText.slice(0, clampedStart) + normalizedClip + printText.slice(clampedEnd);
+        const nextPos = clampedStart + normalizedClip.length;
+        setPrintText(nextPrint);
+        if (autoTranslate) {
+          syncFromAscii(translateTextToAsciiBraille(nextPrint, tableId));
+        }
+        updateCursorLineColFromText(nextPrint, nextPos);
+        if (el) {
+          el.focus();
+          requestAnimationFrame(() => el.setSelectionRange(nextPos, nextPos));
+        }
+      }
+      screenReader.announce(
+        `Pasted ${normalizedClip.length} ${normalizedClip.length === 1 ? 'character' : 'characters'} at cursor.`,
+        'assertive'
+      );
+    } catch {
+      if (el) {
+        el.focus();
+      }
+      screenReader.announce(
+        'Clipboard paste permission is restricted by your browser. Focus is now in the typing box — use your keyboard Paste command or Control V.',
+        'assertive'
+      );
+    }
+  };
+
+  const handleSelectAllTyping = () => {
+    const el = editorTextareaRef.current;
+    if (!el) return;
+    el.focus();
+    el.select();
+    const len = el.value.length;
+    screenReader.announce(len > 0 ? `Selected all ${len} characters in typing box` : 'Typing box is empty', 'polite');
+  };
+
+  const handleSwitchDirectFormat = (nextFormat: 'unicode' | 'ascii') => {
+    setDirectBrailleFormat(nextFormat);
+    setDirectInputText(nextFormat === 'ascii' ? rawAscii : asciiToUnicodeEditable(rawAscii));
+    screenReader.announce(
+      nextFormat === 'unicode'
+        ? 'Braille Dots and Touch Keyboard view active'
+        : 'ASCII Braille view active',
+      'polite'
+    );
+  };
+
+  const handleConvertDirectTextToDots = () => {
+    setDirectBrailleFormat('unicode');
+    setDirectInputText(prev => asciiToUnicodeEditable(prev));
+    screenReader.announce('Converted ASCII characters into Braille dots while keeping spaces', 'polite');
+  };
+
+  // Feature #34: Advanced Braille Find & Replace (Print Text OR Exact Braille Dot Pattern)
+  const parsedFindDotQuery = useMemo(
+    () => (findSearchMode === 'dots' ? parseBrailleDotQuery(findQuery) : null),
+    [findSearchMode, findQuery]
+  );
+
+  const parsedReplaceDotPreview = useMemo(
+    () => (findSearchMode === 'dots' && editorMode === 'braille' ? parseBrailleDotQuery(replaceQuery) : null),
+    [findSearchMode, editorMode, replaceQuery]
+  );
+
+  const computeFindMatches = useCallback(
+    (source: string, rawQuery: string) => {
+      if (!rawQuery || !source) return [];
+      return findAdvancedBrailleMatches({
+        sourceText: source,
+        query: rawQuery,
+        searchMode: findSearchMode,
+        editorMode,
+        directBrailleFormat,
+        tableId,
+        matchCase: findMatchCase,
+        wholeWord: findWholeWord,
+      });
+    },
+    [findSearchMode, editorMode, directBrailleFormat, tableId, findMatchCase, findWholeWord]
+  );
+
+  const hasValidFindQuery = useMemo(() => {
+    if (!findQuery) return false;
+    if (findSearchMode === 'dots') {
+      return Boolean(parsedFindDotQuery?.isValid);
+    }
+    return true;
+  }, [findQuery, findSearchMode, parsedFindDotQuery]);
+
+  const findMatches = useMemo(() => {
+    const sourceText = editorMode === 'braille' ? directInputText : printText;
+    return computeFindMatches(sourceText, findQuery);
+  }, [editorMode, directInputText, printText, findQuery, computeFindMatches]);
+
+  // Keep active match index valid when query or document changes
+  useEffect(() => {
+    if (findMatches.length === 0) {
+      setActiveFindMatchIdx(-1);
+    } else if (activeFindMatchIdx >= findMatches.length) {
+      setActiveFindMatchIdx(0);
+    }
+  }, [findMatches.length, activeFindMatchIdx]);
+
+  const announceFindReplace = useCallback((message: string, politeness: 'polite' | 'assertive' = 'assertive') => {
+    // Clear briefly before re-applying so identical consecutive announcements always fire in screen readers
+    setFindReplaceLiveMsg('');
+    requestAnimationFrame(() => {
+      setFindReplaceLiveMsg(message);
+    });
+    screenReader.announce(message, politeness);
+  }, []);
+
+  const getLineColFromIndex = (text: string, idx: number): { line: number; col: number } => {
+    const safeIdx = Math.max(0, Math.min(idx, text.length));
+    const before = text.slice(0, safeIdx);
+    const lines = before.split('\n');
+    return {
+      line: lines.length,
+      col: (lines[lines.length - 1]?.length ?? 0) + 1
+    };
+  };
+
+  const applyReplacedDocumentText = useCallback(
+    (nextText: string, nextCursorStart: number, nextCursorEnd: number) => {
+      if (editorMode === 'braille') {
+        setDirectInputText(nextText);
+        setRawAscii(unicodeToAscii(nextText));
+      } else {
+        setPrintText(nextText);
+        if (autoTranslate) {
+          const translated = translateTextToAsciiBraille(nextText, tableId);
+          syncFromAscii(translated);
+        }
+      }
+      savedCursorIndexRef.current = nextCursorStart;
+      updateCursorLineColFromText(nextText, nextCursorStart);
+      requestAnimationFrame(() => {
+        if (editorTextareaRef.current) {
+          editorTextareaRef.current.setSelectionRange(nextCursorStart, nextCursorEnd);
+        }
+      });
+    },
+    [editorMode, autoTranslate, tableId, syncFromAscii]
+  );
+
+  const openFindBar = useCallback((focusTarget: 'find' | 'replace' = 'find') => {
+    setShowFindBar(true);
+    requestAnimationFrame(() => {
+      if (focusTarget === 'replace' && findQuery.length > 0) {
+        replaceInputRef.current?.focus();
+        replaceInputRef.current?.select();
+      } else {
+        findInputRef.current?.focus();
+        findInputRef.current?.select();
+      }
+    });
+    screenReader.announce(
+      focusTarget === 'replace'
+        ? 'Find and Replace bar opened. Type search text or Braille, then replacement.'
+        : 'Find and Replace bar opened. Enter text or Braille to search.',
+      'polite'
+    );
+  }, [findQuery.length]);
+
+  const closeFindBar = useCallback((returnFocusToEditor = true) => {
+    setShowFindBar(false);
+    if (returnFocusToEditor) {
+      requestAnimationFrame(() => {
+        editorTextareaRef.current?.focus();
+      });
+      screenReader.announce('Find and Replace bar closed. Returned to typing area.', 'polite');
+    } else {
+      screenReader.announce('Find and Replace bar closed.', 'polite');
+    }
+  }, []);
+
+  const handleFindNavigate = (direction: 'next' | 'prev' = 'next') => {
+    if (!hasValidFindQuery) {
+      announceFindReplace(
+        findSearchMode === 'dots'
+          ? 'Enter Braille dot numbers such as 456 23456, Unicode Braille, or Braille ASCII to search.'
+          : 'Enter text or Braille to find.',
+        'polite'
+      );
+      findInputRef.current?.focus();
+      return;
+    }
+    const sourceText = editorMode === 'braille' ? directInputText : printText;
+    if (findMatches.length === 0) {
+      setActiveFindMatchIdx(-1);
+      announceFindReplace(`No matches found for ${findQuery}.`, 'assertive');
+      return;
+    }
+
+    let nextIdx = 0;
+    let wrapped = false;
+
+    if (activeFindMatchIdx >= 0 && activeFindMatchIdx < findMatches.length) {
+      if (direction === 'next') {
+        nextIdx = (activeFindMatchIdx + 1) % findMatches.length;
+        wrapped = nextIdx === 0 && findMatches.length > 1;
+      } else {
+        nextIdx = (activeFindMatchIdx - 1 + findMatches.length) % findMatches.length;
+        wrapped = nextIdx === findMatches.length - 1 && findMatches.length > 1;
+      }
+    } else {
+      const cursorAt = (editorTextareaRef.current?.selectionStart ?? savedCursorIndexRef.current) || 0;
+      if (direction === 'next') {
+        const foundAfter = findMatches.findIndex(m => m.start >= cursorAt);
+        nextIdx = foundAfter !== -1 ? foundAfter : 0;
+        wrapped = foundAfter === -1;
+      } else {
+        let foundBefore = -1;
+        for (let k = findMatches.length - 1; k >= 0; k--) {
+          if (findMatches[k].start < cursorAt) {
+            foundBefore = k;
+            break;
+          }
+        }
+        nextIdx = foundBefore !== -1 ? foundBefore : findMatches.length - 1;
+        wrapped = foundBefore === -1;
+      }
+    }
+
+    const match = findMatches[nextIdx];
+    setActiveFindMatchIdx(nextIdx);
+    savedCursorIndexRef.current = match.start;
+    updateCursorLineColFromText(sourceText, match.start);
+    if (editorTextareaRef.current) {
+      editorTextareaRef.current.setSelectionRange(match.start, match.end);
+    }
+    const loc = getLineColFromIndex(sourceText, match.start);
+    const wrapNote = wrapped ? (direction === 'next' ? ' Wrapped to start.' : ' Wrapped to end.') : '';
+    const matchDesc = findSearchMode === 'dots' && editorMode === 'print' && match.matchedText
+      ? ` Matched "${match.matchedText}".`
+      : '';
+    audioFeedback.playDotClick(2);
+    announceFindReplace(
+      `Match ${nextIdx + 1} of ${findMatches.length} on line ${loc.line}, column ${loc.col}.${matchDesc}${wrapNote}`,
+      'assertive'
+    );
+  };
+
+  const handleReplaceCurrent = () => {
+    if (!hasValidFindQuery) {
+      announceFindReplace('Enter text or a Braille dot pattern to find before replacing.', 'assertive');
+      findInputRef.current?.focus();
+      return;
+    }
+    const sourceText = editorMode === 'braille' ? directInputText : printText;
+    if (findMatches.length === 0) {
+      announceFindReplace(`No match found for ${findQuery}. Nothing replaced.`, 'assertive');
+      return;
+    }
+
+    let targetIdx = activeFindMatchIdx;
+    const selStart = editorTextareaRef.current?.selectionStart ?? -1;
+    const selEnd = editorTextareaRef.current?.selectionEnd ?? -1;
+    const exactSelIdx = findMatches.findIndex(m => m.start === selStart && m.end === selEnd);
+    if (exactSelIdx !== -1) {
+      targetIdx = exactSelIdx;
+    } else if (targetIdx < 0 || targetIdx >= findMatches.length) {
+      const cursorAt = Math.max(0, savedCursorIndexRef.current);
+      const afterIdx = findMatches.findIndex(m => m.start >= cursorAt);
+      targetIdx = afterIdx !== -1 ? afterIdx : 0;
+    }
+
+    const target = findMatches[targetIdx];
+    const replacement = resolveBrailleReplacementValue({
+      rawReplace: replaceQuery,
+      searchMode: findSearchMode,
+      editorMode,
+      directBrailleFormat,
+    });
+    const loc = getLineColFromIndex(sourceText, target.start);
+    const totalBefore = findMatches.length;
+
+    pushUndoSnapshot();
+    const updatedText = sourceText.slice(0, target.start) + replacement + sourceText.slice(target.end);
+    const afterPos = target.start + replacement.length;
+    const remainingMatches = computeFindMatches(updatedText, findQuery);
+
+    if (remainingMatches.length > 0) {
+      const nextMatchIdx = remainingMatches.findIndex(m => m.start >= afterPos);
+      const resolvedNextIdx = nextMatchIdx !== -1 ? nextMatchIdx : 0;
+      const nextMatch = remainingMatches[resolvedNextIdx];
+      setActiveFindMatchIdx(resolvedNextIdx);
+      applyReplacedDocumentText(updatedText, nextMatch.start, nextMatch.end);
+      const nextLoc = getLineColFromIndex(updatedText, nextMatch.start);
+      audioFeedback.playDotClick(4);
+      const actionDesc = replaceQuery.length > 0
+        ? `Replaced match ${targetIdx + 1} of ${totalBefore} on line ${loc.line} with ${replaceQuery}.`
+        : `Deleted match ${targetIdx + 1} of ${totalBefore} on line ${loc.line}.`;
+      announceFindReplace(
+        `${actionDesc} ${remainingMatches.length} ${remainingMatches.length === 1 ? 'match' : 'matches'} remaining. Next match on line ${nextLoc.line}, column ${nextLoc.col}.`,
+        'assertive'
+      );
+    } else {
+      setActiveFindMatchIdx(-1);
+      applyReplacedDocumentText(updatedText, afterPos, afterPos);
+      audioFeedback.playDotClick(5);
+      const actionDesc = replaceQuery.length > 0
+        ? `Replaced final match on line ${loc.line} with ${replaceQuery}.`
+        : `Deleted final match on line ${loc.line}.`;
+      announceFindReplace(`${actionDesc} No more matches remaining.`, 'assertive');
+    }
+  };
+
+  const handleReplaceAll = () => {
+    if (!hasValidFindQuery) {
+      announceFindReplace('Enter text or a Braille dot pattern to find before replacing all.', 'assertive');
+      findInputRef.current?.focus();
+      return;
+    }
+    const sourceText = editorMode === 'braille' ? directInputText : printText;
+    if (findMatches.length === 0) {
+      announceFindReplace(`No matches found for ${findQuery}. Nothing replaced.`, 'assertive');
+      return;
+    }
+
+    const replacement = resolveBrailleReplacementValue({
+      rawReplace: replaceQuery,
+      searchMode: findSearchMode,
+      editorMode,
+      directBrailleFormat,
+    });
+    const count = findMatches.length;
+    pushUndoSnapshot();
+
+    // Single-pass non-overlapping replacement (prevents infinite loops when replacement contains needle)
+    let updatedText = '';
+    let cursor = 0;
+    for (const m of findMatches) {
+      if (m.start < cursor) continue;
+      updatedText += sourceText.slice(cursor, m.start) + replacement;
+      cursor = m.end;
+    }
+    updatedText += sourceText.slice(cursor);
+
+    const firstReplaceEnd = findMatches[0].start + replacement.length;
+    setActiveFindMatchIdx(-1);
+    applyReplacedDocumentText(updatedText, firstReplaceEnd, firstReplaceEnd);
+    audioFeedback.playDotClick(6);
+
+    const modeLabel = findSearchMode === 'dots' ? 'Braille Dots' : editorMode === 'braille' ? 'Braille' : 'Text';
+    const summary = replaceQuery.length > 0
+      ? `Replaced all ${count} ${count === 1 ? 'occurrence' : 'occurrences'} of ${findQuery} with ${replaceQuery} in ${modeLabel}. Undo is available.`
+      : `Deleted all ${count} ${count === 1 ? 'occurrence' : 'occurrences'} of ${findQuery} in ${modeLabel}. Undo is available.`;
+    announceFindReplace(summary, 'assertive');
+  };
+
+  // Sample loader
+  const handleLoadSample = (sampleType: 'ueb' | 'urdu') => {
+    if (sampleType === 'urdu') {
+      setDocumentTitle('Urdu_Braille_Pakistan_Vol1');
+      setTableId('ur-pk-g2');
+      setPrintText(SAMPLE_URDU_PAKISTAN);
+      const translated = translateTextToAsciiBraille(SAMPLE_URDU_PAKISTAN, 'ur-pk-g2');
+      syncFromAscii(translated);
+      setEditorMode('print');
+      screenReader.announce('Loaded Urdu Pakistan Grade 2 sample and switched table to Urdu Pakistan Grade 2', 'assertive');
+    } else {
+      setDocumentTitle('Braille_Book_UEB_Vol1');
+      setTableId('en-ueb-g2');
+      setPrintText(SAMPLE_ENGLISH_UEB);
+      const translated = translateTextToAsciiBraille(SAMPLE_ENGLISH_UEB, 'en-ueb-g2');
+      syncFromAscii(translated);
+      setEditorMode('print');
+      screenReader.announce('Loaded Unified English Braille sample', 'assertive');
+    }
+  };
+
+  const handleManualTranslate = () => {
+    const translated = translateTextToAsciiBraille(printText, tableId);
+    syncFromAscii(translated);
+    const tableMeta = getTableMetaById(tableId);
+    screenReader.announce(`Translated print text using ${tableMeta.name}`, 'assertive');
+  };
+
+  const handleManualBackTranslate = () => {
+    const back = backTranslateBrailleToText(rawAscii, tableId);
+    setPrintText(back);
+    const tableMeta = getTableMetaById(tableId);
+    screenReader.announce(`Back-translated braille to print text using ${tableMeta.name}`, 'assertive');
+  };
+
+  const handleActivateTypingArea = () => {
+    const el = editorTextareaRef.current;
+    if (!el) return;
+    el.focus();
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    // Avoid speaking over TalkBack when it reads the focused input field and raises Android's keyboard
+    if (speechMode === 'self-voicing') {
+      const modeDesc =
+        editorMode === 'braille'
+          ? 'Direct Braille without translation'
+          : `Print text with ${getTableMetaById(tableId).name}`;
+      screenReader.announce(
+        `Typing area focused. ${modeDesc}. Line ${cursorPos.line}, Column ${cursorPos.col}.`,
+        'polite'
+      );
+    }
+  };
+
+  const handleToggleReadAloud = () => {
+    if (isReadingAloud || screenReader.isSpeaking()) {
+      screenReader.stopSpeech();
+      setIsReadingAloud(false);
+      screenReader.announce('Speech reading paused', 'polite');
+    } else {
+      const textToRead = editorMode === 'print' ? printText : (printText || backTranslateBrailleToText(rawAscii, tableId));
+      if (!textToRead.trim()) {
+        screenReader.announce('Document is empty', 'assertive');
+        return;
+      }
+      setIsReadingAloud(true);
+      screenReader.announce('Reading document aloud', 'polite');
+      screenReader.readText(textToRead, () => setIsReadingAloud(false));
+    }
+  };
+
+  const handleSpeedCycle = () => {
+    const rates = [1.0, 1.25, 1.5, 1.8];
+    const currentIdx = rates.indexOf(speechRate);
+    const nextRate = rates[(currentIdx + 1) % rates.length] || 1.0;
+    screenReader.setSpeechRate(nextRate);
+    setSpeechRate(nextRate);
+    screenReader.announce(`Speech speed set to ${nextRate} times`, 'polite');
+  };
+
+  const rawUnicode = useMemo(() => {
+    const source = editorMode === 'braille' && directInputText.length > 0 ? directInputText : rawAscii;
+    return asciiToUnicode(source);
+  }, [editorMode, directInputText, rawAscii]);
+
+  const handleCopyBraille = (type: 'unicode' | 'ascii') => {
+    const textToCopy = type === 'unicode' ? rawUnicode : rawAscii;
+    if (!textToCopy) {
+      screenReader.announce('No braille content to copy', 'polite');
+      return;
+    }
+    navigator.clipboard.writeText(textToCopy).then(() => {
+      screenReader.announce(`Copied ${type === 'unicode' ? 'Unicode Braille dots' : 'ASCII BRF'} to clipboard`, 'assertive');
+    });
+  };
+
+  const handleClearComposer = () => {
+    const targetLabel = editorMode === 'print' ? 'print text composer' : 'direct braille editor';
+    setConfirmModal({
+      title: `Clear ${editorMode === 'print' ? 'Print Text' : 'Direct Braille'} Content?`,
+      message: `This will clear all text inside the ${targetLabel}. You can use Undo right after if needed.`,
+      primaryLabel: 'Clear Content',
+      primaryTone: 'danger',
+      onPrimary: () => {
+        pushUndoSnapshot();
+        if (editorMode === 'print') {
+          setPrintText('');
+          if (autoTranslate) syncFromAscii('');
+        } else {
+          syncFromAscii('');
+        }
+        setCursorPos({ line: 1, col: 1 });
+        setInspectedCellAtCursor(null);
+        setConfirmModal(null);
+        screenReader.announce(`Cleared ${targetLabel}`, 'assertive');
+      }
+    });
+    setTimeout(() => confirmCancelBtnRef.current?.focus(), 40);
+  };
+
+  const handleTextareaCursor = (e: React.SyntheticEvent<HTMLTextAreaElement>) => {
+    const target = e.currentTarget;
+    const pos = target.selectionStart || 0;
+    savedCursorIndexRef.current = pos;
+    const textBefore = target.value.slice(0, pos);
+    const lines = textBefore.split('\n');
+    const line = lines.length;
+    const col = lines[lines.length - 1].length + 1;
+    setCursorPos({ line, col });
+
+    if (editorMode === 'braille') {
+      const charAtCursor = target.value[pos] || target.value[pos - 1] || ' ';
+      const desc = describeCellForTable(charAtCursor, tableId);
+      setInspectedCellAtCursor({ char: charAtCursor, desc });
+    }
+  };
+
+  const formattedBook: FormattedBook = useMemo(() => {
+    void tablesVersion;
+    return formatBrailleBook(
+      rawAscii,
+      settings,
+      (line) => backTranslateBrailleToText(line, tableId),
+      (txt) => translateTextToAsciiBraille(txt, tableId)
+    );
+  }, [rawAscii, settings, tableId, tablesVersion]);
+
+  useEffect(() => {
+    if (currentPage > formattedBook.totalPages) {
+      setCurrentPage(Math.max(1, formattedBook.totalPages));
+    }
+  }, [formattedBook.totalPages, currentPage]);
+
+  const handleCycleSpeechMode = () => {
+    const nextMode = screenReader.cycleSpeechMode();
+    setSpeechMode(nextMode);
+  };
+
+  const handleSpeechModeChange = (mode: SpeechMode) => {
+    screenReader.setSpeechMode(mode);
+    setSpeechMode(mode);
+  };
+
+  // Global Keyboard shortcuts & Hardware Perkins Keyboard Handler
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && confirmModal) {
+        e.preventDefault();
+        setConfirmModal(null);
+        screenReader.announce('Confirmation cancelled', 'polite');
+        return;
+      }
+
+      if (e.key === 'Escape' && menuOpen) {
+        e.preventDefault();
+        setMenuOpen(false);
+        screenReader.announce('Menu closed', 'polite');
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        const ck = e.key.toLowerCase();
+        if (ck === 's' && hasActiveDocument) {
+          e.preventDefault();
+          navigateToWindow('export', 'Opened Save and Export BRF window');
+          return;
+        } else if (ck === 'o') {
+          e.preventDefault();
+          void triggerOpenFilePicker();
+          return;
+        } else if (ck === 'f' && activeWindow === 'workspace') {
+          e.preventDefault();
+          openFindBar('find');
+          return;
+        } else if (ck === 'h' && activeWindow === 'workspace') {
+          e.preventDefault();
+          openFindBar('replace');
+          return;
+        } else if (ck === 'b' && e.shiftKey && activeWindow === 'workspace' && hasActiveDocument) {
+          e.preventDefault();
+          handleQuickDropBookmark();
+          return;
+        }
+      }
+
+      // Block app shortcuts while Exit flow (confirmation, held Allah Hafiz playback, or exited screen) is active
+      if (exitState.stage !== 'idle') {
+        return;
+      }
+
+      if (e.altKey) {
+        const key = e.key.toLowerCase();
+        if (key === 'm') {
+          e.preventDefault();
+          setMenuOpen(prev => {
+            const next = !prev;
+            screenReader.announce(next ? 'Navigation menu opened' : 'Navigation menu closed', 'polite');
+            return next;
+          });
+          return;
+        } else if (key === 'e') {
+          e.preventDefault();
+          setExtConfig(prev => {
+            const next = !prev.enabled;
+            screenReader.announce(
+              next
+                ? 'Hardware Perkins keyboard enabled. Keys F D S and J K L are now Braille Dots 1 to 6.'
+                : 'Hardware Perkins keyboard disabled. Standard typing restored.',
+              'assertive'
+            );
+            return { ...prev, enabled: next };
+          });
+          return;
+        } else if (key === 'n') {
+          e.preventDefault();
+          handleNewBlankDocument(false);
+          return;
+        } else if (key === 'o') {
+          e.preventDefault();
+          void triggerOpenFilePicker();
+          return;
+        } else if (key === 's') {
+          e.preventDefault();
+          if (hasActiveDocument) {
+            navigateToWindow('export', 'Opened Save and Export BRF window');
+          }
+          return;
+        } else if (key === 'x') {
+          e.preventDefault();
+          navigateToWindow('emboss', 'Opened Direct Braille Embossing Center');
+          return;
+        } else if (key === 't') {
+          e.preventDefault();
+          navigateToWindow('tables', 'Opened 330+ Languages and 372 Braille Tables window');
+          return;
+        } else if (key === 'p') {
+          e.preventDefault();
+          setSettingsTab('dimensions');
+          navigateToWindow('settings', 'Opened Settings window');
+          return;
+        } else if (key === 'g') {
+          e.preventDefault();
+          setGuideChapter('introduction');
+          navigateToWindow('guide', 'Opened User Guide window');
+          return;
+        } else if (key === 'k') {
+          e.preventDefault();
+          setPerkinsOpen(prev => {
+            const next = !prev;
+            screenReader.announce(next ? 'On-screen Perkins keypad opened' : 'On-screen Perkins keypad closed', 'polite');
+            return next;
+          });
+          return;
+        } else if (key === 'v') {
+          e.preventDefault();
+          handleCycleSpeechMode();
+          return;
+        } else if (key === 'w') {
+          e.preventDefault();
+          void handleTriggerWelcomeAudio('toggle');
+          return;
+        } else if (key === 'r') {
+          e.preventDefault();
+          if (hasActiveDocument) handleToggleReadAloud();
+          return;
+        } else if (key === 'b' && e.shiftKey) {
+          e.preventDefault();
+          if (hasActiveDocument) {
+            setBookmarksModalOpen(true);
+            screenReader.announce('Opened Bookmarks and Resume Position panel', 'polite');
+          }
+          return;
+        } else if (key === 'b') {
+          e.preventDefault();
+          if (activeWindow === 'workspace') {
+            handleSwitchEditorMode(editorMode === 'print' ? 'braille' : 'print');
+          }
+          return;
+        } else if (key === '7') {
+          e.preventDefault();
+          if (hasActiveDocument) {
+            navigateToWindow('reader', 'Opened Reading Mode window with Auto-Scroll');
+          }
+          return;
+        } else if (key === '1') {
+          e.preventDefault();
+          setDisplayMode('book-pages');
+          setShowPagePreview(true);
+          screenReader.announce('Switched to Book Pages display', 'polite');
+          return;
+        } else if (key === '2') {
+          e.preventDefault();
+          setDisplayMode('dots');
+          setShowPagePreview(true);
+          screenReader.announce('Switched to Braille Dots display', 'polite');
+          return;
+        } else if (key === '3') {
+          e.preventDefault();
+          setDisplayMode('ascii');
+          setShowPagePreview(true);
+          screenReader.announce('Switched to ASCII BRF display', 'polite');
+          return;
+        } else if (key === '4') {
+          e.preventDefault();
+          setDisplayMode('dual');
+          setShowPagePreview(true);
+          screenReader.announce('Switched to Dual Print and Braille view', 'polite');
+          return;
+        } else if (key === '5') {
+          e.preventDefault();
+          setDisplayMode('grid');
+          setShowPagePreview(true);
+          screenReader.announce('Switched to 6-Dot Cell Inspector', 'polite');
+          return;
+        } else if (key === '6') {
+          e.preventDefault();
+          setDisplayMode('unformatted');
+          setShowPagePreview(true);
+          screenReader.announce('Switched to Unformatted Stream mode', 'polite');
+          return;
+        } else if (e.key === 'ArrowLeft' && activeWindow === 'workspace') {
+          e.preventDefault();
+          if (currentPage > 1) {
+            const p = currentPage - 1;
+            setCurrentPage(p);
+            audioFeedback.playPageTurn();
+            screenReader.announce(`Page ${p} of ${formattedBook.totalPages}`, 'polite');
+          }
+          return;
+        } else if (e.key === 'ArrowRight' && activeWindow === 'workspace') {
+          e.preventDefault();
+          if (isFreePersonalPlanUser && showPagePreview && formattedBook.totalPages > 1) {
+            audioFeedback.playBoundaryBump();
+            openProFeaturePrompt(
+              'Full Multi-Page Embossing Display',
+              'In the Free Personal Edition, Embossing Display Mode previews Page 1 only. To browse every page of multi-page books in Embossing Display Mode, choose an SBraille Pro plan that suits your work.'
+            );
+            return;
+          }
+          if (currentPage < formattedBook.totalPages) {
+            const p = currentPage + 1;
+            setCurrentPage(p);
+            audioFeedback.playPageTurn();
+            screenReader.announce(`Page ${p} of ${formattedBook.totalPages}`, 'polite');
+          }
+          return;
+        } else if (e.key === '/') {
+          e.preventDefault();
+          setGuideChapter('shortcuts-reference');
+          navigateToWindow('guide', 'Opened shortcuts guide');
+          return;
+        } else if (key === 'h') {
+          e.preventDefault();
+          navigateToWindow('home', 'Opened Home Start Menu');
+          return;
+        } else if (key === 'c' && e.shiftKey) {
+          e.preventDefault();
+          setCloudLibraryOpen(true);
+          screenReader.announce('Opened Cloud Document Library', 'polite');
+          return;
+        } else if (key === 'c') {
+          e.preventDefault();
+          setTablesInitialView('customise');
+          navigateToWindow('tables', 'Opened Customise, Import and Export Braille Tables window');
+          return;
+        } else if (key === 'u') {
+          e.preventDefault();
+          setSettingsTab('app');
+          setOpenWizardOnMount(true);
+          navigateToWindow('settings', 'Opened Startup Setup Wizard in Settings');
+          return;
+        } else if (key === 'd') {
+          e.preventDefault();
+          setSettingsTab('braille-display');
+          navigateToWindow('settings', 'Opened Braille Display Settings');
+          return;
+        } else if (key === 'l') {
+          e.preventDefault();
+          setSettingsTab('dimensions');
+          navigateToWindow('settings', 'Opened Embosser Paper Size and Layout Settings');
+          return;
+        } else if (key === 'y') {
+          e.preventDefault();
+          setSettingsTab('numbers');
+          navigateToWindow('settings', 'Opened Page Numbers Settings');
+          return;
+        } else if (key === 'f') {
+          e.preventDefault();
+          setSettingsTab('headers');
+          navigateToWindow('settings', 'Opened Running Header and Footer Settings');
+          return;
+        } else if (key === 'i') {
+          e.preventDefault();
+          setSettingsTab('app');
+          navigateToWindow('settings', 'Opened Offline Updates and App Install section in Settings');
+          return;
+        } else if (key === 'j') {
+          e.preventDefault();
+          setGuideChartTableId(tableId);
+          setGuideChapter('braille-charts');
+          navigateToWindow('guide', 'Opened Braille Reference Charts');
+          return;
+        } else if (key === 'a' && activeWindow === 'workspace') {
+          e.preventDefault();
+          window.dispatchEvent(new CustomEvent('sbraille:toggle-autoscroll'));
+          return;
+        } else if (e.key === 'Home' && activeWindow === 'workspace') {
+          e.preventDefault();
+          window.dispatchEvent(new CustomEvent('sbraille:goto-top'));
+          return;
+        } else if (e.key === 'End' && activeWindow === 'workspace') {
+          e.preventDefault();
+          window.dispatchEvent(new CustomEvent('sbraille:goto-end'));
+          return;
+        } else if (key === 'z') {
+          e.preventDefault();
+          handleCycleVisionTheme();
+          return;
+        } else if (key === 'q' && e.shiftKey) {
+          e.preventDefault();
+          handleRequestExitApp();
+          return;
+        } else if (key === 'q') {
+          e.preventDefault();
+          const currentAudio = audioFeedback.getSettings();
+          const nextEnabled = !currentAudio.enabled;
+          audioFeedback.updateSettings({ enabled: nextEnabled });
+          if (nextEnabled) {
+            audioFeedback.playDotClick(1);
+          }
+          screenReader.announce(
+            nextEnabled ? 'Perkins typing sounds turned on' : 'Perkins typing sounds turned off',
+            'assertive'
+          );
+          return;
+        }
+      }
+
+      // Physical Perkins Hardware Keyboard Chording ONLY inside workspace, never interfering with IME/virtual keyboard or <input> fields
+      const activeEl = document.activeElement;
+      const isSingleLineInput = activeEl instanceof HTMLInputElement || activeEl instanceof HTMLSelectElement;
+      const isVirtualImeKey = e.isComposing || e.key === 'Unidentified' || e.keyCode === 229;
+
+      if (
+        extHandlerRef.current &&
+        extConfig.enabled &&
+        activeWindow === 'workspace' &&
+        !menuOpen &&
+        !workspaceMenuOpen &&
+        !bookmarksModalOpen &&
+        !cloudLibraryOpen &&
+        !tactileImageModalOpen &&
+        !isSingleLineInput &&
+        !isVirtualImeKey
+      ) {
+        const handled = extHandlerRef.current.handleKeyDown(e);
+        if (handled) return;
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      const isVirtualImeKey = e.isComposing || e.key === 'Unidentified' || e.keyCode === 229;
+      if (
+        extHandlerRef.current &&
+        extConfig.enabled &&
+        activeWindow === 'workspace' &&
+        !menuOpen &&
+        !workspaceMenuOpen &&
+        !bookmarksModalOpen &&
+        !cloudLibraryOpen &&
+        !tactileImageModalOpen &&
+        !isVirtualImeKey
+      ) {
+        extHandlerRef.current.handleKeyUp(e);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, [
+    menuOpen,
+    workspaceMenuOpen,
+    bookmarksModalOpen,
+    cloudLibraryOpen,
+    tactileImageModalOpen,
+    confirmModal,
+    activeWindow,
+    hasActiveDocument,
+    currentPage,
+    formattedBook.totalPages,
+    extConfig,
+    directBrailleFormat,
+    rawAscii,
+    tableId,
+    handleNewBlankDocument,
+    navigateToWindow,
+    handleTriggerWelcomeAudio,
+    handleCycleVisionTheme,
+    openFindBar,
+    handleQuickDropBookmark,
+    exitState.stage,
+    handleRequestExitApp
+  ]);
+
+  const allAvailableTables = useMemo(() => {
+    void tablesVersion;
+    return getAllAvailableTables();
+  }, [tablesVersion]);
+  const activeTableMeta = useMemo(() => {
+    void tablesVersion;
+    return getTableMetaById(tableId);
+  }, [tableId, tablesVersion]);
+  const displayModel = getBrailleDisplayModel(settings.brailleDisplay?.modelId || 'braillenote-touch-plus');
+  const displayCells = settings.brailleDisplay?.cells || DEFAULT_BRAILLE_DISPLAY_CONFIG.cells;
+
+  const applyPublicAdminConfig = useCallback((cfg: Partial<AdminSystemConfig>) => {
+    if (Array.isArray(cfg.globalCustomRules)) {
+      let rulesAdded = false;
+      for (const rule of cfg.globalCustomRules) {
+        if (rule && rule.tableId && rule.text && rule.ascii) {
+          upsertRuleForTable(rule.tableId, {
+            id: rule.id,
+            print: rule.text,
+            scope: 'always',
+            dotsInput: rule.dotsInput || rule.ascii,
+            ascii: rule.ascii,
+            note: rule.note || 'Official Global Rule',
+          });
+          rulesAdded = true;
+        }
+      }
+      if (rulesAdded) {
+        setTablesVersion((v) => v + 1);
+      }
+    }
+    if (cfg.audioAndBroadcast) {
+      setPublicBroadcastBanner(cfg.audioAndBroadcast);
+      setBroadcastDismissed(false);
+    }
+    if (typeof cfg.requireWelcomeScreenGate === 'boolean') {
+      setRequireWelcomeGate(cfg.requireWelcomeScreenGate);
+      if (!cfg.requireWelcomeScreenGate) {
+        setShowWelcomeOverlayManually(false);
+      }
+      try {
+        localStorage.setItem(
+          'sbraille_v1_require_welcome_gate',
+          String(cfg.requireWelcomeScreenGate)
+        );
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    if (cfg.profileTemplates && cfg.profileTemplates['personal-trial']) {
+      setTrialProfileTemplate(cfg.profileTemplates['personal-trial']);
+    }
+  }, []);
+
+  // Verify user session & heartbeat (syncs live limits/features/bans from Admin Panel every 30s)
+  const verifyAndHeartbeatUserSession = useCallback(
+    async (deltaSeconds = 0) => {
+      if (!userSessionToken) return;
+
+      // If the user registered while offline, synchronize their offline profile with the server as soon as online
+      if (userSessionToken.startsWith('utok_offline_')) {
+        if (!navigator.onLine || !registeredUser) return;
+        try {
+          const syncRes = await fetch('/api/user/register-access', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fullName: registeredUser.fullName,
+              countryCode: registeredUser.countryCode || '+92',
+              whatsappNumber: registeredUser.whatsappNumber,
+              email: registeredUser.email,
+              requestType: registeredUser.requestType || 'try-before-buy',
+              deviceInfo: registeredUser.deviceInfo,
+            }),
+          });
+          const syncData = await syncRes.json().catch(() => ({}));
+          if (syncRes.ok && syncData.user && syncData.userToken) {
+            const syncedUser = syncData.user as RegisteredSBrailleUser;
+            syncedUser.fullName =
+              (syncedUser.fullName || '').replace(/\s*\(Master User\)\s*/gi, '').trim() ||
+              syncedUser.fullName;
+            setRegisteredUser(syncedUser);
+            setUserSessionToken(syncData.userToken);
+            setAccessBlockReason(null);
+            setAccessBlockMessage('');
+            try {
+              localStorage.removeItem('sbraille_v1_pending_offline_registration');
+              localStorage.setItem(
+                REGISTERED_USER_STORAGE_KEY,
+                JSON.stringify({ user: syncedUser, userToken: syncData.userToken })
+              );
+            } catch {
+              // Ignore storage errors
+            }
+          }
+        } catch {
+          // Stay in offline cached mode until server is reachable
+        }
+        return;
+      }
+
+      try {
+        let vaultRecord: Partial<RegisteredSBrailleUser> | undefined;
+        try {
+          const rawVault = localStorage.getItem('sbraille_v1_local_accounts_vault');
+          if (rawVault && registeredUser) {
+            const parsedVault = JSON.parse(rawVault);
+            if (Array.isArray(parsedVault)) {
+              vaultRecord = parsedVault.find(
+                (item: Partial<RegisteredSBrailleUser>) =>
+                  item &&
+                  (item.id === registeredUser.id ||
+                    (item.email &&
+                      registeredUser.email &&
+                      item.email.toLowerCase() === registeredUser.email.toLowerCase()))
+              );
+            }
+          }
+        } catch {
+          // Ignore vault read error
+        }
+
+        const res = await fetch('/api/user/session-heartbeat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userToken: userSessionToken,
+            activeSecondsDelta: deltaSeconds,
+            cachedUser: registeredUser
+              ? {
+                  ...vaultRecord,
+                  ...registeredUser,
+                  passwordSalt: vaultRecord?.passwordSalt || registeredUser.passwordSalt,
+                  passwordHash: vaultRecord?.passwordHash || registeredUser.passwordHash,
+                }
+              : undefined,
+          }),
+        });
+        const data = await res.json();
+        if (typeof data.requireWelcomeScreenGate === 'boolean') {
+          setRequireWelcomeGate(data.requireWelcomeScreenGate);
+          if (!data.requireWelcomeScreenGate) {
+            setShowWelcomeOverlayManually(false);
+          }
+          try {
+            localStorage.setItem(
+              'sbraille_v1_require_welcome_gate',
+              String(data.requireWelcomeScreenGate)
+            );
+          } catch {
+            // Ignore storage errors
+          }
+        }
+        if (res.ok && data.valid && data.preserveLocalSession) {
+          return;
+        }
+        if (res.ok && data.valid && data.user) {
+          const updatedUser = data.user as RegisteredSBrailleUser;
+          updatedUser.fullName =
+            (updatedUser.fullName || '').replace(/\s*\(Master User\)\s*/gi, '').trim() ||
+            updatedUser.fullName;
+          if (data.adminToken && updatedUser.isMasterAccount) {
+            try {
+              sessionStorage.setItem(
+                'sbraille_admin_session_v1',
+                JSON.stringify({
+                  token: data.adminToken,
+                  username: data.adminUsername || updatedUser.username || 'sbraille',
+                  expiresAt: data.adminExpiresAt || null,
+                })
+              );
+            } catch {
+              // Ignore storage errors
+            }
+          }
+          setRegisteredUser(updatedUser);
+          setAccessBlockReason(null);
+          setAccessBlockMessage('');
+          try {
+            localStorage.setItem(
+              REGISTERED_USER_STORAGE_KEY,
+              JSON.stringify({ user: updatedUser, userToken: userSessionToken })
+            );
+            if (data.vaultBackupUser) {
+              const rawVault = localStorage.getItem('sbraille_v1_local_accounts_vault');
+              const existingVault: RegisteredSBrailleUser[] = rawVault ? JSON.parse(rawVault) : [];
+              const list = Array.isArray(existingVault) ? existingVault : [];
+              const backup = data.vaultBackupUser as RegisteredSBrailleUser;
+              const nextVault = [
+                backup,
+                ...list.filter(
+                  (u) =>
+                    u &&
+                    u.id !== backup.id &&
+                    (!u.email || !backup.email || u.email.toLowerCase() !== backup.email.toLowerCase())
+                ),
+              ].slice(0, 50);
+              localStorage.setItem('sbraille_v1_local_accounts_vault', JSON.stringify(nextVault));
+            }
+          } catch {
+            // Ignore storage errors
+          }
+          return;
+        }
+        if (res.status === 403 && data.reason === 'banned') {
+          if (data.user) {
+            setRegisteredUser(data.user as RegisteredSBrailleUser);
+          }
+          setAccessBlockReason('banned');
+          setAccessBlockMessage(
+            data.error || data.message || 'Your access has been temporarily suspended by the administrator.'
+          );
+          screenReader.announce(
+            data.error || data.message || 'Your access has been temporarily suspended.',
+            'assertive'
+          );
+        } else if (res.status === 403 && data.reason === 'expired') {
+          if (data.user) {
+            setRegisteredUser(data.user as RegisteredSBrailleUser);
+          }
+          setAccessBlockReason('expired');
+          setAccessBlockMessage(
+            data.error ||
+              data.message ||
+              'Your access duration has expired. Please contact Shahid Sohail Zafar for a license extension.'
+          );
+          screenReader.announce(data.error || data.message || 'Your access duration has expired.', 'assertive');
+        } else if (res.status === 404 && data.reason === 'removed') {
+          setAccessBlockReason('removed');
+          setAccessBlockMessage(
+            data.error ||
+              data.message ||
+              'Your registration record was removed. Please re-register on the Welcome screen.'
+          );
+          setRegisteredUser(null);
+          setUserSessionToken(null);
+          try {
+            localStorage.removeItem(REGISTERED_USER_STORAGE_KEY);
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      } catch {
+        // Offline fallback preserves cached registeredUser
+      }
+    },
+    [userSessionToken, registeredUser]
+  );
+
+  const handleUserSignOut = useCallback(async () => {
+    const tokenToLogout = userSessionToken;
+    setRegisteredUser(null);
+    setUserSessionToken(null);
+    setAccessBlockReason(null);
+    setAccessBlockMessage('');
+    setShowWelcomeOverlayManually(true);
+    try {
+      localStorage.removeItem(REGISTERED_USER_STORAGE_KEY);
+      sessionStorage.removeItem(REGISTERED_USER_STORAGE_KEY);
+      localStorage.removeItem('sbraille_v1_pending_offline_registration');
+      sessionStorage.removeItem('sbraille_admin_session_v1');
+    } catch {
+      // Ignore storage errors
+    }
+    if (tokenToLogout && !tokenToLogout.startsWith('utok_offline_') && navigator.onLine) {
+      try {
+        await fetch('/api/user/logout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userToken: tokenToLogout }),
+        });
+      } catch {
+        // Ignore network error during sign out
+      }
+    }
+    screenReader.announce('Signed out of SBraille account. Welcome screen opened.', 'assertive');
+  }, [userSessionToken]);
+
+  const recordUserUsageToServer = useCallback(
+    async (usageType: 'export' | 'emboss', pagesCount = 1) => {
+      setRegisteredUser((prev) => {
+        if (!prev) return prev;
+        const updated: RegisteredSBrailleUser = {
+          ...prev,
+          exportsTodayCount:
+            usageType === 'export' ? (prev.exportsTodayCount || 0) + 1 : prev.exportsTodayCount || 0,
+          embossPagesTodayCount:
+            usageType === 'emboss'
+              ? (prev.embossPagesTodayCount || 0) + Math.max(1, pagesCount)
+              : prev.embossPagesTodayCount || 0,
+        };
+        try {
+          if (userSessionToken) {
+            localStorage.setItem(
+              REGISTERED_USER_STORAGE_KEY,
+              JSON.stringify({ user: updated, userToken: userSessionToken })
+            );
+          }
+        } catch {
+          // Ignore storage errors
+        }
+        return updated;
+      });
+
+      if (!userSessionToken || userSessionToken.startsWith('utok_offline_') || !navigator.onLine) {
+        return;
+      }
+      try {
+        const res = await fetch('/api/user/record-usage', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userToken: userSessionToken,
+            usageType,
+            pagesCount,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.user) {
+          const serverUser = data.user as RegisteredSBrailleUser;
+          serverUser.fullName =
+            (serverUser.fullName || '').replace(/\s*\(Master User\)\s*/gi, '').trim() ||
+            serverUser.fullName;
+          setRegisteredUser(serverUser);
+          try {
+            localStorage.setItem(
+              REGISTERED_USER_STORAGE_KEY,
+              JSON.stringify({ user: serverUser, userToken: userSessionToken })
+            );
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      } catch {
+        // Offline local update already applied
+      }
+    },
+    [userSessionToken]
+  );
+
+  const handleOpenOwnerAdminPanel = useCallback(() => {
+    if (!registeredUser?.isMasterAccount) return;
+    setMenuOpen(false);
+    setWorkspaceMenuOpen(false);
+    setShowWelcomeOverlayManually(false);
+    try {
+      window.history.pushState(null, '', '/controls');
+    } catch {
+      // Ignore pushState restrictions
+    }
+    setIsSecretAdminRoute(true);
+    screenReader.announce('Opened SBraille Unified Admin Control Panel.', 'assertive');
+  }, [registeredUser?.isMasterAccount]);
+
+  useEffect(() => {
+    if (isSecretAdminRoute || !userSessionToken) return;
+    void verifyAndHeartbeatUserSession(0);
+    const interval = window.setInterval(() => {
+      void verifyAndHeartbeatUserSession(30);
+    }, 30000);
+    return () => window.clearInterval(interval);
+  }, [isSecretAdminRoute, userSessionToken, isOnline, verifyAndHeartbeatUserSession]);
+
+  // Debounced 24-hour user file retention sync whenever user is actively composing or editing a document
+  useEffect(() => {
+    if (isSecretAdminRoute || !hasActiveDocument) return;
+    if (rawAscii.trim().length === 0 && printText.trim().length === 0) return;
+
+    const timer = window.setTimeout(() => {
+      void syncUserFile24hToServer('live-workspace', {
+        fileName: documentTitle || 'Untitled_Braille_Book',
+        tableId,
+        editorMode,
+        printText:
+          printText.trim().length > 0
+            ? printText
+            : backTranslateBrailleToText(rawAscii, tableId),
+        brailleAscii: rawAscii,
+        pageCount: formattedBook.totalPages,
+      });
+    }, 4500);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    isSecretAdminRoute,
+    hasActiveDocument,
+    documentTitle,
+    tableId,
+    editorMode,
+    printText,
+    rawAscii,
+    formattedBook.totalPages,
+    syncUserFile24hToServer,
+  ]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setIsSecretAdminRoute(checkSecretAdminRouteFromLocation());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/public-config', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data) {
+          applyPublicAdminConfig(data.config || data);
+        }
+      })
+      .catch(() => {
+        // Offline fallback uses local configuration
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [applyPublicAdminConfig]);
+
+  if (isSecretAdminRoute) {
+    return (
+      <AdminPortalWindow
+        onExitToPublicApp={() => {
+          try {
+            window.history.pushState(null, '', '/');
+          } catch {
+            // Ignore pushState restrictions
+          }
+          setIsSecretAdminRoute(false);
+          screenReader.announce('Returned to SBraille user application.', 'polite');
+        }}
+        onPublicConfigUpdated={applyPublicAdminConfig}
+      />
+    );
+  }
+
+  const shouldShowWelcomeScreen =
+    requireWelcomeGate &&
+    (showWelcomeOverlayManually ||
+      !registeredUser ||
+      !userSessionToken ||
+      accessBlockReason !== null ||
+      registeredUser.status === 'banned' ||
+      registeredUser.status === 'expired');
+
+  if (shouldShowWelcomeScreen) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100">
+        <WelcomeAccessModal
+          existingUser={registeredUser}
+          userToken={userSessionToken}
+          isOnline={isOnline}
+          blockReason={accessBlockReason}
+          blockMessage={accessBlockMessage}
+          trialTemplate={trialProfileTemplate}
+          welcomeSpeechEnabled={screenReader.isWelcomeAnnouncementEnabled()}
+          isWelcomeSpeechPlaying={isPlayingWelcome}
+          initialAccountTab={initialAccountTab}
+          autoSignInNextTime={autoSignInNextTime}
+          onToggleAutoSignInNextTime={(enabled) => {
+            setAutoSignInNextTime(enabled);
+            try {
+              localStorage.setItem(AUTO_SIGNIN_NEXT_TIME_KEY, enabled ? 'true' : 'false');
+              if (registeredUser && userSessionToken) {
+                const serialized = JSON.stringify({ user: registeredUser, userToken: userSessionToken });
+                sessionStorage.setItem(REGISTERED_USER_STORAGE_KEY, serialized);
+                if (enabled) {
+                  localStorage.setItem(REGISTERED_USER_STORAGE_KEY, serialized);
+                } else {
+                  localStorage.removeItem(REGISTERED_USER_STORAGE_KEY);
+                }
+              }
+            } catch {
+              // Ignore storage error
+            }
+          }}
+          onToggleWelcomeSpeech={() => {
+            const next = !screenReader.isWelcomeAnnouncementEnabled();
+            screenReader.setWelcomeAnnouncementEnabled(next);
+            screenReader.announce(
+              next ? 'Automatic launch welcome greeting turned ON.' : 'Automatic launch welcome greeting turned OFF.',
+              'assertive'
+            );
+          }}
+          onReplayWelcomeSpeech={() => {
+            void handleTriggerWelcomeAudio('toggle');
+          }}
+          onStartGuidedTour={(lang) => {
+            setWelcomeGuideChapter('introduction');
+            setWelcomeGuideOpen(true);
+            screenReader.announce(
+              lang === 'ur' ? 'Opened SBraille Urdu Guided Tour.' : 'Opened SBraille English Guided Tour.',
+              'polite'
+            );
+          }}
+          onOpenBusinessVideo={(lang) => {
+            setWelcomeGuideChapter('introduction');
+            setWelcomeGuideOpen(true);
+            screenReader.announce(
+              lang === 'ur'
+                ? 'Opened SBraille 5-Minute Urdu Business Showcase Video.'
+                : 'Opened SBraille 5-Minute English Business Showcase Video.',
+              'polite'
+            );
+          }}
+          onOpenUserGuide={(chapterId = 'introduction') => {
+            setWelcomeGuideChapter(chapterId);
+            setWelcomeGuideOpen(true);
+            screenReader.announce('Opened SBraille Complete User Guide.', 'polite');
+          }}
+          onOpenStartupWizard={() => {
+            setWelcomeWizardOpen(true);
+            screenReader.announce('Opened SBraille Startup Setup Wizard.', 'polite');
+          }}
+          onAccessGranted={(user, token, isFirstTimeEmailConfirmation, autoSignInPref) => {
+            const cleanUser: RegisteredSBrailleUser = {
+              ...user,
+              fullName:
+                (user.fullName || '').replace(/\s*\(Master User\)\s*/gi, '').trim() ||
+                user.fullName,
+            };
+            const rememberNextTime =
+              typeof autoSignInPref === 'boolean' ? autoSignInPref : autoSignInNextTime;
+            setAutoSignInNextTime(rememberNextTime);
+            setRegisteredUser(cleanUser);
+            setUserSessionToken(token);
+            setAccessBlockReason(null);
+            setAccessBlockMessage('');
+            setInitialAccountTab('overview');
+            // Keep the signed-in Account Hub visible right after sign-in so the user can review their account options or (for admin account only) use the Admin Panel Toggle Switch (OFF by default)
+            setShowWelcomeOverlayManually(true);
+            try {
+              const serialized = JSON.stringify({ user: cleanUser, userToken: token });
+              localStorage.setItem(AUTO_SIGNIN_NEXT_TIME_KEY, rememberNextTime ? 'true' : 'false');
+              sessionStorage.setItem(REGISTERED_USER_STORAGE_KEY, serialized);
+              if (rememberNextTime) {
+                localStorage.setItem(REGISTERED_USER_STORAGE_KEY, serialized);
+              } else {
+                localStorage.removeItem(REGISTERED_USER_STORAGE_KEY);
+              }
+              const firstSignInWizardKey = `sbraille_first_signin_wizard_${
+                cleanUser.id || cleanUser.username || cleanUser.email || 'user'
+              }`;
+              const hasSeenFirstWizard = localStorage.getItem(firstSignInWizardKey) === 'true';
+              if (isFirstTimeEmailConfirmation || !hasSeenFirstWizard) {
+                localStorage.setItem(firstSignInWizardKey, 'true');
+                setWelcomeWizardOpen(true);
+              }
+            } catch {
+              if (isFirstTimeEmailConfirmation) {
+                setWelcomeWizardOpen(true);
+              }
+            }
+          }}
+          onUserUpdated={(updatedUser) => {
+            const cleanUser: RegisteredSBrailleUser = {
+              ...updatedUser,
+              fullName:
+                (updatedUser.fullName || '').replace(/\s*\(Master User\)\s*/gi, '').trim() ||
+                updatedUser.fullName,
+            };
+            setRegisteredUser(cleanUser);
+            try {
+              if (userSessionToken) {
+                const serialized = JSON.stringify({ user: cleanUser, userToken: userSessionToken });
+                sessionStorage.setItem(REGISTERED_USER_STORAGE_KEY, serialized);
+                if (autoSignInNextTime) {
+                  localStorage.setItem(REGISTERED_USER_STORAGE_KEY, serialized);
+                }
+              }
+            } catch {
+              // Ignore storage error
+            }
+          }}
+          onSignOut={() => {
+            void handleUserSignOut();
+          }}
+          onReturnToApp={
+            registeredUser &&
+            userSessionToken &&
+            accessBlockReason === null &&
+            registeredUser.status !== 'banned' &&
+            registeredUser.status !== 'expired'
+              ? () => {
+                  setShowWelcomeOverlayManually(false);
+                  screenReader.announce('Returned to SBraille workspace.', 'polite');
+                }
+              : undefined
+          }
+          onRefreshStatus={async () => {
+            await verifyAndHeartbeatUserSession(0);
+          }}
+          onOpenAdminPanel={registeredUser?.isMasterAccount ? handleOpenOwnerAdminPanel : undefined}
+        />
+
+        {/* Complete User Guide Modal Accessible Directly Over the Welcome Page */}
+        {welcomeGuideOpen && (
+          <AppGuideModal
+            isOpen={welcomeGuideOpen}
+            asWindow={false}
+            initialChapter={welcomeGuideChapter}
+            initialChartTableId={guideChartTableId}
+            onClose={() => setWelcomeGuideOpen(false)}
+          />
+        )}
+
+        {/* Startup Setup Wizard Modal (Presented Automatically Upon First Sign-In After Email Confirmation) */}
+        <StartupWizardModal
+          isOpen={welcomeWizardOpen}
+          settings={settings}
+          currentTableId={tableId}
+          speechMode={speechMode}
+          visionTheme={visionTheme}
+          textScale={textScale}
+          largeBrailleBar={largeBrailleBar}
+          boldOutlines={boldOutlines}
+          extConfig={extConfig}
+          userName={registeredUser?.fullName}
+          userUsername={registeredUser?.username}
+          registeredUser={registeredUser}
+          userToken={userSessionToken}
+          onUserUpdated={(updatedUser) => {
+            const cleanUser: RegisteredSBrailleUser = {
+              ...updatedUser,
+              fullName:
+                (updatedUser.fullName || '').replace(/\s*\(Master User\)\s*/gi, '').trim() ||
+                updatedUser.fullName,
+            };
+            setRegisteredUser(cleanUser);
+            try {
+              if (userSessionToken) {
+                const serialized = JSON.stringify({ user: cleanUser, userToken: userSessionToken });
+                sessionStorage.setItem(REGISTERED_USER_STORAGE_KEY, serialized);
+                if (autoSignInNextTime) {
+                  localStorage.setItem(REGISTERED_USER_STORAGE_KEY, serialized);
+                }
+              }
+            } catch {
+              // Ignore storage error
+            }
+          }}
+          onComplete={(result) => {
+            setSettings(result.settings);
+            if (result.extConfig) {
+              setExtConfig(result.extConfig);
+            }
+            if (result.tableId !== tableId) {
+              handleTableChange(result.tableId as LiblouisTableId);
+            }
+            if (result.speechMode !== speechMode) {
+              handleSpeechModeChange(result.speechMode);
+            }
+            if (result.visionTheme !== visionTheme) {
+              handleSetVisionTheme(result.visionTheme);
+            }
+            if (result.textScale !== textScale) {
+              handleSetTextScale(result.textScale);
+            }
+            if (result.largeBrailleBar !== largeBrailleBar) {
+              handleToggleLargeBrailleBar();
+            }
+            if (result.boldOutlines !== boldOutlines) {
+              handleToggleBoldOutlines();
+            }
+          }}
+          onClose={() => setWelcomeWizardOpen(false)}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="min-h-screen h-screen bg-slate-950 text-slate-100 flex flex-col font-sans overflow-hidden relative"
+      onDragOver={(e) => {
+        if (e.dataTransfer?.types?.includes('Files')) {
+          e.preventDefault();
+          if (!isDragOverFile) setIsDragOverFile(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) {
+          setIsDragOverFile(false);
+        }
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setIsDragOverFile(false);
+        const droppedFile = e.dataTransfer?.files?.[0];
+        if (droppedFile) {
+          void processOpenedFile(droppedFile);
+        }
+      }}
+    >
+      {/* Drag-and-Drop Overlay */}
+      {isDragOverFile && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/90 border-4 border-dashed border-amber-400 flex items-center justify-center p-6 pointer-events-none"
+          aria-live="polite"
+        >
+          <div className="bg-slate-900 border-2 border-amber-400 rounded-2xl px-8 py-6 text-center space-y-2 shadow-2xl">
+            <FileText className="w-12 h-12 text-amber-400 mx-auto" aria-hidden="true" />
+            <div className="text-xl font-extrabold text-white">Drop Document to Open in SBraille</div>
+            <div className="text-sm text-slate-300">
+              Supports .txt, .docx, .doc, .pdf, .rtf, .odt, .epub, .brf, .brl, .pef
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Skip link for TalkBack / Keyboard navigation */}
+      <a
+        href="#main-window-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-amber-500 focus:text-slate-950 focus:font-bold focus:rounded-xl"
+      >
+        Skip to main content
+      </a>
+
+      {/* Persistent Off-Screen File Input (sr-only instead of display:none to prevent mobile/WebView first-click reload quirks) */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={SUPPORTED_IMPORT_ACCEPT}
+        onChange={handleFileSelect}
+        className="sr-only fixed -top-24 -left-24 w-px h-px opacity-0 pointer-events-none"
+        aria-hidden="true"
+        tabIndex={-1}
+      />
+
+      {/* ARIA Live Status Announcements for TalkBack */}
+      <div ref={ariaPoliteRef} role="status" aria-live="polite" aria-atomic="true" className="sr-only" />
+      <div ref={ariaAssertiveRef} role="alert" aria-live="assertive" aria-atomic="true" className="sr-only" />
+
+      {/* Compact Top App Header */}
+      <Header
+        activeWindow={activeWindow}
+        onNavigateWindow={(win) => {
+          if (win === 'workspace' && !hasActiveDocument) {
+            handleNewBlankDocument(true);
+            return;
+          }
+          navigateToWindow(win);
+        }}
+        menuOpen={menuOpen}
+        onToggleMenu={() => {
+          setMenuOpen(prev => {
+            const next = !prev;
+            screenReader.announce(next ? 'Navigation menu opened' : 'Navigation menu closed', 'polite');
+            return next;
+          });
+        }}
+        documentTitle={documentTitle}
+        hasActiveDocument={hasActiveDocument}
+        currentTableId={tableId}
+        speechMode={speechMode}
+        onCycleSpeechMode={handleCycleSpeechMode}
+        isOnline={isOnline}
+        visionTheme={visionTheme}
+        onChangeVisionTheme={handleSetVisionTheme}
+        textScale={textScale}
+        onChangeTextScale={handleSetTextScale}
+        boldOutlines={boldOutlines}
+        onToggleBoldOutlines={handleToggleBoldOutlines}
+        largeBrailleBar={largeBrailleBar}
+        onToggleLargeBrailleBar={handleToggleLargeBrailleBar}
+      />
+
+      {/* Active User License / Account Status Bar (Hidden when Subscription is turned OFF in Admin Panel) */}
+      {requireWelcomeGate &&
+        (registeredUser ? (
+          <div
+            role="region"
+            aria-label="Logged-in user account and transcriber status"
+            className="px-3 sm:px-5 py-1.5 border-b bg-slate-950 border-slate-800 text-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0"
+          >
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 tabular-nums">
+              <span
+                className={`font-extrabold ${
+                  registeredUser.profileId === 'full-access' ? 'text-amber-300' : 'text-emerald-300'
+                }`}
+              >
+                {registeredUser.profileId === 'full-access'
+                  ? 'Full Pro Edition'
+                  : registeredUser.profileId === 'personal-free'
+                    ? 'Expanded Personal Edition'
+                    : 'Personal Edition (Free Forever)'}
+              </span>
+              <span className="text-slate-600" aria-hidden="true">·</span>
+              <span>
+                <strong className="text-white">
+                  {(registeredUser.fullName || '').replace(/\s*\(Master User\)\s*/gi, '').trim() ||
+                    registeredUser.fullName}
+                </strong>{' '}
+                <span className="text-slate-400 font-mono">@{registeredUser.username || 'user'}</span>
+              </span>
+              <span className="text-slate-600" aria-hidden="true">·</span>
+              <span className="text-slate-300">
+                {registeredUser.profileId === 'full-access'
+                  ? 'Unlimited Multi-Page Book Export & Direct Embossing'
+                  : `6-Key Manual Entry: Unlimited Pages · Imported Files: 1 Page of Choice/Attempt · All Displays Unlocked (up to ${registeredUser.limits.maxBrailleDisplayCells || 32} cells)`}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {registeredUser.isMasterAccount && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={false}
+                  onClick={handleOpenOwnerAdminPanel}
+                  className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-amber-400/70 text-amber-200 font-extrabold text-xs cursor-pointer shadow flex items-center gap-1.5"
+                  aria-label="Toggle Admin Control Panel ON (Currently OFF)"
+                >
+                  <span className="w-6 h-3.5 rounded-full bg-slate-700 p-0.5 flex items-center justify-start">
+                    <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+                  </span>
+                  <span>Admin Panel: OFF</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setInitialAccountTab('overview');
+                  setShowWelcomeOverlayManually(true);
+                  screenReader.announce(
+                    'Opened Account and Transcriber Overview window.',
+                    'polite'
+                  );
+                }}
+                className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-200 font-bold text-xs cursor-pointer"
+              >
+                Account &amp; Plan
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInitialAccountTab('edit-profile');
+                  setShowWelcomeOverlayManually(true);
+                  screenReader.announce('Opened Edit Profile settings.', 'polite');
+                }}
+                className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs cursor-pointer"
+              >
+                Edit Profile
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInitialAccountTab('change-password');
+                  setShowWelcomeOverlayManually(true);
+                  screenReader.announce('Opened Change Password settings.', 'polite');
+                }}
+                className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs cursor-pointer"
+              >
+                Change Password
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInitialAccountTab('upgrade-pro');
+                  setShowWelcomeOverlayManually(true);
+                  screenReader.announce('Opened SBraille Pro Plans, Pricing, and Upgrade options.', 'polite');
+                }}
+                className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300 font-extrabold text-xs cursor-pointer"
+              >
+                {registeredUser.profileId !== 'full-access' ? 'Plans & Upgrade to Pro' : 'Pro Plans & Extra Seats'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void handleUserSignOut();
+                }}
+                className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-rose-950/80 border border-slate-700 hover:border-rose-500/60 text-slate-300 hover:text-rose-200 font-bold text-xs cursor-pointer"
+              >
+                Sign Out
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div
+            role="region"
+            aria-label="Logged-out account status"
+            className="px-3 sm:px-5 py-1.5 border-b bg-slate-950 border-slate-800 text-slate-300 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0"
+          >
+            <span>You are currently signed out of SBraille Transcriber.</span>
+            <button
+              type="button"
+              onClick={() => {
+                setShowWelcomeOverlayManually(true);
+                screenReader.announce('Opened Welcome and Sign-In screen.', 'polite');
+              }}
+              className="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs cursor-pointer"
+            >
+              Sign In / Create Free Account
+            </button>
+          </div>
+        ))}
+
+      {/* Accessible Live Broadcast Banner (Only shown when enabled by Administrator) */}
+      {publicBroadcastBanner?.broadcastBannerEnabled &&
+        publicBroadcastBanner?.broadcastBannerMessage &&
+        !broadcastDismissed && (
+          <div
+            role="region"
+            aria-label={publicBroadcastBanner.broadcastBannerTitle || 'SBraille Official Update Notice'}
+            aria-live="polite"
+            className={`px-4 py-2.5 border-b flex items-center justify-between gap-4 shrink-0 ${
+              publicBroadcastBanner.broadcastBannerTone === 'amber'
+                ? 'bg-amber-950/90 border-amber-500 text-amber-100'
+                : publicBroadcastBanner.broadcastBannerTone === 'info'
+                ? 'bg-sky-950/90 border-sky-500 text-sky-100'
+                : 'bg-emerald-950/90 border-emerald-500 text-emerald-100'
+            }`}
+          >
+            <div className="text-xs sm:text-sm">
+              <strong className="font-bold mr-2">
+                {publicBroadcastBanner.broadcastBannerTitle || 'SBraille Notice'}:
+              </strong>
+              <span>{publicBroadcastBanner.broadcastBannerMessage}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBroadcastDismissed(true)}
+              aria-label="Dismiss announcement notice"
+              className="px-2.5 py-1 rounded bg-slate-900/80 hover:bg-slate-800 text-xs font-semibold text-white shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+      {/* Accessible Slide-Down / Drawer Navigation Menu (Switches Windows cleanly) */}
+      {menuOpen && (
+        <div
+          id="sbraille-window-menu"
+          className="fixed inset-0 z-50 bg-black/75 flex justify-start"
+          role="dialog"
+          aria-modal="true"
+          aria-label="SBraille Application Windows Menu"
+          onClick={() => setMenuOpen(false)}
+        >
+          <nav
+            className="w-full max-w-xs sm:max-w-sm bg-slate-900 border-r-2 border-amber-400/50 h-full p-4 flex flex-col gap-3 overflow-y-auto shadow-2xl"
+            aria-label="Application Windows"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-700">
+              <div>
+                <h2 className="text-lg font-extrabold text-white">SBraille Menu</h2>
+                <p className="text-xs sm:text-sm text-slate-300">Choose a window to open</p>
+              </div>
+              <button
+                ref={menuCloseBtnRef}
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border-2 border-slate-600 min-h-[48px] min-w-[48px] flex items-center justify-center"
+                aria-label="Close navigation menu"
+              >
+                <X className="w-6 h-6" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="space-y-4 flex-1">
+              <div className="space-y-2" role="group" aria-labelledby="menu-group-docs">
+                <h3 id="menu-group-docs" className="text-xs font-extrabold uppercase tracking-wider text-amber-300 px-1">
+                  Documents
+                </h3>
+
+                <button
+                  type="button"
+                  onClick={() => navigateToWindow('home', 'Start Menu opened')}
+                  className={`w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] border-2 transition ${
+                    activeWindow === 'home'
+                      ? 'bg-amber-400 text-slate-950 border-amber-300'
+                      : 'bg-slate-950 hover:bg-slate-800 text-white border-slate-700'
+                  }`}
+                >
+                  <Home className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <span>Start Menu</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleNewBlankDocument(false)}
+                  className="w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] bg-slate-950 hover:bg-slate-800 text-white border-2 border-slate-700 transition"
+                >
+                  <Edit3 className="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true" />
+                  <span>New Blank Document</span>
+                </button>
+
+                {hasActiveDocument && (
+                  <button
+                    type="button"
+                    onClick={() => navigateToWindow('workspace', `Opened workspace for ${documentTitle}`)}
+                    className={`w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] border-2 transition ${
+                      activeWindow === 'workspace'
+                        ? 'bg-amber-400 text-slate-950 border-amber-300'
+                        : 'bg-slate-950 hover:bg-slate-800 text-white border-slate-700'
+                    }`}
+                  >
+                    <BookMarked className="w-5 h-5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">Open Composer: {documentTitle}</span>
+                  </button>
+                )}
+
+                {savedDraft && (
+                  <button
+                    type="button"
+                    onClick={handleOpenLastSavedDraft}
+                    className="w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] bg-slate-950 hover:bg-slate-800 text-emerald-300 border-2 border-emerald-500/40 transition"
+                  >
+                    <BookOpen className="w-5 h-5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">Last Saved Draft: {savedDraft.title}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  data-file-open-trigger="true"
+                  onClick={() => {
+                    void triggerOpenFilePicker();
+                  }}
+                  className="w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] bg-slate-950 hover:bg-slate-800 text-white border-2 border-slate-700 transition"
+                >
+                  <FileCode className="w-5 h-5 text-sky-400 shrink-0" aria-hidden="true" />
+                  <span>Open File from Device</span>
+                </button>
+
+                {hasActiveDocument && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => navigateToWindow('reader', 'Opened Reading Mode with Auto-Scroll')}
+                      className={`w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] border-2 transition ${
+                        activeWindow === 'reader'
+                          ? 'bg-amber-400 text-slate-950 border-amber-300'
+                          : 'bg-slate-950 hover:bg-slate-800 text-white border-slate-700'
+                      }`}
+                    >
+                      <BookOpen className="w-5 h-5 shrink-0" aria-hidden="true" />
+                      <span>Reading Mode (Auto-Scroll)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => navigateToWindow('export', 'Opened Save and Export window')}
+                      className={`w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] border-2 transition ${
+                        activeWindow === 'export'
+                          ? 'bg-amber-400 text-slate-950 border-amber-300'
+                          : 'bg-slate-950 hover:bg-slate-800 text-white border-slate-700'
+                      }`}
+                    >
+                      <Download className="w-5 h-5 shrink-0" aria-hidden="true" />
+                      <span>Save &amp; Export</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => navigateToWindow('emboss', 'Opened Direct Braille Embossing Center')}
+                      className={`w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] border-2 transition ${
+                        activeWindow === 'emboss'
+                          ? 'bg-amber-400 text-slate-950 border-amber-300'
+                          : 'bg-slate-950 hover:bg-slate-800 text-emerald-300 border-slate-700'
+                      }`}
+                    >
+                      <Printer className="w-5 h-5 shrink-0" aria-hidden="true" />
+                      <span>Direct Emboss (Alt + X)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleCloseDocumentKeepDraft}
+                      className="w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] bg-slate-950 hover:bg-slate-800 text-white border-2 border-slate-700 transition"
+                    >
+                      <Home className="w-5 h-5 text-sky-400 shrink-0" aria-hidden="true" />
+                      <span>Close Document (Keep Draft)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleRequestDiscardDocument}
+                      className="w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] bg-rose-950/50 hover:bg-rose-950/80 text-rose-200 border-2 border-rose-500/60 transition"
+                    >
+                      <LogOut className="w-5 h-5 text-rose-400 shrink-0" aria-hidden="true" />
+                      <span>Discard &amp; Exit Without Saving</span>
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <div className="space-y-2" role="group" aria-labelledby="menu-group-tools">
+                <h3 id="menu-group-tools" className="text-xs font-extrabold uppercase tracking-wider text-amber-300 px-1">
+                  Tools &amp; Settings
+                </h3>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTablesInitialView('browse');
+                    navigateToWindow('tables', 'Opened 330+ Languages and 372 Braille Tables window');
+                  }}
+                  className={`w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] border-2 transition ${
+                    activeWindow === 'tables' && tablesInitialView === 'browse'
+                      ? 'bg-amber-400 text-slate-950 border-amber-300'
+                      : 'bg-slate-950 hover:bg-slate-800 text-white border-slate-700'
+                  }`}
+                >
+                  <Layers className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <span>330+ Languages &amp; {allAvailableTables.length} Tables ({activeTableMeta.language})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTablesInitialView('customise');
+                    navigateToWindow('tables', 'Opened Customise, Import and Export Braille Tables window');
+                  }}
+                  className={`w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] border-2 transition ${
+                    activeWindow === 'tables' && tablesInitialView === 'customise'
+                      ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                      : 'bg-slate-950 hover:bg-slate-800 text-emerald-300 border-slate-700'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <span>Customise &amp; Import Tables</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSettingsTab('dimensions');
+                    navigateToWindow('settings', 'Opened Settings window');
+                  }}
+                  className={`w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] border-2 transition ${
+                    activeWindow === 'settings'
+                      ? 'bg-amber-400 text-slate-950 border-amber-300'
+                      : 'bg-slate-950 hover:bg-slate-800 text-white border-slate-700'
+                  }`}
+                >
+                  <Sliders className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <span>Settings &amp; Braille Display</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSettingsTab('headers');
+                    navigateToWindow('settings', 'Opened Running Header and Footer Settings');
+                  }}
+                  className="w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] bg-slate-950 hover:bg-slate-800 text-sky-300 border-2 border-slate-700 transition"
+                >
+                  <FileText className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <span>Running Header &amp; Footer (Alt + F)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSettingsTab('app');
+                    setOpenWizardOnMount(true);
+                    navigateToWindow('settings', 'Opened Startup Setup Wizard');
+                  }}
+                  className="w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] bg-slate-950 hover:bg-slate-800 text-amber-300 border-2 border-amber-400/50 transition"
+                >
+                  <Sparkles className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <span>Startup Setup Wizard (Alt + U)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCycleVisionTheme}
+                  className="w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] bg-slate-950 hover:bg-slate-800 text-amber-300 border-2 border-amber-400/50 transition"
+                >
+                  <Contrast className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <span>Colors: {getVisionThemeMeta(visionTheme).shortLabel}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGuideChapter('introduction');
+                    navigateToWindow('guide', 'Opened User Guide window');
+                  }}
+                  className={`w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] border-2 transition ${
+                    activeWindow === 'guide' && guideChapter !== 'braille-charts'
+                      ? 'bg-amber-400 text-slate-950 border-amber-300'
+                      : 'bg-slate-950 hover:bg-slate-800 text-white border-slate-700'
+                  }`}
+                >
+                  <BookOpen className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <span>User Guide &amp; Help</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGuideChartTableId(tableId);
+                    setGuideChapter('braille-charts');
+                    navigateToWindow('guide', 'Opened Braille Charts in User Guide');
+                  }}
+                  className={`w-full px-4 py-3 rounded-xl text-left text-base font-bold flex items-center gap-3 min-h-[52px] border-2 transition ${
+                    activeWindow === 'guide' && guideChapter === 'braille-charts'
+                      ? 'bg-amber-400 text-slate-950 border-amber-300'
+                      : 'bg-slate-950 hover:bg-slate-800 text-white border-slate-700'
+                  }`}
+                >
+                  <Grid className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <span>Braille Charts ({allAvailableTables.length} Tables)</span>
+                </button>
+
+                {registeredUser?.isMasterAccount && (
+                  <button
+                    type="button"
+                    onClick={handleOpenOwnerAdminPanel}
+                    className="w-full px-4 py-3 rounded-xl text-left text-base font-extrabold flex items-center gap-3 min-h-[52px] bg-emerald-400 hover:bg-emerald-300 text-slate-950 border-2 border-emerald-200 transition shadow"
+                  >
+                    <Sliders className="w-5 h-5 shrink-0" aria-hidden="true" />
+                    <span>Admin Control Panel (/controls)</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-slate-800 space-y-2 text-xs text-slate-400">
+              <div>
+                SBraille V1.0 Made with love and care by <strong className="text-amber-400">Shahid Sohail Zafar</strong>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href="https://wa.me/923005155202"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-semibold min-h-[36px] inline-flex items-center"
+                >
+                  WhatsApp: +923005155202
+                </a>
+                <a
+                  href="mailto:rjssz@live.com"
+                  className="px-2.5 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/35 text-sky-300 font-semibold min-h-[36px] inline-flex items-center"
+                >
+                  rjssz@live.com
+                </a>
+              </div>
+            </div>
+          </nav>
+        </div>
+      )}
+
+      {/* SINGLE ACTIVE WINDOW ROUTER */}
+      <main id="main-window-content" className="flex-1 flex flex-col min-h-0 overflow-hidden">
+        {/* 1. START MENU / HOME WINDOW */}
+        {activeWindow === 'home' && (
+          <HomeWindow
+            savedDraft={savedDraft}
+            hasActiveSessionDoc={hasActiveDocument}
+            activeDocTitle={documentTitle}
+            currentTableId={tableId}
+            brailleDisplayModelId={displayModel.id}
+            brailleDisplayCells={displayCells}
+            embosserModelId={settings.embosser?.modelId}
+            speechMode={speechMode}
+            isOnline={isOnline}
+            totalTablesCount={getAllAvailableTables().length}
+            onNewBlankDocument={() => handleNewBlankDocument(false)}
+            onResumeActiveDocument={() => navigateToWindow('workspace', `Resumed ${documentTitle}`)}
+            onOpenSavedDraft={handleOpenLastSavedDraft}
+            onOpenBrfFile={() => {
+              void triggerOpenFilePicker();
+            }}
+            onOpenEmboss={() => navigateToWindow('emboss', 'Opened Direct Braille Embossing Center')}
+            onOpenTables={() => navigateToWindow('tables', 'Opened 330+ Languages and 372 Braille Tables window')}
+            onOpenSettings={() => {
+              setSettingsTab('dimensions');
+              navigateToWindow('settings', 'Opened Settings window');
+            }}
+            onOpenWizard={() => {
+              setSettingsTab('app');
+              setOpenWizardOnMount(true);
+              navigateToWindow('settings', 'Opened Startup Setup Wizard');
+            }}
+            onOpenGuide={() => {
+              setGuideChapter('introduction');
+              navigateToWindow('guide', 'Opened User Guide window');
+            }}
+            onOpenPlansAndPricing={() => {
+              setInitialAccountTab('upgrade-pro');
+              setShowWelcomeOverlayManually(true);
+              screenReader.announce('Opened Official SBraille Pro Plans and Book Conversion Rates.', 'polite');
+            }}
+            onOpenCloudLibrary={() => {
+              setCloudLibraryOpen(true);
+              screenReader.announce('Opened Cloud Document Library.', 'polite');
+            }}
+            cloudDocsCount={cloudDocs.length}
+            isCloudSignedIn={Boolean(cloudUser)}
+            visionTheme={visionTheme}
+            onChangeVisionTheme={handleSetVisionTheme}
+            textScale={textScale}
+            onChangeTextScale={handleSetTextScale}
+            boldOutlines={boldOutlines}
+            onToggleBoldOutlines={handleToggleBoldOutlines}
+          />
+        )}
+
+        {/* 2. HARDWARE-STYLE COMPOSER WORKSPACE (ALL CONTROLS ABOVE BRAILLE DISPLAY · ZERO EXTRA ITEMS BETWEEN BRAILLE DISPLAY & TYPING AREA) */}
+        {activeWindow === 'workspace' && (
+          <div className="flex-1 flex flex-col min-h-0 max-w-7xl w-full mx-auto px-2 sm:px-4 py-2.5 gap-2.5 overflow-hidden">
+            {/* TOP ORGANIZED WORKSPACE TOOLBAR — All Document & Typing Controls Cleanly Arranged ABOVE the Braille Display */}
+            <section
+              className="bg-slate-900 border border-slate-700 rounded-2xl px-3.5 sm:px-4 py-2.5 space-y-2.5 shrink-0"
+              aria-label="Document actions and typing controls"
+            >
+              {/* Row 1: Document Identity & Primary Actions */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <h1
+                      ref={workspaceHeadingRef}
+                      tabIndex={-1}
+                      className="text-base sm:text-lg font-extrabold text-white truncate focus:outline-none"
+                    >
+                      {documentTitle || 'Untitled_Braille_Book'}
+                    </h1>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm text-slate-300">
+                    <span>
+                      {editorMode === 'braille' ? 'Direct Braille (As Typed)' : 'Table Translate'}
+                    </span>
+                    <span className="text-slate-600" aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={() => navigateToWindow('tables', 'Opened Braille Tables to switch translation table')}
+                      className="text-amber-300 hover:text-amber-200 hover:underline font-medium truncate max-w-[260px] sm:max-w-[360px] text-left cursor-pointer"
+                      aria-label={`Active Braille table: ${activeTableMeta.name}. Activate to switch table.`}
+                      title="Switch Braille Table (Alt + T)"
+                    >
+                      {activeTableMeta.name}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  {/* Quick Find Toggle (Print Text & Braille Dot Pattern Search) */}
+                  <button
+                    type="button"
+                    onClick={() => (showFindBar ? closeFindBar(true) : openFindBar('find'))}
+                    aria-pressed={showFindBar}
+                    className={`px-3 py-2 rounded-xl border text-sm font-semibold transition flex items-center gap-1.5 min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer ${
+                      showFindBar
+                        ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                        : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-100'
+                    }`}
+                    aria-label={showFindBar ? 'Close Find and Replace bar' : 'Find and Replace by Text or Braille Dots (Ctrl + F)'}
+                    title="Find & Replace by Text or Braille Dots (Ctrl + F)"
+                  >
+                    <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="hidden md:inline">Find</span>
+                  </button>
+
+                  {/* Bookmarks & Smart Auto-Resume Button */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBookmarksModalOpen(true);
+                      screenReader.announce('Opened Bookmarks and Resume Position panel', 'polite');
+                    }}
+                    className={`px-3 py-2 rounded-xl border text-sm font-semibold transition flex items-center gap-1.5 min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                      docBookmarks.length > 0
+                        ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/70 text-amber-200'
+                        : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-100'
+                    }`}
+                    aria-label={`Bookmarks and Resume Position${docBookmarks.length > 0 ? ` (${docBookmarks.length} saved)` : ''} (Alt + Shift + B)`}
+                    title="Bookmarks & Resume Position (Alt + Shift + B · Quick Drop: Ctrl + Shift + B)"
+                  >
+                    <Bookmark className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+                    <span className="hidden lg:inline">
+                      Bookmarks{docBookmarks.length > 0 ? ` (${docBookmarks.length})` : ''}
+                    </span>
+                  </button>
+
+                  {/* Insert Tactile Image (JPG to Braille) Button */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTactileImageModalOpen(true);
+                      screenReader.announce('Opened Tactile Image Converter', 'polite');
+                    }}
+                    className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-sm font-semibold transition flex items-center gap-1.5 min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer"
+                    aria-label="Insert Tactile Image from JPG or PNG"
+                    title="Upload a JPG or PNG image and insert it as a tactile Braille graphic"
+                  >
+                    <ImageIcon className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+                    <span className="hidden xl:inline">Tactile Image</span>
+                  </button>
+
+                  {/* Cloud Document Library & Sync Button */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCloudLibraryOpen(true);
+                      screenReader.announce('Opened Cloud Document Library', 'polite');
+                    }}
+                    className={`px-3 py-2 rounded-xl border text-sm font-semibold transition flex items-center gap-1.5 min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer ${
+                      activeCloudDocId && cloudUser
+                        ? 'bg-sky-500/15 hover:bg-sky-500/25 border-sky-400/70 text-sky-200'
+                        : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-100'
+                    }`}
+                    aria-label={
+                      activeCloudDocId && cloudUser
+                        ? 'Cloud Document Library — Current book is synced (Alt + Shift + C)'
+                        : 'Open Cloud Document Library to save and sync across devices (Alt + Shift + C)'
+                    }
+                    title="Cloud Document Library & Sync (Alt + Shift + C)"
+                  >
+                    <Cloud className={`w-4 h-4 shrink-0 ${activeCloudDocId && cloudUser ? 'text-sky-300' : 'text-sky-400'}`} aria-hidden="true" />
+                    <span className="hidden xl:inline">
+                      {cloudSyncing ? 'Syncing...' : activeCloudDocId && cloudUser ? 'Synced' : 'Cloud'}
+                    </span>
+                  </button>
+
+                  {/* 1-Tap Full Page Preview Toggle (Locked when Embossing Display Mode is disabled in Personal Use Only) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (activeAccountUser && activeAccountUser.features.allowEmbossingDisplayMode === false) {
+                        openProFeaturePrompt(
+                          'Embossing Display Mode',
+                          'Embossing Display Mode is a paid SBraille Pro feature on your current profile. Explore our Annual Pro Plans or Pay-As-You-Go Book Conversion to pick the option that suits you best.'
+                        );
+                        return;
+                      }
+                      setShowPagePreview(prev => {
+                        const next = !prev;
+                        screenReader.announce(
+                          next
+                            ? 'Full document page preview shown above the Braille display'
+                            : 'Full document page preview hidden. Focused on large Braille display and typing area.',
+                          'polite'
+                        );
+                        return next;
+                      });
+                    }}
+                    aria-pressed={showPagePreview && activeAccountUser?.features.allowEmbossingDisplayMode !== false}
+                    className={`px-3 py-2 rounded-xl border text-sm font-semibold transition flex items-center gap-1.5 min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer ${
+                      activeAccountUser && activeAccountUser.features.allowEmbossingDisplayMode === false
+                        ? 'bg-slate-900 border-slate-700 text-slate-400'
+                        : showPagePreview
+                        ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                        : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-100'
+                    }`}
+                    aria-label={
+                      activeAccountUser && activeAccountUser.features.allowEmbossingDisplayMode === false
+                        ? 'Embossing Page View requires a Full License'
+                        : showPagePreview
+                        ? 'Hide full page preview above Braille display'
+                        : 'Show full page preview above Braille display'
+                    }
+                  >
+                    <PanelTop className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="hidden sm:inline">
+                      {activeAccountUser && activeAccountUser.features.allowEmbossingDisplayMode === false
+                        ? 'Page View (Full License)'
+                        : showPagePreview
+                        ? 'Hide Page'
+                        : 'Page View'}
+                    </span>
+                  </button>
+
+                  {/* Unified Organized Document Options Button (Neutral High-Contrast) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWorkspaceMenuOpen(true);
+                      screenReader.announce('Opened organized Document Options menu', 'polite');
+                    }}
+                    aria-expanded={workspaceMenuOpen}
+                    aria-haspopup="dialog"
+                    className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 text-sm font-bold transition flex items-center gap-1.5 min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer"
+                    aria-label="Open Document Options menu for file actions, Braille display settings, page formats, keyboards, speech, and color themes"
+                  >
+                    <SlidersHorizontal className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+                    <span>Options</span>
+                  </button>
+
+                  {/* Direct Emboss Hardware Button */}
+                  <button
+                    type="button"
+                    onClick={() => navigateToWindow('emboss', 'Opened Direct Braille Embossing Center')}
+                    className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 text-sm font-bold transition flex items-center gap-1.5 min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer"
+                    aria-label="Emboss document directly via SBraille (Alt + X)"
+                    title="Emboss Document Directly (Alt + X)"
+                  >
+                    <Printer className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                    <span className="hidden sm:inline">Emboss</span>
+                  </button>
+
+                  {/* Single Dominant Primary CTA: Save / Export */}
+                  <button
+                    type="button"
+                    onClick={() => navigateToWindow('export', 'Opened Save and Export window')}
+                    className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-extrabold transition flex items-center gap-1.5 min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer"
+                    aria-label="Save and Export file (Alt + S)"
+                  >
+                    <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Save / Export</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Row 2: Typing Mode Switch & Essential Composer Controls — Placed ABOVE Braille Display */}
+              <div className="pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Segmented Input Mode Switch: Direct Braille vs Table Translate */}
+                  <div
+                    className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-700"
+                    role="tablist"
+                    aria-label="Typing Input Mode"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={editorMode === 'braille'}
+                      onClick={() => handleSwitchEditorMode('braille')}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-bold transition min-h-[36px] whitespace-nowrap cursor-pointer ${
+                        editorMode === 'braille'
+                          ? 'bg-emerald-500 text-slate-950'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      Direct Braille
+                    </button>
+
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={editorMode === 'print'}
+                      onClick={() => handleSwitchEditorMode('print')}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-bold transition min-h-[36px] whitespace-nowrap cursor-pointer ${
+                        editorMode === 'print'
+                          ? 'bg-sky-400 text-slate-950'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      Translate ({activeTableMeta.language})
+                    </button>
+                  </div>
+
+                  {/* Call-to-Activate Typing Area Button for TalkBack & Touch Users */}
+                  <button
+                    type="button"
+                    onClick={handleActivateTypingArea}
+                    className="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/70 font-bold text-sm transition flex items-center gap-1.5 min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer"
+                    aria-label="Activate Typing Area. Moves focus into the text box below the Braille Display for TalkBack Braille Keyboard or touch keyboard."
+                  >
+                    <Edit3 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Type Here</span>
+                  </button>
+                </div>
+
+                {/* Compact Composer Utility Actions */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => { void handlePasteIntoTypingArea(); }}
+                    className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-sm font-semibold flex items-center gap-1.5 min-h-[44px] whitespace-nowrap shrink-0 transition cursor-pointer"
+                    aria-label="Paste text or Braille from clipboard into typing area at cursor"
+                    title="Paste text or Braille at cursor"
+                  >
+                    <ClipboardPaste className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
+                    <span>Paste</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSettingsTab('headers');
+                      navigateToWindow('settings', 'Opened Running Header and Footer Settings');
+                    }}
+                    className={`px-3 py-2 rounded-xl border text-sm font-semibold flex items-center gap-1.5 min-h-[44px] whitespace-nowrap shrink-0 transition cursor-pointer ${
+                      settings.header.location !== 'none' || settings.footer.location !== 'none'
+                        ? 'bg-emerald-500/15 border-emerald-400/70 text-emerald-200 hover:bg-emerald-500/25'
+                        : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-100'
+                    }`}
+                    aria-label="Configure Running Header and Footer (Alt + F)"
+                    title="Running Header & Footer (Alt + F)"
+                  >
+                    <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="hidden lg:inline">Header / Footer</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPerkinsOpen(prev => !prev)}
+                    aria-pressed={perkinsOpen}
+                    className={`px-3 py-2 rounded-xl border text-sm font-semibold flex items-center gap-1.5 min-h-[44px] whitespace-nowrap shrink-0 transition cursor-pointer ${
+                      perkinsOpen
+                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                        : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-100'
+                    }`}
+                    aria-label={perkinsOpen ? 'Hide on-screen 6-dot Perkins keyboard (Alt + K)' : 'Show on-screen 6-dot Perkins keyboard (Alt + K)'}
+                    title="On-Screen Perkins Keypad (Alt + K)"
+                  >
+                    <Keyboard className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="hidden md:inline">Perkins</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Smart Auto-Resume Inline Notice (Shown cleanly when reopening a saved draft, file, or cloud book) */}
+              {resumeBanner && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="bg-emerald-950/50 border border-emerald-500/50 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-emerald-100 tabular-nums"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <History className="w-4 h-4 text-emerald-300 shrink-0" aria-hidden="true" />
+                    <span className="font-semibold text-white">Resumed where you left off</span>
+                    <span className="text-emerald-300/70" aria-hidden="true">·</span>
+                    <span>
+                      Line {resumeBanner.line}, Col {resumeBanner.col} · Page {isFreePersonalPlanUser ? 1 : resumeBanner.page}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        jumpToDocumentPosition(
+                          resumeBanner.cursorIndex,
+                          resumeBanner.line,
+                          resumeBanner.col,
+                          resumeBanner.page,
+                          'last reading spot'
+                        )
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs min-h-[36px] cursor-pointer"
+                    >
+                      Jump to Spot
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setResumeBanner(null)}
+                      className="p-1.5 rounded-lg bg-slate-900/70 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white min-h-[36px] min-w-[36px] flex items-center justify-center cursor-pointer"
+                      aria-label="Dismiss resume notification"
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Feature #34: Advanced Braille Find & Replace Bar (Print Text OR Exact Braille Dot Pattern) */}
+              {showFindBar && (
+                <div
+                  role="region"
+                  aria-label={`Advanced Find and Replace in ${editorMode === 'braille' ? 'Direct Braille' : 'Print Text'}`}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      closeFindBar(true);
+                    }
+                  }}
+                  className="bg-slate-950 px-3 py-2.5 rounded-xl border-2 border-sky-400 space-y-2 shadow-lg"
+                >
+                  {/* Dedicated ARIA Live Region so Screen Readers announce every Find / Replace / Replace All result */}
+                  <div
+                    role="status"
+                    aria-live="assertive"
+                    aria-atomic="true"
+                    className="sr-only"
+                  >
+                    {findReplaceLiveMsg}
+                  </div>
+
+                  {/* Row 0: Search Mode Tabs (Print/Text vs Braille Dots) + Match Options */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-slate-800">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div
+                        className="flex items-center gap-1 bg-slate-900 p-0.5 rounded-lg border border-slate-700"
+                        role="tablist"
+                        aria-label="Search Mode"
+                      >
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={findSearchMode === 'text'}
+                          onClick={() => {
+                            setFindSearchMode('text');
+                            setActiveFindMatchIdx(-1);
+                            screenReader.announce('Find mode switched to Print and Text search', 'polite');
+                          }}
+                          className={`px-2.5 py-1 rounded-md text-xs font-bold min-h-[34px] cursor-pointer transition ${
+                            findSearchMode === 'text'
+                              ? 'bg-sky-400 text-slate-950'
+                              : 'text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          Print / Text
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={findSearchMode === 'dots'}
+                          onClick={() => {
+                            setFindSearchMode('dots');
+                            setActiveFindMatchIdx(-1);
+                            screenReader.announce(
+                              'Find mode switched to Braille Dot Pattern search. Type dot numbers like 456 23456, Unicode Braille, or Braille ASCII.',
+                              'polite'
+                            );
+                          }}
+                          className={`px-2.5 py-1 rounded-md text-xs font-bold min-h-[34px] cursor-pointer transition ${
+                            findSearchMode === 'dots'
+                              ? 'bg-amber-400 text-slate-950'
+                              : 'text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          Braille Dots (e.g. 456 23456)
+                        </button>
+                      </div>
+
+                      {findSearchMode === 'text' && editorMode === 'print' && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFindMatchCase((prev) => !prev);
+                              setActiveFindMatchIdx(-1);
+                            }}
+                            aria-pressed={findMatchCase}
+                            className={`px-2.5 py-1 rounded-lg border text-xs font-bold min-h-[34px] cursor-pointer transition ${
+                              findMatchCase
+                                ? 'bg-sky-500/25 border-sky-400 text-sky-200'
+                                : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+                            }`}
+                            title="Match exact uppercase/lowercase"
+                          >
+                            Match Case (Aa)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFindWholeWord((prev) => !prev);
+                              setActiveFindMatchIdx(-1);
+                            }}
+                            aria-pressed={findWholeWord}
+                            className={`px-2.5 py-1 rounded-lg border text-xs font-bold min-h-[34px] cursor-pointer transition ${
+                              findWholeWord
+                                ? 'bg-sky-500/25 border-sky-400 text-sky-200'
+                                : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+                            }`}
+                            title="Match whole words only"
+                          >
+                            Whole Word
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="text-xs text-slate-400">
+                      {findSearchMode === 'dots'
+                        ? editorMode === 'print'
+                          ? `Matches dots across ${activeTableMeta.name}`
+                          : 'Matches exact dot sequence in Braille editor'
+                        : editorMode === 'braille'
+                        ? 'Direct Braille search'
+                        : 'Text search'}
+                    </div>
+                  </div>
+
+                  {/* Row 1: Find Input + Match Counter + Previous / Next + Close */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-2 flex-1 min-w-[200px] bg-slate-900 border border-slate-700 focus-within:border-sky-400 rounded-lg px-2.5">
+                      <Search className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
+                      <label htmlFor="sbraille-find-input" className="sr-only">
+                        {findSearchMode === 'dots'
+                          ? 'Find Braille dot pattern such as 456 23456 or Unicode Braille'
+                          : `Find ${editorMode === 'braille' ? 'Braille dots or ASCII' : 'text'}`}
+                      </label>
+                      <input
+                        id="sbraille-find-input"
+                        ref={findInputRef}
+                        type="search"
+                        value={findQuery}
+                        onChange={e => {
+                          setFindQuery(e.target.value);
+                          setActiveFindMatchIdx(-1);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleFindNavigate(e.shiftKey ? 'prev' : 'next');
+                          }
+                        }}
+                        placeholder={
+                          findSearchMode === 'dots'
+                            ? 'Enter dot numbers (456 23456 or 1 6 123 125), Unicode ⠸⠾, or ASCII...'
+                            : editorMode === 'braille'
+                            ? 'Find Braille (dots ⠁⠃⠉ or ASCII)...'
+                            : 'Find text (Urdu, English, Arabic)...'
+                        }
+                        className={`flex-1 bg-transparent text-sm sm:text-base text-white placeholder-slate-400 focus:outline-none min-h-[42px] ${
+                          findSearchMode === 'text' && editorMode === 'braille' && directBrailleFormat === 'unicode'
+                            ? 'braille-font'
+                            : ''
+                        }`}
+                        aria-describedby="sbraille-find-match-count"
+                      />
+                      <span
+                        id="sbraille-find-match-count"
+                        className="text-xs font-extrabold px-2 py-0.5 rounded bg-slate-800 text-sky-300 whitespace-nowrap tabular-nums"
+                        aria-live="polite"
+                      >
+                        {findQuery.length === 0
+                          ? (findSearchMode === 'dots' ? 'Dot Pattern' : editorMode === 'braille' ? 'Braille' : 'Text')
+                          : !hasValidFindQuery
+                          ? 'Invalid dots'
+                          : findMatches.length === 0
+                          ? '0 matches'
+                          : activeFindMatchIdx >= 0
+                          ? `${activeFindMatchIdx + 1} / ${findMatches.length}`
+                          : `${findMatches.length} found`}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleFindNavigate('prev')}
+                        disabled={!hasValidFindQuery}
+                        className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 border border-slate-600 text-white font-bold text-sm min-h-[42px] min-w-[42px] flex items-center justify-center gap-1 cursor-pointer"
+                        aria-label="Find previous match"
+                        title="Find Previous (Shift+Enter)"
+                      >
+                        <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                        <span className="hidden sm:inline">Prev</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleFindNavigate('next')}
+                        disabled={!hasValidFindQuery}
+                        className="px-3.5 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 disabled:opacity-40 text-slate-950 font-extrabold text-sm min-h-[42px] flex items-center justify-center gap-1 cursor-pointer"
+                        aria-label="Find next match"
+                        title="Find Next (Enter)"
+                      >
+                        <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                        <span>Next</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => closeFindBar(true)}
+                        className="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 hover:text-white min-h-[42px] min-w-[42px] flex items-center justify-center cursor-pointer"
+                        aria-label="Close Find and Replace bar and return to typing area"
+                        title="Close (Escape)"
+                      >
+                        <X className="w-5 h-5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Live Parsed Braille Dot Preview Strip (when in Braille Dots Mode) */}
+                  {findSearchMode === 'dots' && parsedFindDotQuery && parsedFindDotQuery.isValid && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-amber-500/40 text-xs text-slate-200 tabular-nums">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <span className="text-amber-300 font-bold">Pattern:</span>
+                        <span className="braille-font text-base text-white tracking-wider" aria-label={`Braille cells for dots ${parsedFindDotQuery.dotsSummary}`}>
+                          {parsedFindDotQuery.unicode}
+                        </span>
+                        <span className="text-slate-600" aria-hidden="true">·</span>
+                        <span>Dots: <strong className="text-amber-200 font-mono">{parsedFindDotQuery.dotsSummary}</strong></span>
+                        <span className="text-slate-600" aria-hidden="true">·</span>
+                        <span>ASCII: <strong className="text-sky-300 font-mono">{parsedFindDotQuery.ascii}</strong></span>
+                      </div>
+                      {activeFindMatchIdx >= 0 && findMatches[activeFindMatchIdx] && (
+                        <div className="text-emerald-300 truncate max-w-full">
+                          Line {findMatches[activeFindMatchIdx].line}, Col {findMatches[activeFindMatchIdx].col}:{' '}
+                          <strong className="text-white">{findMatches[activeFindMatchIdx].matchedText}</strong>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Row 2: Replace Input + Replace + Replace All */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-2 flex-1 min-w-[200px] bg-slate-900 border border-slate-700 focus-within:border-amber-400 rounded-lg px-2.5">
+                      <Replace className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+                      <label htmlFor="sbraille-replace-input" className="sr-only">
+                        Replace with {editorMode === 'braille' ? 'Braille dot numbers, dots, or ASCII' : 'text'}
+                      </label>
+                      <input
+                        id="sbraille-replace-input"
+                        ref={replaceInputRef}
+                        type="text"
+                        value={replaceQuery}
+                        onChange={e => setReplaceQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleReplaceCurrent();
+                          }
+                        }}
+                        placeholder={
+                          editorMode === 'braille'
+                            ? findSearchMode === 'dots'
+                              ? 'Replace with dot numbers (e.g. 1 56), Unicode, or ASCII...'
+                              : 'Replace with Braille (dots ⠁⠃⠉ or ASCII)...'
+                            : 'Replace matched print text with...'
+                        }
+                        className={`flex-1 bg-transparent text-sm sm:text-base text-white placeholder-slate-400 focus:outline-none min-h-[42px] ${
+                          findSearchMode === 'text' && editorMode === 'braille' && directBrailleFormat === 'unicode'
+                            ? 'braille-font'
+                            : ''
+                        }`}
+                      />
+                      {parsedReplaceDotPreview && parsedReplaceDotPreview.isValid && (
+                        <span className="braille-font text-sm text-amber-300 shrink-0" title={`Dots: ${parsedReplaceDotPreview.dotsSummary}`}>
+                          {parsedReplaceDotPreview.unicode}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={handleReplaceCurrent}
+                        disabled={!hasValidFindQuery || findMatches.length === 0}
+                        className="px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-slate-950 font-extrabold text-sm min-h-[42px] flex items-center gap-1.5 cursor-pointer"
+                        aria-label={`Replace current match${findMatches.length > 0 ? ` (${findMatches.length} found)` : ''}`}
+                        title="Replace current match (Enter in Replace box)"
+                      >
+                        <Replace className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Replace</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleReplaceAll}
+                        disabled={!hasValidFindQuery || findMatches.length === 0}
+                        className="px-3.5 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 disabled:opacity-40 text-slate-950 font-extrabold text-sm min-h-[42px] flex items-center gap-1.5 cursor-pointer"
+                        aria-label={`Replace all ${findMatches.length} matches`}
+                        title="Replace all matches in document"
+                      >
+                        <ReplaceAll className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Replace All{findMatches.length > 0 ? ` (${findMatches.length})` : ''}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* MIDDLE REGION: LARGE REFRESHABLE BRAILLE DISPLAY (Previous Line Above · Bold Braille Dots · Next Line Below) */}
+            <section
+              className={showPagePreview ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'shrink-0 flex flex-col'}
+              aria-label="Refreshable Braille Display directly above typing area"
+            >
+              <BrailleDisplay
+                mode={displayMode}
+                onChangeMode={(nextMode) => {
+                  setDisplayMode(nextMode);
+                  if (!showPagePreview) setShowPagePreview(true);
+                }}
+                book={formattedBook}
+                rawAscii={rawAscii}
+                rawUnicode={rawUnicode}
+                printText={printText}
+                currentPage={currentPage}
+                activeCursorLine={cursorPos.line}
+                activeCursorCol={cursorPos.col}
+                tableId={tableId}
+                onPageChange={(nextPage) => {
+                  if (isFreePersonalPlanUser && nextPage > 1) {
+                    openProFeaturePrompt(
+                      'Full Multi-Page Embossing Display',
+                      'In the Free Personal Edition, Embossing Display Mode previews Page 1 only. To browse every page of multi-page books in Embossing Display Mode, choose an SBraille Pro plan that suits your work.'
+                    );
+                    return;
+                  }
+                  setCurrentPage(nextPage);
+                }}
+                settings={settings}
+                onUpdateBrailleDisplayConfig={(updatedDisplay) =>
+                  setSettings(prev => ({ ...prev, brailleDisplay: updatedDisplay }))
+                }
+                onTextChange={(nextAscii) => syncFromAscii(nextAscii)}
+                showPagePreview={showPagePreview && activeAccountUser?.features.allowEmbossingDisplayMode !== false}
+                extraLargeBrailleBar={largeBrailleBar}
+                onToggleExtraLargeBrailleBar={handleToggleLargeBrailleBar}
+                personalUseSingleLineMode={Boolean(
+                  activeAccountUser && activeAccountUser.features.allowEmbossingDisplayMode === false
+                )}
+                limitEmbossingDisplayToFirstPage={isFreePersonalPlanUser}
+                maxDisplayCellsLimit={
+                  activeAccountUser?.limits.maxBrailleDisplayCells ||
+                  (activeAccountUser?.profileId === 'personal-trial' ? 32 : 80)
+                }
+                onRequestFullLicense={openUpgradeProPlans}
+                onProFeatureBlocked={openProFeaturePrompt}
+              />
+            </section>
+
+            {/* BOTTOM REGION: TYPING AREA IMMEDIATELY BELOW BRAILLE DISPLAY WITH ZERO EXTRA ITEMS IN BETWEEN */}
+            <section
+              className={`${
+                showPagePreview ? 'shrink-0' : 'flex-1 min-h-0'
+              } bg-slate-900 border border-slate-700 focus-within:border-amber-400 rounded-2xl p-2.5 sm:p-3 flex flex-col gap-2 transition-colors`}
+              aria-label="Typing Area"
+            >
+              {editorMode === 'braille' ? (
+                <textarea
+                  ref={editorTextareaRef}
+                  rows={showPagePreview ? 4 : 6}
+                  inputMode="text"
+                  value={directInputText}
+                  onChange={handleDirectBrailleChange}
+                  onSelect={handleTextareaCursor}
+                  onClick={handleTextareaCursor}
+                  onKeyUp={handleTextareaCursor}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  enterKeyHint="enter"
+                  placeholder={
+                    directBrailleFormat === 'unicode'
+                      ? 'Type here using TalkBack Braille Keyboard (⠁⠃⠉), touch keyboard, or Perkins Keypad (Alt + K)...'
+                      : 'Type Braille ASCII directly without translation...'
+                  }
+                  className={`w-full ${
+                    showPagePreview ? 'h-28 sm:h-36' : 'flex-1 min-h-[140px]'
+                  } bg-slate-950 border border-slate-800 focus:border-amber-400/80 rounded-xl p-3.5 font-mono focus:outline-none resize-none leading-relaxed select-text ${
+                    directBrailleFormat === 'unicode'
+                      ? 'braille-font text-2xl sm:text-3xl text-amber-300 tracking-widest'
+                      : 'text-base sm:text-lg text-emerald-300 tracking-wider'
+                  }`}
+                  aria-label="Direct Braille typing area. Saves all Braille dots and ASCII characters exactly as typed."
+                />
+              ) : (
+                <div className="flex-1 min-h-0 flex flex-col gap-2">
+                  <textarea
+                    ref={editorTextareaRef}
+                    rows={showPagePreview ? 3 : 5}
+                    inputMode="text"
+                    value={printText}
+                    onChange={e => handlePrintTextChange(e.target.value, e.currentTarget.selectionStart ?? undefined)}
+                    onSelect={handleTextareaCursor}
+                    onClick={handleTextareaCursor}
+                    onKeyUp={handleTextareaCursor}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    enterKeyHint="enter"
+                    dir="auto"
+                    placeholder={`Type print text here to translate live via ${activeTableMeta.name}...`}
+                    className={`w-full ${
+                      showPagePreview ? 'h-24 sm:h-28' : 'flex-1 min-h-[110px]'
+                    } bg-slate-950 border border-slate-800 focus:border-sky-400/80 rounded-xl p-3.5 text-base sm:text-lg text-white placeholder-slate-400 focus:outline-none resize-none leading-relaxed select-text`}
+                    aria-label={`Print text typing area translating via ${activeTableMeta.name}`}
+                  />
+                  {/* Live Translated Braille Dots Strip inside Translate Editor */}
+                  <div
+                    className="bg-slate-950/90 border border-amber-500/40 rounded-xl px-3 py-2 flex items-center gap-2.5 overflow-x-auto"
+                    aria-label="Live translated Braille dots for current line"
+                  >
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-400 shrink-0">
+                      Braille Dots:
+                    </span>
+                    <span className="braille-font text-xl sm:text-2xl text-amber-300 tracking-widest whitespace-pre">
+                      {((rawUnicode.split('\n')[Math.max(0, cursorPos.line - 1)] || rawUnicode).replace(/⠀+$/g, '') || '⠀')}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* High-Contrast Status & Metrics Footer */}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-300 px-1 pt-0.5 tabular-nums shrink-0">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="text-amber-300 font-bold">
+                    Line {cursorPos.line}, Col {cursorPos.col}
+                  </span>
+                  {editorMode === 'braille' && inspectedCellAtCursor && (
+                    <>
+                      <span className="text-slate-600" aria-hidden="true">·</span>
+                      <span className="text-amber-200 font-semibold">
+                        Cell: &ldquo;{inspectedCellAtCursor.char}&rdquo; ({inspectedCellAtCursor.desc})
+                      </span>
+                    </>
+                  )}
+                  <span className="text-slate-600" aria-hidden="true">·</span>
+                  <span>
+                    {editorMode === 'braille'
+                      ? `${rawAscii.length} cells`
+                      : `${printText.trim() ? printText.trim().split(/\s+/).length : 0} words`}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    {saveStatus === 'saving' ? (
+                      <>
+                        <Cloud className="w-4 h-4 text-amber-400" aria-hidden="true" />
+                        <span className="text-amber-300">Saving...</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+                        <span className="text-emerald-300">
+                          {saveStatus === 'saved' && lastSavedTime ? `Saved ${lastSavedTime}` : 'Ready'}
+                        </span>
+                      </>
+                    )}
+                  </span>
+                  <span className="text-slate-600" aria-hidden="true">·</span>
+                  <span className="text-white font-semibold">
+                    Page {currentPage} / {formattedBook.totalPages}
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            {/* Collapsible On-Screen 6-Dot Perkins Keyboard (Toggled from Document Options or Alt+K) */}
+            <PerkinsKeyboard
+              isOpen={perkinsOpen}
+              onToggle={() => setPerkinsOpen(prev => !prev)}
+              onInsertAscii={insertAtCursor}
+              onBackspace={backspaceAtCursor}
+              onNewLine={() => insertAtCursor('\n')}
+              onMoveCursor={moveCursorBy}
+              externalKeyboardEnabled={extConfig.enabled}
+            />
+
+            {/* Unified, Organized Document Options Menu Drawer */}
+            <WorkspaceOptionsMenu
+              isOpen={workspaceMenuOpen}
+              onClose={() => setWorkspaceMenuOpen(false)}
+              documentTitle={documentTitle}
+              onChangeDocumentTitle={setDocumentTitle}
+              onSaveExport={() => navigateToWindow('export', 'Opened Save and Export window')}
+              onOpenEmboss={() => navigateToWindow('emboss', 'Opened Direct Braille Embossing Center')}
+              onOpenReadingMode={() => navigateToWindow('reader', 'Opened Reading Mode with Auto-Scroll')}
+              onOpenFileFromDevice={() => {
+                void triggerOpenFilePicker();
+              }}
+              onNewBlankDocument={() => handleNewBlankDocument(false)}
+              onCloseKeepDraft={handleCloseDocumentKeepDraft}
+              onDiscardAndExit={handleRequestDiscardDocument}
+              onOpenCloudLibrary={() => {
+                setCloudLibraryOpen(true);
+                screenReader.announce('Opened Cloud Document Library', 'polite');
+              }}
+              onOpenBookmarks={() => {
+                setBookmarksModalOpen(true);
+                screenReader.announce('Opened Bookmarks and Resume Position panel', 'polite');
+              }}
+              onOpenTactileImage={() => {
+                setTactileImageModalOpen(true);
+                screenReader.announce('Opened Tactile Image Converter', 'polite');
+              }}
+              bookmarksCount={docBookmarks.length}
+              isCloudSynced={Boolean(cloudUser && activeCloudDocId)}
+              displayMode={displayMode}
+              onChangeDisplayMode={(m) => {
+                setDisplayMode(m);
+                if (!showPagePreview) setShowPagePreview(true);
+              }}
+              showPagePreview={showPagePreview}
+              onTogglePagePreview={() => setShowPagePreview(prev => !prev)}
+              displayModelName={displayModel.name}
+              displayCells={displayCells}
+              displaySource={settings.brailleDisplay?.displaySource || 'display-model'}
+              onChangeDisplaySource={(src) =>
+                setSettings(prev => ({
+                  ...prev,
+                  brailleDisplay: {
+                    ...DEFAULT_BRAILLE_DISPLAY_CONFIG,
+                    ...(prev.brailleDisplay || {}),
+                    displaySource: src
+                  }
+                }))
+              }
+              onOpenDisplaySettings={() => {
+                setSettingsTab('braille-display');
+                navigateToWindow('settings', 'Opened Braille Display Settings');
+              }}
+              onOpenSoundSettings={() => {
+                setSettingsTab('audio');
+                navigateToWindow('settings', 'Opened Voice and Typing Sound Packs Settings');
+              }}
+              perkinsOpen={perkinsOpen}
+              onTogglePerkins={() => setPerkinsOpen(prev => !prev)}
+              externalKeyboardEnabled={extConfig.enabled}
+              onToggleExternalKeyboard={() =>
+                setExtConfig(prev => {
+                  const next = !prev.enabled;
+                  screenReader.announce(
+                    next ? 'Hardware F D S J K L keys enabled' : 'Hardware keys disabled for standard typing',
+                    'assertive'
+                  );
+                  return { ...prev, enabled: next };
+                })
+              }
+              editorMode={editorMode}
+              activeTableLanguage={activeTableMeta.language}
+              onChangeEditorMode={handleSwitchEditorMode}
+              directBrailleFormat={directBrailleFormat}
+              onChangeDirectFormat={handleSwitchDirectFormat}
+              onConvertDirectTextToDots={handleConvertDirectTextToDots}
+              onBackTranslateToPrint={handleManualBackTranslate}
+              autoTranslate={autoTranslate}
+              onToggleAutoTranslate={setAutoTranslate}
+              onManualTranslate={handleManualTranslate}
+              onLoadSample={handleLoadSample}
+              onPaste={() => { void handlePasteIntoTypingArea(); }}
+              onCopy={() => handleCopyBraille(directBrailleFormat === 'ascii' ? 'ascii' : 'unicode')}
+              onSelectAll={handleSelectAllTyping}
+              canUndo={canUndo}
+              onUndo={handleUndoLastEdit}
+              onOpenFind={() => openFindBar('find')}
+              onClearDocument={handleClearComposer}
+              isReadingAloud={isReadingAloud}
+              onToggleReadAloud={handleToggleReadAloud}
+              speechRate={speechRate}
+              onCycleSpeechRate={handleSpeedCycle}
+              visionTheme={visionTheme}
+              onChangeVisionTheme={handleSetVisionTheme}
+              textScale={textScale}
+              onChangeTextScale={handleSetTextScale}
+              boldOutlines={boldOutlines}
+              onToggleBoldOutlines={handleToggleBoldOutlines}
+              largeBrailleBar={largeBrailleBar}
+              onToggleLargeBrailleBar={handleToggleLargeBrailleBar}
+            />
+          </div>
+        )}
+
+        {/* 3. FOCUSED READING MODE WINDOW */}
+        {activeWindow === 'reader' && (
+          <ReadingModeModal
+            isOpen={true}
+            asWindow={true}
+            book={formattedBook}
+            rawAscii={rawAscii}
+            rawUnicode={rawUnicode}
+            printText={printText}
+            tableId={tableId}
+            currentPage={currentPage}
+            onPageChange={setCurrentPage}
+            settings={settings}
+            onUpdateBrailleDisplayConfig={(updatedDisplay) =>
+              setSettings(prev => ({ ...prev, brailleDisplay: updatedDisplay }))
+            }
+            extraLargeBrailleBar={largeBrailleBar}
+            onToggleExtraLargeBrailleBar={handleToggleLargeBrailleBar}
+            onClose={() => navigateToWindow(hasActiveDocument ? 'workspace' : 'home', 'Returned from Reading Mode')}
+          />
+        )}
+
+        {/* 4. LIBLOUIS TABLES SELECTION & CUSTOMISATION WINDOW */}
+        {activeWindow === 'tables' && (
+          <TablesWindow
+            currentTableId={tableId}
+            initialView={tablesInitialView}
+            onSelectTable={(newId) => {
+              handleTableChange(newId);
+              if (tablesInitialView === 'browse') {
+                navigateToWindow(returnWindow, 'Returned after table selection');
+              }
+            }}
+            onTablesChanged={handleTablesChanged}
+            onOpenChart={(chartTableId) => {
+              setGuideChartTableId(chartTableId);
+              setGuideChapter('braille-charts');
+              navigateToWindow('guide', `Opened Braille Chart for ${chartTableId}`);
+            }}
+            onBack={() => navigateToWindow(returnWindow)}
+          />
+        )}
+
+        {/* 5. SETTINGS & BRAILLE DISPLAY WINDOW */}
+        {activeWindow === 'settings' && (
+          <PageSettingsModal
+            isOpen={true}
+            asWindow={true}
+            settings={settings}
+            onSaveSettings={setSettings}
+            extConfig={extConfig}
+            onSaveExtConfig={setExtConfig}
+            speechMode={speechMode}
+            onSpeechModeChange={handleSpeechModeChange}
+            onSpeechRateChange={setSpeechRate}
+            currentTableId={tableId}
+            onSelectTable={handleTableChange}
+            onOpenTableCustomiser={(view = 'customise') => {
+              setTablesInitialView(view);
+              navigateToWindow('tables', 'Opened Braille Tables Customiser');
+            }}
+            visionTheme={visionTheme}
+            onChangeVisionTheme={handleSetVisionTheme}
+            textScale={textScale}
+            onChangeTextScale={handleSetTextScale}
+            boldOutlines={boldOutlines}
+            onToggleBoldOutlines={handleToggleBoldOutlines}
+            largeBrailleBar={largeBrailleBar}
+            onToggleLargeBrailleBar={handleToggleLargeBrailleBar}
+            initialTab={settingsTab}
+            openWizardOnMount={openWizardOnMount}
+            onWizardOpened={() => setOpenWizardOnMount(false)}
+            onOpenEmboss={() => navigateToWindow('emboss', 'Opened Direct Braille Embossing Center')}
+            onDirtyStateChange={handleSettingsDirtyChange}
+            onClose={() => navigateToWindow(returnWindow)}
+          />
+        )}
+
+        {/* 6. SAVE & EXPORT .BRF WINDOW */}
+        {activeWindow === 'export' && (
+          <SaveExportModal
+            isOpen={true}
+            asWindow={true}
+            book={formattedBook}
+            documentTitle={documentTitle}
+            printText={printText}
+            directInputText={directInputText}
+            editorMode={editorMode}
+            tableId={tableId}
+            settings={settings}
+            registeredUser={activeAccountUser}
+            isManualSixKeyDocument={isManualSixKeyDocument}
+            onRequestFullLicense={openUpgradeProPlans}
+            onProFeatureBlocked={openProFeaturePrompt}
+            onExportCompleted={(exportedFileName) => {
+              void syncUserFile24hToServer('exported-file', {
+                fileName: exportedFileName || documentTitle,
+                tableId,
+                editorMode,
+                printText:
+                  printText.trim().length > 0
+                    ? printText
+                    : backTranslateBrailleToText(rawAscii, tableId),
+                brailleAscii: rawAscii,
+                pageCount: formattedBook.totalPages,
+              });
+              void recordUserUsageToServer('export', 1);
+            }}
+            onSaveRulesToTable={(mappings) => {
+              if (activeAccountUser && !activeAccountUser.features.allowCustomTables) {
+                openProFeaturePrompt(
+                  'Custom Braille Table Editor',
+                  'Saving custom Braille dot rules into tables is a paid SBraille Pro feature. Explore our Pro plans to unlock the full Custom Braille Table Editor.'
+                );
+                return;
+              }
+              for (const m of mappings) {
+                upsertRuleForTable(tableId, {
+                  print: m.char,
+                  dotsInput: m.dotsInput,
+                  ascii: m.ascii,
+                  scope: 'always',
+                  note: 'Added during export'
+                });
+              }
+              handleTablesChanged();
+            }}
+            onApplyToWorkspace={(resolvedAscii) => {
+              syncFromAscii(resolvedAscii);
+            }}
+            onOpenTableCustomiser={() => {
+              setTablesInitialView('customise');
+              navigateToWindow('tables', 'Opened Braille Table Customiser', 'customise');
+            }}
+            onClose={() => navigateToWindow(hasActiveDocument ? 'workspace' : 'home')}
+          />
+        )}
+
+        {/* 6B. DIRECT BRAILLE EMBOSSING CENTER WINDOW */}
+        {activeWindow === 'emboss' && (
+          <EmbossModal
+            isOpen={true}
+            asWindow={true}
+            book={formattedBook}
+            documentTitle={documentTitle}
+            currentPage={currentPage}
+            tableId={tableId}
+            settings={settings}
+            registeredUser={activeAccountUser}
+            isManualSixKeyDocument={isManualSixKeyDocument}
+            onRequestFullLicense={openUpgradeProPlans}
+            onProFeatureBlocked={openProFeaturePrompt}
+            onEmbossCompleted={(pagesEmbossed) => {
+              void recordUserUsageToServer('emboss', pagesEmbossed);
+            }}
+            onUpdateEmbosserConfig={(updatedEmbosser) =>
+              setSettings(prev => ({ ...prev, embosser: updatedEmbosser }))
+            }
+            onOpenEmbosserSettings={() => {
+              setSettingsTab('embosser');
+              navigateToWindow('settings', 'Opened Braille Embosser Settings');
+            }}
+            onEmbossingStateChange={handleEmbossingStateChange}
+            onClose={() => navigateToWindow(hasActiveDocument ? 'workspace' : 'home')}
+          />
+        )}
+
+        {/* 7. USER GUIDE & SUPPORT WINDOW */}
+        {activeWindow === 'guide' && (
+          <AppGuideModal
+            isOpen={true}
+            asWindow={true}
+            initialChapter={guideChapter}
+            initialChartTableId={guideChartTableId}
+            onClose={() => navigateToWindow(returnWindow)}
+          />
+        )}
+      </main>
+
+      {/* PERSISTENT HIGH-CONTRAST APPLICATION FOOTER ON EVERY PAGE (WITH ACCESSIBLE EXIT BUTTON) */}
+      <AppFooter
+        activeWindow={activeWindow}
+        hasActiveDocument={hasActiveDocument}
+        documentTitle={documentTitle}
+        isExiting={exitState.stage === 'playing-farewell'}
+        onRequestExit={handleRequestExitApp}
+      />
+
+      {/* EXIT FLOW OVERLAY (PRE-EXIT ACTION CHECKS -> HELD ALLAH HAFIZ ANNOUNCEMENT + MUSIC -> EXITED) */}
+      <ExitFlowOverlay
+        exitState={exitState}
+        documentTitle={documentTitle}
+        documentCellCount={rawAscii.length}
+        documentWordCount={printText.trim() ? printText.trim().split(/\s+/).length : 0}
+        editorMode={editorMode}
+        saveStatus={saveStatus}
+        fileLoadName={fileLoadProgress?.fileName}
+        onCancelExit={handleCancelExit}
+        onAbortEmbossAndContinue={handleAbortEmbossAndContinueExit}
+        onAbortFileLoadAndContinue={handleAbortFileLoadAndContinueExit}
+        onSaveSettingsAndContinue={handleSaveSettingsAndContinueExit}
+        onDiscardSettingsAndContinue={handleDiscardSettingsAndContinueExit}
+        onExportDocumentFirst={handleExportDocumentFirstBeforeExit}
+        onSaveDraftAndExit={handleSaveDraftAndExitApp}
+        onDiscardDocumentAndExit={handleDiscardDocumentAndExitApp}
+        onReopenApp={handleReopenAppAfterExit}
+      />
+
+      {/* ACCESSIBLE IN-APP CONFIRMATION DIALOG (Replaces window.confirm for TalkBack / VoiceOver / NVDA) */}
+      {confirmModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="sbraille-confirm-title"
+          aria-describedby="sbraille-confirm-desc"
+          onClick={() => setConfirmModal(null)}
+        >
+          <div
+            className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-5 space-y-4 text-slate-100"
+            onClick={e => e.stopPropagation()}
+          >
+            <h2 id="sbraille-confirm-title" className="text-base sm:text-lg font-bold text-white">
+              {confirmModal.title}
+            </h2>
+            <p id="sbraille-confirm-desc" className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              {confirmModal.message}
+            </p>
+            <div className="flex flex-col sm:flex-row sm:justify-end gap-2 pt-2">
+              <button
+                ref={confirmCancelBtnRef}
+                type="button"
+                onClick={() => {
+                  setConfirmModal(null);
+                  screenReader.announce('Action cancelled', 'polite');
+                }}
+                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs sm:text-sm font-semibold min-h-[44px]"
+              >
+                Cancel
+              </button>
+
+              {confirmModal.secondaryLabel && confirmModal.onSecondary && (
+                <button
+                  type="button"
+                  onClick={confirmModal.onSecondary}
+                  className="px-4 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-200 text-xs sm:text-sm font-semibold min-h-[44px]"
+                >
+                  {confirmModal.secondaryLabel}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={confirmModal.onPrimary}
+                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold min-h-[44px] ${
+                  confirmModal.primaryTone === 'danger'
+                    ? 'bg-rose-500 hover:bg-rose-400 text-slate-950'
+                    : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                }`}
+              >
+                {confirmModal.primaryLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* POST-LOAD / TRANSLATION CONFIRMATION STATUS BANNER */}
+      {documentStatusBanner && !fileLoadProgress && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-lg z-40 bg-slate-900 border-2 border-emerald-400/80 rounded-2xl shadow-2xl px-4 py-3 flex items-start gap-3 text-slate-100"
+        >
+          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-bold text-white truncate">{documentStatusBanner.title}</div>
+            <div className="text-xs text-emerald-200/90 mt-0.5 tabular-nums">{documentStatusBanner.summary}</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDocumentStatusBanner(null)}
+            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 shrink-0"
+            aria-label="Dismiss status notification"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* ACCESSIBLE 4-STAGE DOCUMENT LOADING & BRAILLE TRANSLATION PROGRESS DIALOG */}
+      {fileLoadProgress && (() => {
+        const stageOrder: Array<'reading' | 'extracting' | 'translating' | 'formatting'> = [
+          'reading',
+          'extracting',
+          'translating',
+          'formatting'
+        ];
+        const stageLabels: Record<'reading' | 'extracting' | 'translating' | 'formatting', string> = {
+          reading: '1. Reading File',
+          extracting: '2. Extracting Text',
+          translating: '3. Translating to Braille',
+          formatting: '4. Formatting Pages'
+        };
+        const currentIdx =
+          fileLoadProgress.step === 'done'
+            ? 4
+            : fileLoadProgress.step === 'error'
+            ? -1
+            : stageOrder.indexOf(fileLoadProgress.step);
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+            role={fileLoadProgress.error ? 'alertdialog' : 'dialog'}
+            aria-modal="true"
+            aria-live="polite"
+            aria-atomic="true"
+            aria-labelledby="sbraille-file-load-title"
+          >
+            <div className="w-full max-w-lg bg-slate-900 border-2 border-slate-700 rounded-2xl shadow-2xl p-5 sm:p-6 space-y-4 text-slate-100">
+              <div className="flex items-start gap-3">
+                {fileLoadProgress.error ? (
+                  <AlertTriangle className="w-6 h-6 text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
+                ) : fileLoadProgress.step === 'done' ? (
+                  <CheckCircle2 className="w-6 h-6 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                ) : (
+                  <Loader2 className="w-6 h-6 text-amber-400 animate-spin shrink-0 mt-0.5" aria-hidden="true" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <h2 id="sbraille-file-load-title" className="text-base sm:text-lg font-extrabold text-white truncate">
+                    {fileLoadProgress.error
+                      ? 'Document Loading Failed'
+                      : fileLoadProgress.step === 'done'
+                      ? `Loaded ${fileLoadProgress.fileName}`
+                      : `Opening ${fileLoadProgress.fileName}`}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                    {fileLoadProgress.error || fileLoadProgress.stage}
+                  </p>
+                  {!fileLoadProgress.error && (fileLoadProgress.formatLabel || fileLoadProgress.tableName || fileLoadProgress.fileSizeLabel) && (
+                    <div className="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                      {fileLoadProgress.fileSizeLabel && <span>Size: {fileLoadProgress.fileSizeLabel}</span>}
+                      {fileLoadProgress.formatLabel && <span>· {fileLoadProgress.formatLabel}</span>}
+                      {fileLoadProgress.tableName && <span>· Table: {fileLoadProgress.tableName}</span>}
+                    </div>
+                  )}
+                </div>
+                {!fileLoadProgress.error && (
+                  <span className="text-sm font-mono font-extrabold text-amber-300 tabular-nums shrink-0">
+                    {fileLoadProgress.percent}%
+                  </span>
+                )}
+              </div>
+
+              {!fileLoadProgress.error ? (
+                <>
+                  {/* Smooth Percentage Bar */}
+                  <div className="space-y-1.5">
+                    <div
+                      role="progressbar"
+                      aria-label={`Loading and translating ${fileLoadProgress.fileName}`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={fileLoadProgress.percent}
+                      className="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700"
+                    >
+                      <div
+                        className={`h-full transition-all duration-200 ${
+                          fileLoadProgress.step === 'done' ? 'bg-emerald-400' : 'bg-amber-400'
+                        }`}
+                        style={{ width: `${Math.max(4, Math.min(100, fileLoadProgress.percent))}%` }}
+                      />
+                    </div>
+                    {fileLoadProgress.detail && (
+                      <div className="text-xs text-sky-300 font-mono tabular-nums">
+                        {fileLoadProgress.detail}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 4-Stage Pipeline Status Checklist */}
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    {stageOrder.map((st, idx) => {
+                      const isDone = currentIdx > idx;
+                      const isActive = currentIdx === idx;
+                      return (
+                        <div
+                          key={st}
+                          className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+                            isDone
+                              ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-200'
+                              : isActive
+                              ? 'bg-amber-500/15 border-amber-400 text-amber-200'
+                              : 'bg-slate-950/70 border-slate-800 text-slate-400'
+                          }`}
+                        >
+                          {isDone ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                          ) : isActive ? (
+                            <Loader2 className="w-4 h-4 text-amber-400 animate-spin shrink-0" aria-hidden="true" />
+                          ) : (
+                            <span className="w-2 h-2 rounded-full bg-slate-600 shrink-0 ml-1 mr-1" aria-hidden="true" />
+                          )}
+                          <span className="truncate">{stageLabels[st]}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {fileLoadProgress.canCancel && (
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="button"
+                        onClick={handleCancelFileLoad}
+                        className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs sm:text-sm font-semibold min-h-[42px]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFileLoadProgress(null);
+                      void triggerOpenFilePicker();
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold min-h-[44px]"
+                  >
+                    Try Another File
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFileLoadProgress(null)}
+                    className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 text-xs sm:text-sm font-semibold min-h-[44px]"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* WARM HUMANIZED PRO FEATURE PROMPT MODAL */}
+      <ProFeaturePromptModal
+        isOpen={Boolean(proFeaturePrompt)}
+        featureName={proFeaturePrompt?.featureName || 'SBraille Pro Feature'}
+        description={proFeaturePrompt?.description}
+        registeredUser={activeAccountUser}
+        userToken={userSessionToken}
+        onUserUpdated={(updatedUser) => {
+          const cleanUser: RegisteredSBrailleUser = {
+            ...updatedUser,
+            fullName:
+              (updatedUser.fullName || '').replace(/\s*\(Master User\)\s*/gi, '').trim() ||
+              updatedUser.fullName,
+          };
+          setRegisteredUser(cleanUser);
+          try {
+            if (userSessionToken) {
+              const serialized = JSON.stringify({ user: cleanUser, userToken: userSessionToken });
+              sessionStorage.setItem(REGISTERED_USER_STORAGE_KEY, serialized);
+              if (autoSignInNextTime) {
+                localStorage.setItem(REGISTERED_USER_STORAGE_KEY, serialized);
+              }
+            }
+          } catch {
+            // Ignore storage error
+          }
+        }}
+        onExplorePlans={openUpgradeProPlans}
+        onClose={() => setProFeaturePrompt(null)}
+      />
+
+      {/* FEATURE #39 (BOOKMARKS & RESUME) + FEATURE #41 (CLOUD DOCUMENT LIBRARY) WRAPPED IN FIRESTORE ERROR BOUNDARY */}
+      <FirestoreErrorBoundary
+        onReset={() => {
+          setCloudLibraryOpen(false);
+          setBookmarksModalOpen(false);
+          setCloudSyncError(null);
+        }}
+      >
+        <CloudLibraryModal
+          isOpen={cloudLibraryOpen}
+          onClose={() => setCloudLibraryOpen(false)}
+          cloudUser={cloudUser}
+          authReady={cloudAuthReady}
+          documents={cloudDocs}
+          isLoadingDocs={cloudDocsLoading}
+          isSyncingNow={cloudSyncing}
+          syncError={cloudSyncError}
+          activeCloudDocId={activeCloudDocId}
+          currentDocumentTitle={documentTitle}
+          hasActiveDocument={hasActiveDocument}
+          autoCloudSync={autoCloudSync}
+          onToggleAutoCloudSync={handleToggleAutoCloudSync}
+          onSignInGoogle={handleSignInGoogleCloud}
+          onSignOutGoogle={handleSignOutGoogleCloud}
+          onSaveCurrentToCloud={handleSaveCurrentToCloud}
+          onOpenCloudDocument={handleOpenCloudDocument}
+          onRenameCloudDocument={handleRenameCloudDocument}
+          onDeleteCloudDocument={handleDeleteCloudDocument}
+        />
+
+        <BookmarksPanelModal
+          isOpen={bookmarksModalOpen}
+          onClose={() => setBookmarksModalOpen(false)}
+          documentTitle={documentTitle || 'Untitled_Braille_Book'}
+          currentLine={cursorPos.line}
+          currentCol={cursorPos.col}
+          currentPage={currentPage}
+          currentExcerpt={extractLineExcerptAt(
+            editorMode === 'braille' ? directInputText : printText,
+            savedCursorIndexRef.current
+          )}
+          resumeCheckpoint={getResumeCheckpoint(activeDocBookmarkKey)}
+          bookmarks={docBookmarks}
+          isCloudSynced={Boolean(cloudUser && activeCloudDocId)}
+          onAddBookmark={handleAddBookmark}
+          onJumpToPosition={jumpToDocumentPosition}
+          onUpdateBookmark={handleUpdateBookmark}
+          onDeleteBookmark={handleDeleteBookmark}
+        />
+      </FirestoreErrorBoundary>
+
+      <TactileImageModal
+        isOpen={tactileImageModalOpen}
+        onClose={() => setTactileImageModalOpen(false)}
+        maxCharsPerLine={Math.max(12, settings.charsPerLine - Math.max(0, settings.margins.right))}
+        defaultOutputFormat={directBrailleFormat}
+        onInsertIntoDocument={handleInsertTactileImage}
+      />
+    </div>
+  );
+}
