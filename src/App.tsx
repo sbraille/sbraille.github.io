@@ -81,6 +81,7 @@ import {
   type LicenseVerificationReason,
 } from './utils/licensePass';
 import { DEFAULT_EMBOSSER_CONFIG } from './utils/embosserEngine';
+import { useNativeUpdateCheck } from './hooks/useNativeUpdateCheck';
 import {
   VisionThemeId,
   TextScaleId,
@@ -418,6 +419,8 @@ export default function App() {
   const confirmCancelBtnRef = useRef<HTMLButtonElement>(null);
   const [speechMode, setSpeechMode] = useState<SpeechMode>(() => screenReader.getSpeechMode());
   const isOnline = useOnlineStatus();
+  const { availableUpdate: nativeUpdate, dismissUpdate: dismissNativeUpdate } =
+    useNativeUpdateCheck(isOnline);
 
   // Welcome Announcement State (Natural recorded voices rotating each launch)
   const [isPlayingWelcome, setIsPlayingWelcome] = useState<boolean>(false);
@@ -4725,6 +4728,20 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
+                  setInitialAccountTab('downloads');
+                  setShowWelcomeOverlayManually(true);
+                  screenReader.announce(
+                    'Opened SBraille Downloads page with installers and live build date and time.',
+                    'polite'
+                  );
+                }}
+                className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-sky-500/50 text-sky-200 font-bold text-xs cursor-pointer"
+              >
+                Downloads
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   setInitialAccountTab('edit-profile');
                   setShowWelcomeOverlayManually(true);
                   screenReader.announce('Opened Edit Profile settings.', 'polite');
@@ -5176,6 +5193,38 @@ export default function App() {
             </button>
           </div>
         )
+      )}
+
+      {/* Accessible Native Installer Update Available Notice (Windows, Android, Linux) */}
+      {nativeUpdate && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="bg-sky-950/95 border-b-2 border-sky-400 text-sky-50 px-4 py-2.5 text-sm font-semibold flex flex-wrap items-center justify-between gap-2"
+        >
+          <span>
+            New SBraille update available ({nativeUpdate.builtAtLabel}
+            {nativeUpdate.sizeLabel ? ` · ${nativeUpdate.sizeLabel}` : ''}). Download the latest{' '}
+            {nativeUpdate.platformLabel} installer to get new fixes and features.
+          </span>
+          <div className="flex items-center gap-2">
+            <a
+              href={nativeUpdate.downloadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 rounded-lg bg-sky-400 text-slate-950 font-extrabold text-xs min-h-[36px] inline-flex items-center whitespace-nowrap"
+            >
+              Download Update
+            </a>
+            <button
+              type="button"
+              onClick={dismissNativeUpdate}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 border border-sky-400/50 text-sky-100 font-bold text-xs min-h-[36px] whitespace-nowrap"
+            >
+              Later
+            </button>
+          </div>
+        </div>
       )}
 
       {/* SINGLE ACTIVE WINDOW ROUTER */}

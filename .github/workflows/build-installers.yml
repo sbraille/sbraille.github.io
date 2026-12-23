@@ -282,6 +282,94 @@ jobs:
             release-files/*.deb
             release-files/*.apk
 
+      - name: "Step 4/4: Checkout repo to stamp new build date & time on Downloads page"
+        if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          clean: false
+
+      - name: "Update sbraille.github.io/downloads.html build date, time & sizes"
+        if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v') }}
+        env:
+          RELEASE_TAG: ${{ steps.tag.outputs.value }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const now = new Date();
+            const iso = now.toISOString();
+            const pkt = now.toLocaleString("en-GB", {
+              timeZone: "Asia/Karachi",
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: true
+            }) + " PKT";
+            const utc = now.toLocaleString("en-GB", {
+              timeZone: "UTC",
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: false
+            }) + " UTC";
+
+            const assets = {};
+            const relDir = "release-files";
+            if (fs.existsSync(relDir)) {
+              for (const name of fs.readdirSync(relDir)) {
+                const full = path.join(relDir, name);
+                const st = fs.statSync(full);
+                if (!st.isFile()) continue;
+                assets[name] = {
+                  size: (st.size / (1024 * 1024)).toFixed(1) + " MB",
+                  updatedAt: iso
+                };
+              }
+            }
+
+            const info = {
+              version: "1.0",
+              tag: process.env.RELEASE_TAG || "v1.0.0",
+              builtAtIso: iso,
+              builtAtDisplayPkt: pkt,
+              builtAtDisplayUtc: utc,
+              releaseUrl: "https://github.com/sbraille/sbraille.github.io/releases/latest",
+              assets
+            };
+            fs.writeFileSync("docs/build-info.json", JSON.stringify(info, null, 2) + "\n", "utf8");
+
+            const dlPath = "docs/downloads.html";
+            if (fs.existsSync(dlPath)) {
+              let html = fs.readFileSync(dlPath, "utf8");
+              html = html.replace(
+                /(id="latest-build-stamp"[^>]*data-built-at=")[^"]*("[^>]*>)[\s\S]*?(<\/p>)/,
+                `$1${iso}$2\n              Latest installer build (${info.tag}): <strong>${pkt}</strong>\n            $3`
+              );
+              html = html.replace(
+                /(id="footer-last-updated" data-updated=")[^"]*("[^>]*>)[^<]*(<\/strong>)/,
+                `$1${iso}$2${pkt}$3`
+              );
+              fs.writeFileSync(dlPath, html, "utf8");
+            }
+            console.log("Stamped build timestamp:", pkt, "with", Object.keys(assets).length, "assets.");
+          '
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/build-info.json docs/downloads.html
+          if git diff --cached --quiet; then
+            echo "No timestamp changes to commit."
+          else
+            git commit -m "chore: update downloads page build date and time [skip ci]"
+            git pull --rebase origin main || true
+            git push origin HEAD:main
+          fi
+
   build-macos:
     name: "Optional: macOS DMG Installer"
     needs: [build-web, publish-release]

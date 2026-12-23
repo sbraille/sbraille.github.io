@@ -38,7 +38,7 @@ import { getAllAvailableTables } from '../utils/liblouisTables';
 import { getBrailleChart } from '../utils/brailleCharts';
 import { screenReader } from '../utils/screenReaderAssistant';
 import { SBrailleTourPlayer } from './SBrailleTourPlayer';
-import { PlatformInstallHub } from './PlatformInstallHub';
+import { NativeDownloadsPanel } from './NativeDownloadsPanel';
 import { TourLanguage } from '../data/sbrailleTourData';
 
 interface AppGuideModalProps {
@@ -102,7 +102,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
     { id: 'talkback-android', title: '7. Android & TalkBack', icon: Smartphone },
     { id: 'ios-mac-voiceover', title: '8. iPhone, iPad & Mac (VoiceOver)', icon: Laptop },
     { id: 'windows-guide', title: '9. Windows (NVDA, JAWS, Narrator)', icon: Monitor },
-    { id: 'web-and-offline', title: '10. Using SBraille on the Web', icon: Globe },
+    { id: 'web-and-offline', title: '10. Downloads, Updates & Daily Check', icon: Globe },
     { id: 'perkins-keyboard', title: '11. Perkins & All 64 Cells', icon: Keyboard },
     { id: 'braille-displays', title: '12. Refreshable Braille Displays', icon: Tv },
     { id: 'typing-sounds', title: '13. Typing Sounds & 5-Cell Bell', icon: Volume2 },
@@ -510,8 +510,12 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                   </div>
                 </div>
 
-                {/* All-Platform Offline Install Hub (Android, Windows, iPhone/iPad, Mac, Chromebook/Linux) */}
-                <PlatformInstallHub language={tourLanguage} />
+                {/* Unified Native Downloads & All-Platform Offline Install Hub */}
+                <NativeDownloadsPanel
+                  isOnline={typeof navigator !== 'undefined' ? navigator.onLine : true}
+                  language={tourLanguage}
+                  compact
+                />
 
                 <div className="pt-2 border-t border-slate-800 space-y-4">
                   <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
@@ -1090,44 +1094,65 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
               </section>
             )}
 
-            {/* CHAPTER 10: USING SBRAILLE ON THE WEB & OFFLINE (PWA) */}
+            {/* CHAPTER 10: DOWNLOADS, ACCOUNTS, ONLINE CHECK & AUTOMATIC UPDATES */}
             {activeChapter === 'web-and-offline' && (
               <section className="space-y-4">
-                <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2 font-display">
                   <Globe className="w-5 h-5 text-amber-400" aria-hidden="true" />
-                  <span>Using SBraille Online &amp; Offline (Account Sync &amp; PKT Updates)</span>
+                  <span>Downloads, Accounts, Daily Online Check &amp; Auto Updates</span>
                 </h2>
                 <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
-                  SBraille runs right inside your web browser—Chrome, Edge, Safari, or Firefox—or as an installed offline Progressive Web App (PWA). Once loaded, it keeps working smoothly even when your device goes completely offline.
+                  <strong>sbraille.ai.studio</strong> and <strong>sbraille.github.io</strong> share one unified design and account system. Use SBraille right in your browser, install it as a Progressive Web App (PWA), or download standalone offline installers for Windows, Android, Linux, and Apple devices.
                 </p>
 
                 <div className="space-y-3 text-xs text-slate-300">
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
-                    <h3 className="font-bold text-amber-300 text-sm">Online &amp; Offline Account Synchronization</h3>
+                    <h3 className="font-bold text-amber-300 text-sm">Unified Downloads Page &amp; Live Build Date/Time</h3>
                     <p className="leading-relaxed">
-                      When you sign in or register on the Welcome Screen, your read-only profile and active feature permissions are cached securely on your device so you can continue working <strong>100% offline</strong>. If you register for <em>Try Before You Buy</em> while offline, SBraille activates your local personal evaluation profile immediately and automatically synchronizes your registration with Shahid Sohail Zafar&rsquo;s server the moment your internet connection returns.
-                    </p>
-                  </div>
-
-                  <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
-                    <h3 className="font-bold text-sky-300 text-sm">Pakistan Standard Time (PKT) Update System</h3>
-                    <p className="leading-relaxed">
-                      Inside <strong>Settings &rarr; Wizard &amp; Install</strong> (<kbd className="text-amber-400">Alt + I</kbd>), clicking <strong>Check for Offline Updates</strong> verifies both your local offline cache and the SBraille server, displaying three clear timestamps formatted in <strong>Pakistan Standard Time (PKT, UTC+05:00)</strong>:
+                      Open the <strong>Downloads</strong> page from the top bar on the Welcome screen, inside your signed-in Account Hub, or anytime at <a href="https://sbraille.github.io/downloads.html" target="_blank" rel="noopener noreferrer" className="text-sky-300 underline font-semibold">sbraille.github.io/downloads.html</a>. Every installer card displays its exact file size and last updated date and time (in PKT and UTC), automatically synced whenever a new release builds on GitHub:
                     </p>
                     <ul className="list-disc pl-5 space-y-1 leading-relaxed">
-                      <li><strong>When You Last Updated (PKT):</strong> The exact PKT date and time your device last installed or updated SBraille.</li>
-                      <li><strong>Latest SBraille Release (PKT):</strong> The exact PKT date and time the latest official SBraille version was released.</li>
-                      <li><strong>Update Status:</strong> Tells you clearly whether <em>A New Update is Available</em> (with a one-click <strong>Apply Update &amp; Reload</strong> button) or <em>Already Up to Date</em>.</li>
+                      <li><strong>Windows 10 &amp; 11 (64-bit):</strong> Setup Wizard (<code>SBraille-nsis-1.0.0-Windows.exe</code>) and Portable (<code>SBraille-portable-1.0.0-Windows.exe</code>) with NVDA, JAWS, and Narrator accessibility enabled.</li>
+                      <li><strong>Android 8+ &amp; Smart Notetakers:</strong> Standalone APK (<code>SBraille-1.0.0-Android.apk</code>) for phones, tablets, BrailleNote Touch Plus, and Braille Sense 6.</li>
+                      <li><strong>Linux (64-bit):</strong> Debian package (<code>SBraille-1.0.0-Linux.deb</code>) and portable <code>.AppImage</code> for Orca screen reader users.</li>
+                      <li><strong>iPhone, iPad &amp; Mac:</strong> Install directly from Safari (<em>Share &rarr; Add to Home Screen</em> or <em>File &rarr; Add to Dock&hellip;</em>), or check GitHub Releases for optional <code>.dmg</code> builds.</li>
                     </ul>
                   </div>
 
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
-                    <h3 className="font-bold text-emerald-300 text-sm">Installing SBraille on Every Device &amp; What Works Offline</h3>
+                    <h3 className="font-bold text-emerald-300 text-sm">Automatic GitHub Builds &amp; Update Notices</h3>
+                    <p className="leading-relaxed">
+                      Whenever SBraille receives a new update on GitHub, native installers rebuild automatically and publish the updated build timestamp to both websites. Installed Windows, Android, and Linux apps automatically check for newer builds and display an accessible <strong>Update Available</strong> banner with a direct download link for your exact device.
+                    </p>
+                  </div>
+
+                  <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
+                    <h3 className="font-bold text-amber-300 text-sm">Strict 24-Hour Pro Check &amp; Automatic Sign-In</h3>
+                    <p className="leading-relaxed">
+                      Signing in on either the web app or any GitHub-built installer connects directly to the live SBraille cloud server at <strong>sbraille.ai.studio</strong>. With <strong>Automatic Sign-In</strong> enabled, your account refreshes silently whenever you are online.
+                    </p>
                     <ul className="list-disc pl-5 space-y-1 leading-relaxed">
-                      <li><strong>Web Mode (Install App Button):</strong> Whenever you open SBraille in a web browser on Android, iPhone/iPad, Windows, Mac, Linux, or Chromebook, the <strong>Install App</strong> button appears in both the top bar and <em>Settings &rarr; Wizard &amp; Install</em> (<kbd className="text-amber-400">Alt + I</kbd>).</li>
-                      <li><strong>Startup Setup Wizard (<kbd className="text-amber-400">Alt + U</kbd>):</strong> Launch the 5-step <strong>Startup Setup Wizard</strong> anytime to adjust your Braille table, refreshable Braille display, embosser paper &amp; margins, page numbers, typing sounds, and low-vision theme in one guided flow.</li>
-                      <li><strong>What Works Offline:</strong> Direct Braille typing, all {availableTables.length}+ built-in and custom Braille tables, 173 embosser profiles, 128 Braille displays, Perkins &amp; All 64 Cells, Reading Mode with Auto-Scroll, tactile Braille fonts, natural recorded welcome/farewell audio, and opening/saving <code>.brf</code>, <code>.txt</code>, and <code>.ctb</code> files.</li>
+                      <li><strong>Pro Edition (24-Hour Online Verification):</strong> Pro features remain active offline for up to <strong>24 hours</strong> using a signed security pass. After 24 hours with no internet check (zero grace period), Pro features automatically pause into Free Personal mode until you reconnect once. Moving the device clock backwards also pauses Pro until verified online.</li>
+                      <li><strong>Personal Edition (Free Forever):</strong> Core editing, 6-Key Perkins entry with unlimited pages, 1-page imported file conversion, display previews up to 32 cells, and saved drafts stay available offline.</li>
                     </ul>
+                  </div>
+
+                  <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
+                    <h3 className="font-bold text-sky-300 text-sm">Forgot Password &amp; Accessible Math Security Check</h3>
+                    <ul className="list-disc pl-5 space-y-1 leading-relaxed">
+                      <li><strong>Forgot Password:</strong> Select <em>Forgot password?</em> on the Sign-In tab, complete the math check, and enter the <strong>6-digit reset code</strong> emailed to your verified address (valid for 20 minutes) to set a new password securely.</li>
+                      <li><strong>Math Security Check (60-Minute Expiry):</strong> Sign-up and password reset math questions stay valid for a full 60 minutes, announce clearly when refreshed, and automatically fetch a fresh question if expired or answered incorrectly so screen-reader users never get stuck mid-form.</li>
+                    </ul>
+                  </div>
+
+                  <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
+                    <h3 className="font-bold text-sky-300 text-sm">Pakistan Standard Time (PKT) Web Updates &amp; Offline Coverage</h3>
+                    <p className="leading-relaxed">
+                      Inside <strong>Settings &rarr; Wizard &amp; Install</strong> (<kbd className="text-amber-400">Alt + I</kbd>), clicking <strong>Check for Offline Updates</strong> verifies your local offline cache and shows PKT timestamps for both your last installed update and the latest web release.
+                    </p>
+                    <p className="leading-relaxed">
+                      <strong>What Works Offline:</strong> Direct Braille typing, all {availableTables.length}+ built-in Braille tables, 260 embosser profiles, 73 refreshable Braille displays, Perkins &amp; All 64 Cells, Reading Mode with Auto-Scroll, tactile Braille fonts, natural recorded welcome/farewell audio, and opening/saving <code>.brf</code>, <code>.txt</code>, and <code>.ctb</code> files.
+                    </p>
                   </div>
                 </div>
               </section>

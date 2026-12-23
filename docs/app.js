@@ -1053,4 +1053,140 @@
       });
     }
   }
+
+  // Automatic Latest Build Date, Time & File Size Updater for Downloads Page
+  function initLatestBuildInfo() {
+    var stampEl = document.getElementById("latest-build-stamp");
+    var footerStampEl = document.getElementById("footer-last-updated");
+    if (!stampEl && !footerStampEl) return;
+
+    function formatPktTimestamp(iso) {
+      try {
+        var d = new Date(iso);
+        if (isNaN(d.getTime())) return null;
+        return d.toLocaleString("en-GB", {
+          timeZone: "Asia/Karachi",
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true
+        }) + " PKT";
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function formatBytesMb(bytes) {
+      var n = Number(bytes);
+      if (!isFinite(n) || n <= 0) return "";
+      return (n / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    function applyBuildTimestamp(iso, displayText, tag) {
+      var label = displayText || formatPktTimestamp(iso);
+      if (!label) return;
+      if (stampEl) {
+        var prevIso = stampEl.getAttribute("data-built-at") || "";
+        if (!prevIso || !iso || new Date(iso).getTime() >= new Date(prevIso).getTime()) {
+          if (iso) stampEl.setAttribute("data-built-at", iso);
+          stampEl.textContent = "Latest installer build" + (tag ? " (" + tag + ")" : "") + ": " + label;
+        }
+      }
+      if (footerStampEl) {
+        var fPrev = footerStampEl.getAttribute("data-updated") || "";
+        if (!fPrev || !iso || new Date(iso).getTime() >= new Date(fPrev).getTime()) {
+          if (iso) footerStampEl.setAttribute("data-updated", iso);
+          footerStampEl.textContent = label;
+        }
+      }
+    }
+
+    function applyAssetMeta(assetsMap) {
+      if (!assetsMap) return;
+      var winNsis = assetsMap["SBraille-nsis-1.0.0-Windows.exe"];
+      var winPort = assetsMap["SBraille-portable-1.0.0-Windows.exe"];
+      var android = assetsMap["SBraille-1.0.0-Android.apk"];
+      var linDeb = assetsMap["SBraille-1.0.0-Linux.deb"];
+      var linApp = assetsMap["SBraille-1.0.0-Linux.AppImage"];
+      var macDmg = assetsMap["SBraille-1.0.0-macOS.dmg"];
+
+      var winEl = document.getElementById("asset-meta-windows");
+      if (winEl && (winNsis || winPort)) {
+        var winParts = [];
+        if (winNsis && winNsis.size) winParts.push("Setup: " + winNsis.size);
+        if (winPort && winPort.size) winParts.push("Portable: " + winPort.size);
+        var winTime = (winNsis && winNsis.updatedAt) || (winPort && winPort.updatedAt);
+        if (winTime) winParts.push("Updated " + formatPktTimestamp(winTime));
+        winEl.textContent = winParts.join(" · ");
+      }
+
+      var andEl = document.getElementById("asset-meta-android");
+      if (andEl && android) {
+        var andParts = [];
+        if (android.size) andParts.push("Size: " + android.size);
+        if (android.updatedAt) andParts.push("Updated " + formatPktTimestamp(android.updatedAt));
+        andEl.textContent = andParts.join(" · ");
+      }
+
+      var linEl = document.getElementById("asset-meta-linux");
+      if (linEl && (linDeb || linApp)) {
+        var linParts = [];
+        if (linDeb && linDeb.size) linParts.push(".deb: " + linDeb.size);
+        if (linApp && linApp.size) linParts.push(".AppImage: " + linApp.size);
+        var linTime = (linDeb && linDeb.updatedAt) || (linApp && linApp.updatedAt);
+        if (linTime) linParts.push("Updated " + formatPktTimestamp(linTime));
+        linEl.textContent = linParts.join(" · ");
+      }
+
+      var macEl = document.getElementById("asset-meta-macos");
+      if (macEl && macDmg) {
+        var macParts = [];
+        if (macDmg.size) macParts.push(".dmg: " + macDmg.size);
+        if (macDmg.updatedAt) macParts.push("Updated " + formatPktTimestamp(macDmg.updatedAt));
+        macEl.textContent = macParts.join(" · ");
+      }
+    }
+
+    // 1. Fast static build metadata updated automatically by GitHub Actions after each build
+    fetch("build-info.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (info) {
+        if (!info) return;
+        applyBuildTimestamp(info.builtAtIso, info.builtAtDisplayPkt, info.tag);
+        if (info.assets) applyAssetMeta(info.assets);
+      })
+      .catch(function () {});
+
+    // 2. Live GitHub Releases API check for the newest uploaded asset timestamp & sizes
+    if (stampEl) {
+      fetch("https://api.github.com/repos/sbraille/sbraille.github.io/releases/latest", {
+        cache: "no-store",
+        headers: { Accept: "application/vnd.github+json" }
+      })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (rel) {
+          if (!rel || !Array.isArray(rel.assets) || rel.assets.length === 0) return;
+          var latestIso = rel.published_at || "";
+          var map = {};
+          rel.assets.forEach(function (a) {
+            if (!a || !a.name) return;
+            var u = a.updated_at || a.created_at || "";
+            if (u && (!latestIso || new Date(u).getTime() > new Date(latestIso).getTime())) {
+              latestIso = u;
+            }
+            map[a.name] = {
+              size: formatBytesMb(a.size),
+              updatedAt: u
+            };
+          });
+          applyBuildTimestamp(latestIso, null, rel.tag_name);
+          applyAssetMeta(map);
+        })
+        .catch(function () {});
+    }
+  }
+
+  initLatestBuildInfo();
 })();

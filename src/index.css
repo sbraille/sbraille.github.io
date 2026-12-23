@@ -3,7 +3,8 @@
 
 @layer base {
   :root {
-    --font-sans: 'Atkinson Hyperlegible', system-ui, -apple-system, sans-serif;
+    --font-display: 'Plus Jakarta Sans', 'Atkinson Hyperlegible', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Public Sans', 'Atkinson Hyperlegible', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', 'Noto Sans Symbols 2', ui-monospace, monospace;
     --lv-focus-ring: #1D4ED8;
     --braille-pin-raised: #000000;
@@ -13,6 +14,10 @@
     --braille-pin-sky: #075985;
     --braille-pin-emerald: #065F46;
     --braille-pin-cursor: #1D4ED8;
+  }
+
+  .font-display {
+    font-family: var(--font-display);
   }
 
   html {

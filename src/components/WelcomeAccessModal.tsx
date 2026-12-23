@@ -35,6 +35,9 @@ import {
   LogOut,
   KeyRound,
   UserCog,
+  Download,
+  Menu,
+  X,
 } from 'lucide-react';
 import {
   RegisteredSBrailleUser,
@@ -45,6 +48,13 @@ import {
 import { screenReader } from '../utils/screenReaderAssistant';
 import { FooterCopyrightUpdates } from './AppFooter';
 import { PricingPlansShowcase } from './PricingPlansShowcase';
+import { NativeDownloadsPanel } from './NativeDownloadsPanel';
+import {
+  SBRAILLE_DOWNLOADS_PAGE_URL,
+  SBRAILLE_RELEASES_LATEST_URL,
+  SBRAILLE_WEBSITE_URL,
+  useLatestReleaseInfo,
+} from '../hooks/useLatestReleaseInfo';
 import {
   ANNUAL_PRO_PLANS,
   PaidPlanId,
@@ -59,7 +69,12 @@ import {
 } from '../utils/oneDayTrial';
 import { storeSignedLicensePass } from '../utils/licensePass';
 
-export type SignedInAccountTab = 'overview' | 'edit-profile' | 'change-password' | 'upgrade-pro';
+export type SignedInAccountTab =
+  | 'overview'
+  | 'edit-profile'
+  | 'change-password'
+  | 'upgrade-pro'
+  | 'downloads';
 
 interface WelcomeAccessModalProps {
   existingUser: RegisteredSBrailleUser | null;
@@ -235,12 +250,67 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
 
   // Auth tabs when logged out: 'login' | 'signup' | 'confirm-email' | 'forgot-password'
   const [authTab, setAuthTab] = useState<'login' | 'signup' | 'confirm-email' | 'forgot-password'>('login');
-  // Signed-in account tabs: 'overview' | 'edit-profile' | 'change-password' | 'upgrade-pro'
+  // Logged-out top view switch: 'welcome' | 'downloads'
+  const [welcomeView, setWelcomeView] = useState<'welcome' | 'downloads'>('welcome');
+  // Mobile nav menu toggle for the unified 3-zone header
+  const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
+  // Live installer build timestamp for the hero and Downloads views
+  const { releaseInfo } = useLatestReleaseInfo(isOnline);
+  // Signed-in account tabs: 'overview' | 'downloads' | 'edit-profile' | 'change-password' | 'upgrade-pro'
   const [accountTab, setAccountTab] = useState<SignedInAccountTab>(initialAccountTab);
 
   useEffect(() => {
     setAccountTab(initialAccountTab);
   }, [initialAccountTab]);
+
+  const handleOpenDownloadsSection = () => {
+    setMobileNavOpen(false);
+    setErrorMsg('');
+    setStatusMessage('');
+    if (isLoggedInView && activeUser) {
+      setAccountTab('downloads');
+      screenReader.announce('Opened SBraille Downloads page with live build date and time.', 'polite');
+    } else {
+      setWelcomeView('downloads');
+      screenReader.announce('Opened SBraille Downloads page with live build date and time.', 'polite');
+    }
+    window.setTimeout(() => {
+      document.getElementById('sbraille-downloads-heading')?.scrollIntoView?.({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    }, 60);
+  };
+
+  const handleOpenPlansSection = () => {
+    setMobileNavOpen(false);
+    setErrorMsg('');
+    setStatusMessage('');
+    if (isLoggedInView && activeUser) {
+      setAccountTab('upgrade-pro');
+      screenReader.announce('Opened SBraille Plans and Upgrade to Pro tab.', 'polite');
+    } else {
+      setWelcomeView('welcome');
+      window.setTimeout(() => {
+        document.getElementById('welcome-plans-section')?.scrollIntoView?.({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      }, 60);
+      screenReader.announce('Jumped to SBraille Plans and Pricing.', 'polite');
+    }
+  };
+
+  const handleOpenHomeSection = () => {
+    setMobileNavOpen(false);
+    setErrorMsg('');
+    setStatusMessage('');
+    if (isLoggedInView && activeUser) {
+      setAccountTab('overview');
+    } else {
+      setWelcomeView('welcome');
+    }
+  };
 
   // Sign-In Form State (Never pre-filled)
   const [loginIdentifier, setLoginIdentifier] = useState<string>('');
@@ -1335,115 +1405,247 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
       aria-describedby="sbraille-welcome-modal-desc"
     >
       <div className="w-full max-w-6xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden my-auto">
-        {/* Single Unified Top Studio Bar (No duplicate buttons elsewhere) */}
-        <header className="px-4 sm:px-6 py-3.5 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-400/10 border border-amber-400/30 flex items-center justify-center text-amber-300 font-extrabold text-lg shrink-0">
-              ⠿
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1
-                  id="sbraille-welcome-modal-title"
-                  className="text-base sm:text-lg font-extrabold text-white tracking-tight"
-                >
-                  SBraille v1.0
-                </h1>
-                <span className="text-xs text-slate-400 font-medium">
-                  Universal Blind-First Braille Transcriber &amp; Embossing Workspace
-                </span>
+        {/* Unified 3-Zone Top Header matching sbraille.github.io */}
+        <header className="sticky top-0 z-20 bg-slate-950/95 backdrop-blur-md border-b border-slate-800">
+          <div className="px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            {/* Zone 1: Brand */}
+            <button
+              type="button"
+              onClick={handleOpenHomeSection}
+              className="flex items-center gap-2.5 text-left shrink-0 min-h-[44px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg px-1"
+            >
+              <span
+                className="w-9 h-9 rounded-lg bg-amber-400/15 border border-amber-400/40 flex items-center justify-center text-amber-300 font-extrabold text-lg shrink-0"
+                aria-hidden="true"
+              >
+                ⠿
+              </span>
+              <span className="flex flex-col leading-tight">
                 <span
-                  className={`text-[11px] font-bold px-2 py-0.5 rounded border tabular-nums ${
-                    isOnline
-                      ? 'bg-emerald-950/70 border-emerald-500/40 text-emerald-300'
-                      : 'bg-amber-950/70 border-amber-500/40 text-amber-300'
+                  id="sbraille-welcome-modal-title"
+                  className="text-base sm:text-lg font-extrabold text-white tracking-tight font-display"
+                >
+                  SBraille
+                </span>
+                <span className="text-[11px] font-medium text-slate-400 tabular-nums whitespace-nowrap">
+                  Version 1.0 · {isOnline ? 'Online' : 'Offline Ready'}
+                </span>
+              </span>
+            </button>
+
+            {/* Zone 2: Clean Primary Navigation (mirrors sbraille.github.io) */}
+            <nav
+              aria-label="Primary navigation"
+              className="hidden lg:flex items-center gap-1"
+            >
+              <button
+                type="button"
+                onClick={handleOpenHomeSection}
+                aria-current={
+                  isLoggedInView
+                    ? accountTab === 'overview'
+                      ? 'page'
+                      : undefined
+                    : welcomeView === 'welcome'
+                    ? 'page'
+                    : undefined
+                }
+                className={`px-3 py-2 rounded-lg text-sm font-semibold min-h-[40px] transition cursor-pointer whitespace-nowrap ${
+                  (isLoggedInView ? accountTab === 'overview' : welcomeView === 'welcome')
+                    ? 'text-amber-300 bg-slate-900'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-900/70'
+                }`}
+              >
+                {isLoggedInView ? 'Account' : 'Home'}
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenDownloadsSection}
+                aria-current={
+                  isLoggedInView
+                    ? accountTab === 'downloads'
+                      ? 'page'
+                      : undefined
+                    : welcomeView === 'downloads'
+                    ? 'page'
+                    : undefined
+                }
+                className={`px-3 py-2 rounded-lg text-sm font-semibold min-h-[40px] transition cursor-pointer whitespace-nowrap ${
+                  (isLoggedInView ? accountTab === 'downloads' : welcomeView === 'downloads')
+                    ? 'text-amber-300 bg-slate-900'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-900/70'
+                }`}
+              >
+                Downloads
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenPlansSection}
+                aria-current={isLoggedInView && accountTab === 'upgrade-pro' ? 'page' : undefined}
+                className={`px-3 py-2 rounded-lg text-sm font-semibold min-h-[40px] transition cursor-pointer whitespace-nowrap ${
+                  isLoggedInView && accountTab === 'upgrade-pro'
+                    ? 'text-amber-300 bg-slate-900'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-900/70'
+                }`}
+              >
+                Plans
+              </button>
+              {onOpenUserGuide && (
+                <button
+                  type="button"
+                  onClick={() => onOpenUserGuide('introduction')}
+                  className="px-3 py-2 rounded-lg text-sm font-semibold min-h-[40px] text-slate-300 hover:text-white hover:bg-slate-900/70 transition cursor-pointer whitespace-nowrap"
+                >
+                  User Guide
+                </button>
+              )}
+              <a
+                href={SBRAILLE_WEBSITE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-2 rounded-lg text-sm font-semibold min-h-[40px] text-slate-300 hover:text-white hover:bg-slate-900/70 transition inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <span>Website</span>
+                <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+              </a>
+            </nav>
+
+            {/* Zone 3: Voice Controls + Primary Action / Mobile Menu */}
+            <div className="flex items-center gap-2 shrink-0">
+              {onReplayWelcomeSpeech && (
+                <button
+                  type="button"
+                  onClick={onReplayWelcomeSpeech}
+                  aria-pressed={isWelcomeSpeechPlaying}
+                  className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold min-h-[40px] transition cursor-pointer whitespace-nowrap ${
+                    isWelcomeSpeechPlaying
+                      ? 'bg-rose-500 text-white border-rose-400'
+                      : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
                   }`}
                 >
-                  {isOnline ? 'Online' : 'Offline Ready'}
-                </span>
-              </div>
+                  {isWelcomeSpeechPlaying ? (
+                    <>
+                      <Square className="w-3 h-3 fill-current shrink-0" aria-hidden="true" />
+                      <span>Stop</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3 h-3 fill-current text-amber-300 shrink-0" aria-hidden="true" />
+                      <span>Voice</span>
+                    </>
+                  )}
+                </button>
+              )}
+
+              {onToggleWelcomeSpeech && (
+                <button
+                  type="button"
+                  onClick={onToggleWelcomeSpeech}
+                  aria-pressed={welcomeSpeechEnabled}
+                  aria-label={`Automatic launch welcome voice: ${welcomeSpeechEnabled ? 'ON' : 'OFF'}`}
+                  title="Toggle automatic spoken greeting on app launch"
+                  className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border text-xs font-semibold min-h-[40px] transition cursor-pointer whitespace-nowrap ${
+                    welcomeSpeechEnabled
+                      ? 'bg-slate-900 border-emerald-500/40 text-emerald-300'
+                      : 'bg-slate-900 border-slate-700 text-slate-400'
+                  }`}
+                >
+                  {welcomeSpeechEnabled ? (
+                    <Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <VolumeX className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{welcomeSpeechEnabled ? 'ON' : 'OFF'}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleOpenDownloadsSection}
+                className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-extrabold min-h-[40px] transition cursor-pointer whitespace-nowrap"
+              >
+                <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Installers</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen((v) => !v)}
+                aria-expanded={mobileNavOpen}
+                aria-controls="welcome-mobile-nav"
+                aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                className="lg:hidden inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 text-xs font-bold min-h-[44px] min-w-[44px] cursor-pointer"
+              >
+                {mobileNavOpen ? (
+                  <X className="w-4 h-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Menu className="w-4 h-4 shrink-0" aria-hidden="true" />
+                )}
+                <span className="hidden sm:inline">Menu</span>
+              </button>
             </div>
           </div>
 
-          {/* Single Unified Help, Voice & Tour Bar */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {onOpenUserGuide && (
+          {/* Mobile / Tablet Navigation Drawer */}
+          {mobileNavOpen && (
+            <nav
+              id="welcome-mobile-nav"
+              aria-label="Mobile navigation"
+              className="lg:hidden border-t border-slate-800 bg-slate-950 px-4 py-3 grid grid-cols-1 sm:grid-cols-2 gap-2"
+            >
               <button
                 type="button"
-                onClick={() => onOpenUserGuide('introduction')}
-                className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer"
-                title="Open 20-Chapter User Guide and 372 Interactive Braille Charts"
+                onClick={handleOpenHomeSection}
+                className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-left text-sm font-semibold text-white min-h-[44px] cursor-pointer"
               >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>User Guide &amp; 372 Charts</span>
+                {isLoggedInView ? 'Account Overview' : 'Home & Sign In'}
               </button>
-            )}
-
-            {onStartGuidedTour && (
-              <>
+              <button
+                type="button"
+                onClick={handleOpenDownloadsSection}
+                className="px-4 py-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-left text-sm font-extrabold text-slate-950 min-h-[44px] cursor-pointer"
+              >
+                Downloads &amp; Installers
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenPlansSection}
+                className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-left text-sm font-semibold text-white min-h-[44px] cursor-pointer"
+              >
+                Plans &amp; Pricing
+              </button>
+              {onOpenUserGuide && (
                 <button
                   type="button"
-                  onClick={() => onStartGuidedTour('ur')}
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
-                  title="Watch 5-Minute Guided Tour in Urdu"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    onOpenUserGuide('introduction');
+                  }}
+                  className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-left text-sm font-semibold text-white min-h-[44px] cursor-pointer"
                 >
-                  <Film className="w-3.5 h-3.5 text-amber-300" />
-                  <span>5-Min Tour (UR)</span>
+                  User Guide &amp; 372 Charts
                 </button>
+              )}
+              <a
+                href={SBRAILLE_WEBSITE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-left text-sm font-semibold text-sky-300 min-h-[44px] inline-flex items-center justify-between"
+              >
+                <span>sbraille.github.io</span>
+                <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </a>
+              {onReplayWelcomeSpeech && (
                 <button
                   type="button"
-                  onClick={() => onStartGuidedTour('en')}
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
-                  title="Watch 5-Minute Guided Tour in English"
+                  onClick={onReplayWelcomeSpeech}
+                  className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-left text-sm font-semibold text-amber-300 min-h-[44px] cursor-pointer"
                 >
-                  <Film className="w-3.5 h-3.5 text-sky-300" />
-                  <span>5-Min Tour (EN)</span>
+                  {isWelcomeSpeechPlaying ? 'Stop Welcome Voice' : 'Play Welcome Voice'}
                 </button>
-              </>
-            )}
-
-            {onReplayWelcomeSpeech && (
-              <button
-                type="button"
-                onClick={onReplayWelcomeSpeech}
-                aria-pressed={isWelcomeSpeechPlaying}
-                className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
-                  isWelcomeSpeechPlaying
-                    ? 'bg-rose-500 text-white border-rose-400'
-                    : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
-                }`}
-              >
-                {isWelcomeSpeechPlaying ? (
-                  <>
-                    <Square className="w-3 h-3 fill-current" />
-                    <span>Stop Voice</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-3 h-3 fill-current text-amber-300" />
-                    <span>Welcome Voice</span>
-                  </>
-                )}
-              </button>
-            )}
-
-            {onToggleWelcomeSpeech && (
-              <button
-                type="button"
-                onClick={onToggleWelcomeSpeech}
-                aria-pressed={welcomeSpeechEnabled}
-                className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
-                  welcomeSpeechEnabled
-                    ? 'bg-slate-900 border-emerald-500/40 text-emerald-300'
-                    : 'bg-slate-900 border-slate-700 text-slate-400'
-                }`}
-                title="Toggle automatic spoken greeting on app launch"
-              >
-                {welcomeSpeechEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-                <span>Auto Voice: {welcomeSpeechEnabled ? 'ON' : 'OFF'}</span>
-              </button>
-            )}
-          </div>
+              )}
+            </nav>
+          )}
         </header>
 
         {/* Access Block / Expiry Notice Banner */}
@@ -1602,11 +1804,11 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                 </div>
               </div>
 
-              {/* Signed-In Account Navigation Tabs (4 Clear Options: Overview, Edit Profile, Change Password, Upgrade to Pro) */}
+              {/* Signed-In Account Navigation Tabs (5 Clear Options: Overview, Downloads, Edit Profile, Change Password, Upgrade to Pro) */}
               <div
                 role="tablist"
-                aria-label="Account Settings and Transcriber Options"
-                className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1.5 rounded-xl bg-slate-950 border border-slate-800"
+                aria-label="Account Settings, Downloads and Transcriber Options"
+                className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 p-1.5 rounded-xl bg-slate-950 border border-slate-800"
               >
                 <button
                   type="button"
@@ -1617,14 +1819,33 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                     setErrorMsg('');
                     setStatusMessage('');
                   }}
-                  className={`py-2.5 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  className={`py-2.5 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 min-h-[42px] transition cursor-pointer ${
                     accountTab === 'overview'
                       ? 'bg-amber-400 text-slate-950 shadow'
                       : 'text-slate-300 hover:text-white hover:bg-slate-900'
                   }`}
                 >
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Overview &amp; Preferences</span>
+                  <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Overview</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={accountTab === 'downloads'}
+                  onClick={() => {
+                    setAccountTab('downloads');
+                    setErrorMsg('');
+                    setStatusMessage('');
+                  }}
+                  className={`py-2.5 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 min-h-[42px] transition cursor-pointer ${
+                    accountTab === 'downloads'
+                      ? 'bg-sky-400 text-slate-950 shadow'
+                      : 'text-sky-300 hover:text-white hover:bg-slate-900'
+                  }`}
+                >
+                  <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Downloads</span>
                 </button>
 
                 <button
@@ -1636,13 +1857,13 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                     setErrorMsg('');
                     setStatusMessage('');
                   }}
-                  className={`py-2.5 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  className={`py-2.5 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 min-h-[42px] transition cursor-pointer ${
                     accountTab === 'edit-profile'
                       ? 'bg-amber-400 text-slate-950 shadow'
                       : 'text-slate-300 hover:text-white hover:bg-slate-900'
                   }`}
                 >
-                  <UserCog className="w-4 h-4" />
+                  <UserCog className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Edit Profile</span>
                 </button>
 
@@ -1655,13 +1876,13 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                     setErrorMsg('');
                     setStatusMessage('');
                   }}
-                  className={`py-2.5 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  className={`py-2.5 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 min-h-[42px] transition cursor-pointer ${
                     accountTab === 'change-password'
                       ? 'bg-amber-400 text-slate-950 shadow'
                       : 'text-slate-300 hover:text-white hover:bg-slate-900'
                   }`}
                 >
-                  <KeyRound className="w-4 h-4" />
+                  <KeyRound className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Change Password</span>
                 </button>
 
@@ -1674,16 +1895,27 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                     setErrorMsg('');
                     setStatusMessage('');
                   }}
-                  className={`py-2.5 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  className={`py-2.5 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 min-h-[42px] transition cursor-pointer ${
                     accountTab === 'upgrade-pro'
                       ? 'bg-emerald-500 text-slate-950 shadow'
                       : 'text-emerald-300 hover:text-white hover:bg-slate-900'
                   }`}
                 >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Plans &amp; Upgrade to Pro</span>
+                  <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Plans &amp; Pro</span>
                 </button>
               </div>
+
+              {/* TAB: NATIVE DOWNLOADS & INSTALLERS (LIVE BUILD DATE & TIME) */}
+              {accountTab === 'downloads' && (
+                <NativeDownloadsPanel
+                  isOnline={isOnline}
+                  showBackButton
+                  backLabel="Back to Account Overview"
+                  onBack={() => setAccountTab('overview')}
+                  onOpenUserGuide={onOpenUserGuide}
+                />
+              )}
 
               {/* TAB 1: TRANSCRIBER OVERVIEW & SIGN-IN PREFERENCES */}
               {accountTab === 'overview' && (
@@ -2569,63 +2801,138 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                 </div>
               )}
             </div>
+          ) : welcomeView === 'downloads' ? (
+            /* ===================================================================== */
+            /* VIEW B1: LOGGED-OUT FULL DOWNLOADS PAGE (Live Build Date & Time)      */
+            /* ===================================================================== */
+            <div className="space-y-6">
+              <NativeDownloadsPanel
+                isOnline={isOnline}
+                showBackButton
+                backLabel="Back to Welcome & Sign In"
+                onBack={() => setWelcomeView('welcome')}
+                onOpenUserGuide={onOpenUserGuide}
+              />
+            </div>
           ) : (
             /* ===================================================================== */
-            /* VIEW B: LOGGED-OUT WELCOME SCREEN (Clean Editorial + Auth + Plans)    */
+            /* VIEW B2: LOGGED-OUT WELCOME SCREEN (Unified with sbraille.github.io)  */
             /* ===================================================================== */
             <div className="space-y-6">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left Column (7 cols): Humanized Editorial Overview & Edition Comparison (Zero Doubled Items) */}
+              {/* Left Column (7 cols): Unified Hero, Proof Strip & Edition Overview */}
               <div className="lg:col-span-7">
                 <section
-                  aria-label="About SBraille v1.0"
-                  className="p-5 sm:p-6 rounded-2xl bg-slate-950 border border-slate-800 space-y-5"
+                  aria-label="About SBraille Version 1.0"
+                  className="p-5 sm:p-7 rounded-2xl bg-slate-950 border border-slate-800 space-y-6"
                 >
-                  <div className="space-y-2">
-                    <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                      Crafted by Shahid Sohail Zafar · For Blind Readers, Educators &amp; Braille Presses
-                    </div>
-                    <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-snug">
-                      Every dot under your fingertips. Every language &amp; embosser in one calm transcriber.
+                  <div className="space-y-3">
+                    <p className="text-xs font-semibold text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="text-amber-300 font-bold">Version 1.0</span>
+                      <span className="text-slate-600" aria-hidden="true">·</span>
+                      <span>Screen-Reader First</span>
+                      <span className="text-slate-600" aria-hidden="true">·</span>
+                      <span>Made by Shahid Sohail Zafar</span>
+                    </p>
+                    <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-[1.12] font-display">
+                      Every Dot. Every Device. Everywhere.
                     </h2>
                     <p
                       id="sbraille-welcome-modal-desc"
-                      className="text-sm text-slate-300 leading-relaxed"
+                      className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl"
                     >
-                      Whether you are taking everyday notes with a 6-key Perkins keyboard, preparing a classroom worksheet in Urdu or English, or embossing complete textbooks at a Braille press, SBraille gives you a calm, screen-reader-friendly Braille transcriber that works smoothly online and offline.
+                      SBraille is an accessible Braille transcriber, tactile graphics converter, and hardware publishing suite built for totally blind and low-vision readers, transcribers, teachers, and Braille presses — working across Windows, Android, Linux, macOS, and refreshable Braille displays.
                     </p>
                   </div>
 
-                  {/* Clean 3-Column Platform Scale Strip */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1">
-                      <div className="flex items-center gap-2 text-amber-300 font-extrabold text-sm tabular-nums">
-                        <Globe className="w-4 h-4 shrink-0" />
-                        <span>330+ Languages · 372 Tables</span>
-                      </div>
-                      <p className="text-xs text-slate-300 leading-relaxed">
-                        Verified Pakistan Urdu Grade 1 &amp; Grade 2 (complete Dot-5 &amp; Islamic signs), Arabic, English UEB, Nemeth Math, and 330+ world languages.
-                      </p>
+                  {/* Unified Hero CTA Row (mirrors sbraille.github.io) */}
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handleOpenDownloadsSection}
+                        className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition cursor-pointer"
+                      >
+                        <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Download Installers</span>
+                      </button>
+                      {onOpenUserGuide && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenUserGuide('introduction')}
+                          className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-bold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition cursor-pointer"
+                        >
+                          <BookOpen className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+                          <span>User Guide</span>
+                        </button>
+                      )}
+                      <a
+                        href={SBRAILLE_WEBSITE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2 py-2 text-xs sm:text-sm font-bold text-sky-300 hover:text-sky-200 underline inline-flex items-center gap-1 min-h-[44px]"
+                      >
+                        <span>Visit sbraille.github.io</span>
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      </a>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1">
-                      <div className="flex items-center gap-2 text-emerald-300 font-extrabold text-sm tabular-nums">
-                        <Printer className="w-4 h-4 shrink-0" />
-                        <span>260 Hardware Embossers</span>
-                      </div>
-                      <p className="text-xs text-slate-300 leading-relaxed">
-                        Direct USB, Serial, OS Queue &amp; LAN embossing for Index FanFold-D V5 (default), Braillo, ViewPlus, Enabling Technologies &amp; 33 global brands.
-                      </p>
-                    </div>
+                    <p className="text-xs text-slate-400 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                      <span>
+                        Latest installer build:{' '}
+                        <strong className="text-slate-200 font-semibold">
+                          {releaseInfo.builtAtDisplayPkt}
+                        </strong>{' '}
+                        ({releaseInfo.tag})
+                      </span>
+                      <span className="text-slate-600" aria-hidden="true">·</span>
+                      <button
+                        type="button"
+                        onClick={handleOpenDownloadsSection}
+                        className="text-amber-300 hover:text-amber-200 font-semibold underline cursor-pointer"
+                      >
+                        View all downloads
+                      </button>
+                    </p>
+                  </div>
 
-                    <div className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1">
-                      <div className="flex items-center gap-2 text-sky-300 font-extrabold text-sm tabular-nums">
-                        <Keyboard className="w-4 h-4 shrink-0" />
-                        <span>128 Braille Displays</span>
+                  {/* Unified 4-Item Tabular Proof Strip (mirrors sbraille.github.io) */}
+                  <div
+                    aria-label="SBraille coverage summary"
+                    className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-800"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="text-xl sm:text-2xl font-extrabold text-amber-300 font-display tabular-nums leading-tight">
+                        372
                       </div>
-                      <p className="text-xs text-slate-300 leading-relaxed">
-                        Live Braille cell preview up to 80 cells with smooth, double-speech-free reading on NVDA, JAWS, TalkBack, VoiceOver, and Narrator.
-                      </p>
+                      <div className="text-xs text-slate-300 leading-snug">
+                        Braille tables · 331 languages
+                      </div>
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className="text-xl sm:text-2xl font-extrabold text-emerald-300 font-display tabular-nums leading-tight">
+                        260
+                      </div>
+                      <div className="text-xs text-slate-300 leading-snug">
+                        Embossers · 33 brands
+                      </div>
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className="text-xl sm:text-2xl font-extrabold text-sky-300 font-display tabular-nums leading-tight">
+                        73
+                      </div>
+                      <div className="text-xs text-slate-300 leading-snug">
+                        Braille displays · 19 brands
+                      </div>
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className="text-xl sm:text-2xl font-extrabold text-white font-display tabular-nums leading-tight">
+                        24h Check
+                      </div>
+                      <div className="text-xs text-slate-300 leading-snug">
+                        Daily Pro check · auto sign-in
+                      </div>
                     </div>
                   </div>
 
@@ -2662,7 +2969,7 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                           Full Pro &amp; Institutional
                         </span>
                         <span className="text-xs font-bold text-amber-200">
-                          1-Day Free Trial Available
+                          1-Day Free Trial
                         </span>
                       </div>
                       <ul className="text-xs text-slate-300 space-y-1.5 leading-relaxed">
@@ -2676,44 +2983,57 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                           • <strong className="text-white">Sighted Proofreading PDFs</strong>, PEF XML press files &amp; up to 80 display cells
                         </li>
                         <li>
-                          • Personal, NGO &amp; Commercial plans reviewed and approved by the SBraille Team
+                          • Verifies license online once every 24 hours (no grace period)
                         </li>
                       </ul>
                     </div>
                   </div>
 
-                  {/* Concise Direct Support & Chapter Shortcuts Strip (No duplicate buttons from top bar) */}
+                  {/* Quick Tours, Chapters & Direct Support Strip */}
                   <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-slate-400 font-semibold">Quick Chapters:</span>
-                      {onOpenUserGuide && (
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                      {onStartGuidedTour && (
                         <>
                           <button
                             type="button"
-                            onClick={() => onOpenUserGuide('urdu-pakistan')}
-                            className="text-amber-300 hover:text-amber-200 font-bold underline cursor-pointer"
+                            onClick={() => onStartGuidedTour('ur')}
+                            className="text-amber-300 hover:text-amber-200 font-bold underline inline-flex items-center gap-1 cursor-pointer"
                           >
-                            Urdu Grade-2 Rules
+                            <Film className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>5-Min Tour (UR)</span>
                           </button>
-                          <span className="text-slate-700">·</span>
+                          <span className="text-slate-700" aria-hidden="true">·</span>
                           <button
                             type="button"
-                            onClick={() => onOpenUserGuide('perkins-keyboard')}
-                            className="text-amber-300 hover:text-amber-200 font-bold underline cursor-pointer"
+                            onClick={() => onStartGuidedTour('en')}
+                            className="text-sky-300 hover:text-sky-200 font-bold underline inline-flex items-center gap-1 cursor-pointer"
                           >
-                            6-Key Unlimited Pages
+                            <Film className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>5-Min Tour (EN)</span>
+                          </button>
+                        </>
+                      )}
+                      {onOpenUserGuide && (
+                        <>
+                          <span className="text-slate-700" aria-hidden="true">·</span>
+                          <button
+                            type="button"
+                            onClick={() => onOpenUserGuide('urdu-pakistan')}
+                            className="text-slate-200 hover:text-amber-200 font-semibold underline cursor-pointer"
+                          >
+                            Urdu Grade-2
                           </button>
                         </>
                       )}
                       {onOpenBusinessVideo && (
                         <>
-                          <span className="text-slate-700">·</span>
+                          <span className="text-slate-700" aria-hidden="true">·</span>
                           <button
                             type="button"
                             onClick={() => onOpenBusinessVideo('en')}
-                            className="text-sky-300 hover:text-sky-200 font-bold underline cursor-pointer"
+                            className="text-slate-200 hover:text-sky-200 font-semibold underline cursor-pointer"
                           >
-                            5-Min Pro Showcase
+                            Pro Showcase
                           </button>
                         </>
                       )}
@@ -2725,10 +3045,10 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                       )}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-emerald-300 hover:text-emerald-200 font-bold flex items-center gap-1.5"
+                      className="text-emerald-300 hover:text-emerald-200 font-bold inline-flex items-center gap-1.5"
                     >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>WhatsApp Shahid ({SHAHID_WHATSAPP_DISPLAY})</span>
+                      <MessageSquare className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>WhatsApp ({SHAHID_WHATSAPP_DISPLAY})</span>
                     </a>
                   </div>
                 </section>
@@ -3608,24 +3928,71 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
               </div>
 
               {/* Official Paid Pro Plans (Pakistan PKR), Pay-As-You-Go Book Conversion & International Quote */}
-              <PricingPlansShowcase
-                variant="welcome"
-                onStartFreeAccount={() => {
-                  setAuthTab('signup');
-                  setErrorMsg('');
-                  setStatusMessage('');
-                  setTimeout(() => signupNameRef.current?.focus(), 80);
-                }}
-              />
+              <div id="welcome-plans-section">
+                <PricingPlansShowcase
+                  variant="welcome"
+                  onStartFreeAccount={() => {
+                    setAuthTab('signup');
+                    setErrorMsg('');
+                    setStatusMessage('');
+                    setTimeout(() => signupNameRef.current?.focus(), 80);
+                  }}
+                />
+              </div>
             </div>
           )}
 
           <footer
             role="contentinfo"
             aria-label="SBraille Footer"
-            className="pt-4 mt-2 border-t border-slate-800 flex justify-center"
+            className="pt-5 mt-4 border-t border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4"
           >
-            <FooterCopyrightUpdates align="center" />
+            <FooterCopyrightUpdates align="left" />
+            <nav
+              aria-label="Footer links"
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-slate-300"
+            >
+              <a
+                href={SBRAILLE_WEBSITE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-amber-300 underline"
+              >
+                sbraille.github.io
+              </a>
+              <button
+                type="button"
+                onClick={handleOpenDownloadsSection}
+                className="hover:text-amber-300 underline cursor-pointer"
+              >
+                Downloads
+              </button>
+              <a
+                href={SBRAILLE_DOWNLOADS_PAGE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-amber-300 underline"
+              >
+                GitHub Downloads
+              </a>
+              <a
+                href={SBRAILLE_RELEASES_LATEST_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-amber-300 underline"
+              >
+                Releases
+              </a>
+              {onOpenUserGuide && (
+                <button
+                  type="button"
+                  onClick={() => onOpenUserGuide('introduction')}
+                  className="hover:text-amber-300 underline cursor-pointer"
+                >
+                  User Guide
+                </button>
+              )}
+            </nav>
           </footer>
         </div>
       </div>
