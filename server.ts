@@ -1240,8 +1240,45 @@ function buildExecutiveHtmlEmail(
 </html>`;
 }
 
+function parseSenderHeader(
+  rawFrom: string,
+  fallbackEmail: string,
+  fallbackName = 'SBraille Team'
+): { name: string; email: string } {
+  const trimmed = (rawFrom || '').trim();
+  const angleMatch = trimmed.match(/^([^<]+)<([^>]+)>$/);
+  if (angleMatch) {
+    const name = angleMatch[1].replace(/["']/g, '').trim() || fallbackName;
+    const email = angleMatch[2].trim();
+    if (email.includes('@')) {
+      return { name, email };
+    }
+  }
+  if (trimmed && trimmed.includes('@') && !trimmed.includes(' ')) {
+    return { name: fallbackName, email: trimmed };
+  }
+  return { name: fallbackName, email: fallbackEmail };
+}
+
+function sanitizeAdminConfigForClient(cfg: AdminSystemConfig): AdminSystemConfig {
+  const emailCfg = cfg.emailSettings || DEFAULT_ADMIN_EMAIL_SETTINGS;
+  return {
+    ...cfg,
+    emailSettings: {
+      ...emailCfg,
+      brevoApiKey: '',
+      resendApiKey: '',
+      smtpPass: '',
+    },
+  };
+}
+
 function getEffectiveEmailSettings(): AdminEmailSettings {
   const cfg = adminSystemConfig?.emailSettings || DEFAULT_ADMIN_EMAIL_SETTINGS;
+  const brevoApiKey = (cfg.brevoApiKey || process.env.BREVO_API_KEY || '').trim();
+  const fallbackAdminEmail = (adminSystemConfig?.alertRecipientEmail || 'rjssz@live.com').trim();
+  const brevoSenderEmail =
+    (cfg.brevoSenderEmail || process.env.BREVO_SENDER_EMAIL || '').trim() || fallbackAdminEmail;
   const smtpHost = (cfg.smtpHost || process.env.SMTP_HOST || '').trim();
   const smtpPort = Number(cfg.smtpPort || process.env.SMTP_PORT) || 587;
   const smtpUser = (cfg.smtpUser || process.env.SMTP_USER || '').trim();
@@ -1252,13 +1289,15 @@ function getEffectiveEmailSettings(): AdminEmailSettings {
       : smtpPort === 465;
   const smtpFrom =
     (cfg.smtpFrom || process.env.SMTP_FROM || '').trim() ||
-    (smtpUser ? `SBraille Team <${smtpUser}>` : 'SBraille Team <rjssz@live.com>');
+    (smtpUser ? `SBraille Team <${smtpUser}>` : `SBraille Team <${fallbackAdminEmail}>`);
   const resendApiKey = (cfg.resendApiKey || process.env.RESEND_API_KEY || '').trim();
   const webhookUrl = (cfg.webhookUrl || process.env.EMAIL_WEBHOOK_URL || '').trim();
   const enableDirectMxDelivery =
     typeof cfg.enableDirectMxDelivery === 'boolean' ? cfg.enableDirectMxDelivery : true;
 
   return {
+    brevoApiKey,
+    brevoSenderEmail,
     smtpHost,
     smtpPort,
     smtpSecure,
@@ -1272,6 +1311,8 @@ function getEffectiveEmailSettings(): AdminEmailSettings {
 }
 
 function getEmailProviderConfigStatus(): {
+  brevoConfigured: boolean;
+  brevoSenderEmail?: string;
   smtpConfigured: boolean;
   resendConfigured: boolean;
   webhookConfigured: boolean;
@@ -1279,8 +1320,17 @@ function getEmailProviderConfigStatus(): {
   activeProviderLabel: string;
   smtpHost?: string;
   smtpUser?: string;
+  brevoApiKeySaved: boolean;
+  resendApiKeySaved: boolean;
+  smtpPassSaved: boolean;
 } {
   const eff = getEffectiveEmailSettings();
+  const brevoConfigured = Boolean(
+    eff.brevoApiKey &&
+      eff.brevoApiKey !== 'YOUR_BREVO_API_KEY' &&
+      eff.brevoSenderEmail &&
+      eff.brevoSenderEmail.includes('@')
+  );
   const smtpConfigured = Boolean(eff.smtpHost && eff.smtpUser && eff.smtpPass);
   const resendConfigured = Boolean(eff.resendApiKey && eff.resendApiKey !== 'YOUR_RESEND_API_KEY');
 
@@ -1304,16 +1354,20 @@ function getEmailProviderConfigStatus(): {
   }
 
   let activeProviderLabel =
-    'Setup Required: Add Gmail App Password, Outlook SMTP, or Resend API Key for Branded Emails';
-  if (smtpConfigured) {
-    activeProviderLabel = `Authenticated SMTP Active (${eff.smtpHost}:${eff.smtpPort} · ${eff.smtpUser})`;
+    'Setup Required: Add a free Brevo API Key (recommended), Resend API Key, or SMTP credentials';
+  if (brevoConfigured) {
+    activeProviderLabel = `Brevo Email API Active (Sender: ${eff.brevoSenderEmail})`;
   } else if (resendConfigured) {
-    activeProviderLabel = 'Resend Transactional Email API Active (Branded HTML + Plain Text)';
+    activeProviderLabel = 'Resend Email API Active (Branded HTML + Plain Text)';
+  } else if (smtpConfigured) {
+    activeProviderLabel = `Authenticated SMTP Active (${eff.smtpHost}:${eff.smtpPort} · ${eff.smtpUser})`;
   } else if (webhookConfigured) {
     activeProviderLabel = 'Verified HTTPS Email Webhook Active';
   }
 
   return {
+    brevoConfigured,
+    brevoSenderEmail: eff.brevoSenderEmail || undefined,
     smtpConfigured,
     resendConfigured,
     webhookConfigured,
@@ -1321,6 +1375,9 @@ function getEmailProviderConfigStatus(): {
     activeProviderLabel,
     smtpHost: eff.smtpHost || undefined,
     smtpUser: eff.smtpUser || undefined,
+    brevoApiKeySaved: Boolean(eff.brevoApiKey && eff.brevoApiKey !== 'YOUR_BREVO_API_KEY'),
+    resendApiKeySaved: resendConfigured,
+    smtpPassSaved: Boolean(eff.smtpPass),
   };
 }
 
@@ -1419,7 +1476,117 @@ async function deliverEmailThroughConfiguredProviders(params: {
   const providerStatus = getEmailProviderConfigStatus();
   const diagnosticNotes: string[] = [];
 
-  // 1. Direct Authenticated SMTP via Nodemailer (Admin Panel or Env configured)
+  // 1. Brevo Transactional Email API (Recommended — HTTPS only, no Gmail/Outlook password or custom domain required)
+  if (providerStatus.brevoConfigured && eff.brevoApiKey) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      const primaryRecipient =
+        userEmail && userEmail.includes('@') ? userEmail : recipients[0] || adminEmail;
+      const bccRecipients = recipients.filter(
+        (addr) => addr && addr.toLowerCase() !== primaryRecipient.toLowerCase()
+      );
+      const parsedSender = parseSenderHeader(
+        eff.smtpFrom,
+        eff.brevoSenderEmail || adminEmail,
+        'SBraille Team'
+      );
+      const senderEmail =
+        eff.brevoSenderEmail && eff.brevoSenderEmail.includes('@')
+          ? eff.brevoSenderEmail
+          : parsedSender.email;
+
+      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'api-key': eff.brevoApiKey,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          sender: { name: parsedSender.name || 'SBraille Team', email: senderEmail },
+          to: [{ email: primaryRecipient }],
+          ...(bccRecipients.length > 0 ? { bcc: bccRecipients.map((email) => ({ email })) } : {}),
+          replyTo: { name: 'SBraille Support', email: adminEmail },
+          subject,
+          textContent: bodyText,
+          htmlContent: bodyHtml,
+        }),
+      });
+      if (r.ok) {
+        return {
+          deliveryStatus: 'dispatched',
+          deliveryDetail: `Delivered email ("${subject}") to ${recipients.join(' & ')} via Brevo Email API.`,
+          providerUsed: 'Brevo Email API',
+        };
+      } else {
+        const errBody = await r.text().catch(() => '');
+        diagnosticNotes.push(`Brevo API (${r.status}): ${errBody.slice(0, 180)}`);
+        console.warn('Brevo delivery attempt failed, trying fallback provider:', r.status);
+      }
+    } catch (err: unknown) {
+      diagnosticNotes.push(`Brevo API: ${err instanceof Error ? err.message : 'Network error'}`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // 2. Resend API (Transactional HTML + Plain Text with timeout)
+  if (providerStatus.resendConfigured) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      const primaryRecipient =
+        userEmail && userEmail.includes('@') ? userEmail : recipients[0] || adminEmail;
+      const bccRecipients = recipients.filter(
+        (addr) => addr && addr.toLowerCase() !== primaryRecipient.toLowerCase()
+      );
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          Authorization: `Bearer ${eff.resendApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from:
+            eff.smtpFrom &&
+            !eff.smtpFrom.toLowerCase().includes('@live.com') &&
+            !eff.smtpFrom.toLowerCase().includes('@gmail.com') &&
+            !eff.smtpFrom.toLowerCase().includes('@outlook.com')
+              ? eff.smtpFrom
+              : 'SBraille Team <onboarding@resend.dev>',
+          to: [primaryRecipient],
+          ...(bccRecipients.length > 0 ? { bcc: bccRecipients } : {}),
+          reply_to: adminEmail,
+          subject,
+          text: bodyText,
+          html: bodyHtml,
+        }),
+      });
+      if (r.ok) {
+        return {
+          deliveryStatus: 'dispatched',
+          deliveryDetail: `Delivered email ("${subject}") to ${recipients.join(' & ')} via Resend API.`,
+          providerUsed: 'Resend API',
+        };
+      } else {
+        const errBody = await r.text().catch(() => '');
+        const domainHint =
+          r.status === 403
+            ? ' (Note: Resend requires a verified custom domain to email other users — or use Brevo for single-email verification.)'
+            : '';
+        diagnosticNotes.push(`Resend API (${r.status}): ${errBody.slice(0, 140)}${domainHint}`);
+      }
+    } catch (err: unknown) {
+      diagnosticNotes.push(`Resend API: ${err instanceof Error ? err.message : 'Network error'}`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // 3. Direct Authenticated SMTP via Nodemailer (Admin Panel or Env configured)
   if (providerStatus.smtpConfigured) {
     try {
       const transporter = nodemailer.createTransport({
@@ -1468,53 +1635,6 @@ async function deliverEmailThroughConfiguredProviders(params: {
       const errMsg = err instanceof Error ? err.message : String(err);
       diagnosticNotes.push(`SMTP (${eff.smtpHost}): ${errMsg}`);
       console.warn('SMTP delivery attempt failed, trying fallback provider:', errMsg);
-    }
-  }
-
-  // 2. Resend API (Transactional HTML + Plain Text with timeout)
-  if (providerStatus.resendConfigured) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10000);
-    try {
-      const primaryRecipient =
-        userEmail && userEmail.includes('@') ? userEmail : recipients[0] || adminEmail;
-      const bccRecipients = recipients.filter(
-        (addr) => addr && addr.toLowerCase() !== primaryRecipient.toLowerCase()
-      );
-      const r = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        signal: controller.signal,
-        headers: {
-          Authorization: `Bearer ${eff.resendApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from:
-            eff.smtpFrom && !eff.smtpFrom.toLowerCase().includes('@live.com') && !eff.smtpFrom.toLowerCase().includes('@gmail.com')
-              ? eff.smtpFrom
-              : 'SBraille Team <onboarding@resend.dev>',
-          to: [primaryRecipient],
-          ...(bccRecipients.length > 0 ? { bcc: bccRecipients } : {}),
-          reply_to: adminEmail,
-          subject,
-          text: bodyText,
-          html: bodyHtml,
-        }),
-      });
-      if (r.ok) {
-        return {
-          deliveryStatus: 'dispatched',
-          deliveryDetail: `Delivered email ("${subject}") to ${recipients.join(' & ')} via Resend API.`,
-          providerUsed: 'Resend API',
-        };
-      } else {
-        const errBody = await r.text().catch(() => '');
-        diagnosticNotes.push(`Resend API (${r.status}): ${errBody.slice(0, 140)}`);
-      }
-    } catch (err: unknown) {
-      diagnosticNotes.push(`Resend API: ${err instanceof Error ? err.message : 'Network error'}`);
-    } finally {
-      clearTimeout(timer);
     }
   }
 
@@ -1589,12 +1709,15 @@ async function deliverEmailThroughConfiguredProviders(params: {
   const diagSummary =
     diagnosticNotes.length > 0
       ? `Provider Error: ${diagnosticNotes.join(' | ')}. `
-      : 'Branded SMTP / Resend email provider is not configured yet. ';
+      : 'No third-party email provider is configured yet. ';
 
   return {
     deliveryStatus: 'queued-relay',
-    deliveryDetail: `${diagSummary}Saved cleanly in the Email Outbox for ${recipients.join(' & ')}. Add a Gmail App Password, Outlook App Password, or Resend API Key in Admin Panel → Email Settings so every email delivers automatically with your exact subject and SBraille branding.`,
-    providerUsed: diagnosticNotes.length > 0 ? 'Admin Outbox (Check SMTP Settings)' : 'Admin Outbox (Configure SMTP / Resend)',
+    deliveryDetail: `${diagSummary}Saved cleanly in the Email Outbox for ${recipients.join(' & ')}. Paste a free Brevo API Key (recommended — no Gmail/Outlook password or custom domain required) or Resend API Key in Admin Panel → Email Settings so every email delivers automatically.`,
+    providerUsed:
+      diagnosticNotes.length > 0
+        ? 'Admin Outbox (Check Email Provider)'
+        : 'Admin Outbox (Add Brevo API Key)',
   };
 }
 
@@ -5514,7 +5637,7 @@ async function startServer() {
     const activeFiles24h = pruneAndPersistFiles24h();
     res.setHeader('Cache-Control', 'no-store');
     res.json({
-      config: adminSystemConfig,
+      config: sanitizeAdminConfigForClient(adminSystemConfig),
       telemetry: computeTelemetrySummary(),
       auditLog: adminAuditLog,
       users: registeredUsers.map((u) => sanitizeUserForClient(u)),
@@ -5973,7 +6096,7 @@ async function startServer() {
       usersVault: registeredUsers,
       deletedUserIds: Array.from(deletedUserIds),
       licenses: adminSystemConfig.licenses,
-      config: adminSystemConfig,
+      config: sanitizeAdminConfigForClient(adminSystemConfig),
       emailAlert,
       emailAlerts: emailAlertOutbox,
       auditLog: adminAuditLog,
@@ -6003,7 +6126,7 @@ async function startServer() {
     );
     res.json({
       ok: true,
-      config: adminSystemConfig,
+      config: sanitizeAdminConfigForClient(adminSystemConfig),
       auditLog: adminAuditLog,
     });
   });
@@ -6037,7 +6160,7 @@ async function startServer() {
     res.json({
       ok: true,
       requireWelcomeScreenGate: adminSystemConfig.requireWelcomeScreenGate,
-      config: adminSystemConfig,
+      config: sanitizeAdminConfigForClient(adminSystemConfig),
       auditLog: adminAuditLog,
     });
   });
@@ -6098,7 +6221,8 @@ async function startServer() {
   });
 
   /**
-   * Save live SMTP / Resend / Webhook email delivery settings from the Admin Control Panel (/controls).
+   * Save live Brevo / Resend / SMTP / Webhook email delivery settings from the Admin Control Panel (/controls).
+   * Never echoes raw API keys or SMTP passwords back to the browser.
    */
   app.put('/api/admin/email/settings', requireAdminAuth, async (req, res) => {
     const actor = (req as express.Request & { adminUsername?: string }).adminUsername || 'admin';
@@ -6109,7 +6233,31 @@ async function startServer() {
     }
 
     const currentSettings = adminSystemConfig.emailSettings || { ...DEFAULT_ADMIN_EMAIL_SETTINGS };
+    const nextBrevoKey =
+      body.clearBrevoApiKey === true
+        ? ''
+        : typeof body.brevoApiKey === 'string' && body.brevoApiKey.trim()
+        ? body.brevoApiKey.trim().slice(0, 240)
+        : currentSettings.brevoApiKey || '';
+    const nextResendKey =
+      body.clearResendApiKey === true
+        ? ''
+        : typeof body.resendApiKey === 'string' && body.resendApiKey.trim()
+        ? body.resendApiKey.trim().slice(0, 200)
+        : currentSettings.resendApiKey || '';
+    const nextSmtpPass =
+      body.clearSmtpPass === true
+        ? ''
+        : typeof body.smtpPass === 'string' && body.smtpPass.trim()
+        ? body.smtpPass.trim().slice(0, 200)
+        : currentSettings.smtpPass || '';
+
     const nextSettings: AdminEmailSettings = {
+      brevoApiKey: nextBrevoKey,
+      brevoSenderEmail:
+        typeof body.brevoSenderEmail === 'string' && body.brevoSenderEmail.trim()
+          ? body.brevoSenderEmail.trim().toLowerCase().slice(0, 140)
+          : currentSettings.brevoSenderEmail || adminSystemConfig.alertRecipientEmail || 'rjssz@live.com',
       smtpHost:
         typeof body.smtpHost === 'string' ? body.smtpHost.trim().slice(0, 140) : currentSettings.smtpHost,
       smtpPort: Math.max(1, Math.min(65535, Number(body.smtpPort) || currentSettings.smtpPort || 587)),
@@ -6117,16 +6265,12 @@ async function startServer() {
         typeof body.smtpSecure === 'boolean' ? body.smtpSecure : Boolean(currentSettings.smtpSecure),
       smtpUser:
         typeof body.smtpUser === 'string' ? body.smtpUser.trim().slice(0, 140) : currentSettings.smtpUser,
-      smtpPass:
-        typeof body.smtpPass === 'string' ? body.smtpPass.trim().slice(0, 200) : currentSettings.smtpPass,
+      smtpPass: nextSmtpPass,
       smtpFrom:
         typeof body.smtpFrom === 'string' && body.smtpFrom.trim()
           ? body.smtpFrom.trim().slice(0, 180)
-          : currentSettings.smtpFrom || 'SBraille Official Licensing <rjssz@live.com>',
-      resendApiKey:
-        typeof body.resendApiKey === 'string'
-          ? body.resendApiKey.trim().slice(0, 200)
-          : currentSettings.resendApiKey,
+          : currentSettings.smtpFrom || 'SBraille Team <rjssz@live.com>',
+      resendApiKey: nextResendKey,
       webhookUrl:
         typeof body.webhookUrl === 'string'
           ? body.webhookUrl.trim().slice(0, 300)
@@ -6140,19 +6284,90 @@ async function startServer() {
     adminSystemConfig.emailSettings = nextSettings;
     persistAdminConfigToTmp();
 
+    const eff = getEffectiveEmailSettings();
+    const verifyProvider: string =
+      typeof body.verifyProvider === 'string'
+        ? body.verifyProvider
+        : body.verifyConnection === true
+        ? 'smtp'
+        : '';
+
     let smtpVerifyMessage = '';
     let smtpVerifyOk = false;
-    if (body.verifyConnection === true && nextSettings.smtpHost && nextSettings.smtpUser && nextSettings.smtpPass) {
+
+    if (verifyProvider === 'brevo') {
+      if (!eff.brevoApiKey) {
+        smtpVerifyOk = false;
+        smtpVerifyMessage = 'Enter your Brevo API key (starts with xkeysib-) first.';
+      } else {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 10000);
+        try {
+          const r = await fetch('https://api.brevo.com/v3/account', {
+            method: 'GET',
+            signal: controller.signal,
+            headers: { 'api-key': eff.brevoApiKey, Accept: 'application/json' },
+          });
+          if (r.ok) {
+            const info = (await r.json().catch(() => ({}))) as { email?: string };
+            smtpVerifyOk = true;
+            smtpVerifyMessage = `Brevo API connected successfully${info.email ? ` (${info.email})` : ''}! Make sure "${eff.brevoSenderEmail}" is verified under Senders in Brevo, then click Send Test Email.`;
+          } else {
+            smtpVerifyOk = false;
+            smtpVerifyMessage = `Brevo API check returned HTTP ${r.status}. Double-check your Brevo API key (v3 key starting with xkeysib-).`;
+          }
+        } catch (err: unknown) {
+          smtpVerifyOk = false;
+          smtpVerifyMessage = `Could not reach Brevo API: ${err instanceof Error ? err.message : 'Network error'}`;
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+    } else if (verifyProvider === 'resend') {
+      if (!eff.resendApiKey) {
+        smtpVerifyOk = false;
+        smtpVerifyMessage = 'Enter your Resend API key (starts with re_) first.';
+      } else {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 10000);
+        try {
+          const r = await fetch('https://api.resend.com/domains', {
+            method: 'GET',
+            signal: controller.signal,
+            headers: { Authorization: `Bearer ${eff.resendApiKey}` },
+          });
+          if (r.ok) {
+            const info = (await r.json().catch(() => ({}))) as {
+              data?: Array<{ name?: string; status?: string }>;
+            };
+            const verifiedDomains = (info.data || []).filter((d) => d.status === 'verified');
+            smtpVerifyOk = true;
+            smtpVerifyMessage =
+              verifiedDomains.length > 0
+                ? `Resend API connected! Verified domain(s): ${verifiedDomains.map((d) => d.name).join(', ')}.`
+                : 'Resend API key is valid, but no custom domain is verified yet. Without a verified domain, Resend only sends to your own Resend account email (use Brevo if you do not own a custom domain).';
+          } else {
+            smtpVerifyOk = false;
+            smtpVerifyMessage = `Resend API check returned HTTP ${r.status}. Double-check your Resend API key.`;
+          }
+        } catch (err: unknown) {
+          smtpVerifyOk = false;
+          smtpVerifyMessage = `Could not reach Resend API: ${err instanceof Error ? err.message : 'Network error'}`;
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+    } else if (verifyProvider === 'smtp' && eff.smtpHost && eff.smtpUser && eff.smtpPass) {
       try {
         const transporter = nodemailer.createTransport({
-          host: nextSettings.smtpHost,
-          port: nextSettings.smtpPort,
-          secure: nextSettings.smtpSecure || nextSettings.smtpPort === 465,
+          host: eff.smtpHost,
+          port: eff.smtpPort,
+          secure: eff.smtpSecure || eff.smtpPort === 465,
           connectionTimeout: 8000,
           greetingTimeout: 8000,
           auth: {
-            user: nextSettings.smtpUser,
-            pass: nextSettings.smtpPass.replace(/\s+/g, ''),
+            user: eff.smtpUser,
+            pass: eff.smtpPass.replace(/\s+/g, ''),
           },
           tls: {
             rejectUnauthorized: true,
@@ -6160,7 +6375,7 @@ async function startServer() {
         });
         await transporter.verify();
         smtpVerifyOk = true;
-        smtpVerifyMessage = `SMTP connection to ${nextSettings.smtpHost}:${nextSettings.smtpPort} verified successfully!`;
+        smtpVerifyMessage = `SMTP connection to ${eff.smtpHost}:${eff.smtpPort} verified successfully!`;
       } catch (err: unknown) {
         smtpVerifyOk = false;
         smtpVerifyMessage = `SMTP verification failed: ${err instanceof Error ? err.message : String(err)}`;
@@ -6170,7 +6385,7 @@ async function startServer() {
     const telemetry = computeTelemetrySummary();
     appendAdminAudit(
       actor,
-      'Updated Email Delivery & SMTP Provider Settings',
+      'Updated Email Delivery Provider Settings',
       `Active Provider: ${telemetry.emailProviderStatus?.activeProviderLabel}. Admin Recipient: ${adminSystemConfig.alertRecipientEmail}.${
         smtpVerifyMessage ? ` ${smtpVerifyMessage}` : ''
       }`,
@@ -6179,7 +6394,7 @@ async function startServer() {
 
     res.json({
       ok: true,
-      config: adminSystemConfig,
+      config: sanitizeAdminConfigForClient(adminSystemConfig),
       telemetry,
       smtpVerifyOk,
       smtpVerifyMessage,
@@ -6266,13 +6481,19 @@ async function startServer() {
 
     appendAdminAudit(
       actor,
-      'Dispatched Test Verification Email',
-      `Sent test verification email to ${recipients.join(' & ')} via ${deliveryResult.providerUsed}.`,
-      'success'
+      deliveryResult.deliveryStatus === 'dispatched'
+        ? 'Dispatched Test Verification Email'
+        : 'Test Verification Email Queued',
+      deliveryResult.deliveryStatus === 'dispatched'
+        ? `Delivered test email to ${recipients.join(' & ')} via ${deliveryResult.providerUsed}.`
+        : `Test email queued in Admin Outbox (${deliveryResult.providerUsed}).`,
+      deliveryResult.deliveryStatus === 'dispatched' ? 'success' : 'warning'
     );
 
     res.json({
       ok: true,
+      deliveryStatus: deliveryResult.deliveryStatus,
+      providerUsed: deliveryResult.providerUsed,
       emailAlert: record,
       alert: record,
       emailAlerts: emailAlertOutbox,
@@ -6990,7 +7211,7 @@ async function startServer() {
 
     res.json({
       ok: true,
-      config: adminSystemConfig,
+      config: sanitizeAdminConfigForClient(adminSystemConfig),
       auditLog: adminAuditLog,
     });
   });

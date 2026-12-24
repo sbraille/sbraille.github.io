@@ -679,12 +679,25 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
   }, [announceAssertive, announcePolite, config, onPublicConfigUpdated, sessionToken]);
 
   const handleSaveEmailProviderSettings = useCallback(
-    async (verifyConnection = false) => {
+    async (
+      verifyOption: boolean | 'brevo' | 'resend' | 'smtp' = false,
+      clearFlags?: {
+        clearBrevoApiKey?: boolean;
+        clearResendApiKey?: boolean;
+        clearSmtpPass?: boolean;
+      }
+    ) => {
       if (!sessionToken || savingEmailSettings) return;
       setSavingEmailSettings(true);
       setSmtpVerifyFeedback(null);
       try {
         const emailCfg = config.emailSettings || DEFAULT_ADMIN_EMAIL_SETTINGS;
+        const verifyProvider =
+          typeof verifyOption === 'string'
+            ? verifyOption
+            : verifyOption === true
+            ? 'smtp'
+            : undefined;
         const res = await fetch('/api/admin/email/settings', {
           method: 'PUT',
           headers: {
@@ -694,7 +707,9 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
           body: JSON.stringify({
             alertRecipientEmail: config.alertRecipientEmail || 'rjssz@live.com',
             ...emailCfg,
-            verifyConnection,
+            ...(clearFlags || {}),
+            verifyConnection: verifyOption === true,
+            ...(verifyProvider ? { verifyProvider } : {}),
           }),
         });
         const data = await res.json().catch(() => ({}));
@@ -877,11 +892,20 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
       if (Array.isArray(data.emailAlerts)) setEmailAlertsList(data.emailAlerts);
       if (Array.isArray(data.auditLog)) setAuditLog(data.auditLog);
       const alertRec = data.emailAlert || data.alert;
-      announcePolite(
-        `Dispatched test verification email to ${
-          config.alertRecipientEmail || 'rjssz@live.com'
-        }. ${alertRec?.deliveryDetail || ''}`
-      );
+      const delivered = (data.deliveryStatus || alertRec?.deliveryStatus) === 'dispatched';
+      if (delivered) {
+        const msg = `Test email delivered to ${config.alertRecipientEmail || 'rjssz@live.com'} via ${
+          data.providerUsed || alertRec?.providerUsed || 'configured email provider'
+        }.`;
+        setSmtpVerifyFeedback({ ok: true, message: msg });
+        announcePolite(msg);
+      } else {
+        const msg = `Test email was saved in the Admin Outbox (not sent to inbox yet). ${
+          alertRec?.deliveryDetail || 'Add a Brevo API key below to enable live delivery.'
+        }`;
+        setSmtpVerifyFeedback({ ok: false, message: msg });
+        announceAssertive(msg);
+      }
     } catch (err: unknown) {
       announceAssertive(err instanceof Error ? err.message : 'Test email failed.');
     } finally {
@@ -4211,20 +4235,28 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-slate-950 border border-slate-700 rounded-xl p-5">
               <div className="space-y-1.5 min-w-0">
                 <h3 className="text-base font-bold text-white">
-                  Branded SBraille Email Delivery (Direct SMTP &amp; Resend API)
+                  Automatic Email Delivery (Brevo, Resend, or Optional SMTP)
                 </h3>
-                <div className="text-xs font-mono text-emerald-300">
+                <div
+                  className={`text-xs font-mono ${
+                    telemetry?.emailProviderStatus?.brevoConfigured ||
+                    telemetry?.emailProviderStatus?.resendConfigured ||
+                    telemetry?.emailProviderStatus?.smtpConfigured ||
+                    telemetry?.emailProviderStatus?.webhookConfigured
+                      ? 'text-emerald-300'
+                      : 'text-amber-300'
+                  }`}
+                >
                   {telemetry?.emailProviderStatus?.activeProviderLabel ||
-                    'Configure Gmail App Password, Outlook SMTP, or Resend API Key below'}
+                    'Setup required: paste a free Brevo API key below to start sending emails'}
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed max-w-3xl">
-                  Sends clean, branded HTML and plain-text emails with exact subject lines directly to each user (with a
+                  Sends sign-up codes, welcome notes, password resets, and plan updates directly to each user (with a
                   copy to{' '}
                   <code className="font-mono text-emerald-300">
                     {config.alertRecipientEmail || 'rjssz@live.com'}
                   </code>
-                  ). Third-party form relays are permanently disabled so users never receive &ldquo;Someone just
-                  submitted your form...&rdquo; wrappers or external links.
+                  ). API keys and passwords stay securely on the server and are never shown again after saving.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -4241,78 +4273,80 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
               </div>
             </div>
 
-            {/* Step-by-Step Branded Email Activation Guide (Zero Third-Party Form Wrappers) */}
+            {smtpVerifyFeedback && (
+              <div
+                role="status"
+                aria-live="polite"
+                className={`p-3.5 rounded-xl border text-xs font-semibold leading-relaxed ${
+                  smtpVerifyFeedback.ok
+                    ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-200'
+                    : 'bg-amber-950/60 border-amber-500/60 text-amber-200'
+                }`}
+              >
+                {smtpVerifyFeedback.message}
+              </div>
+            )}
+
+            {/* Step-by-Step Setup Guide (Brevo First — No Gmail/Outlook App Password or Domain Needed) */}
             <div className="bg-slate-950 border border-slate-800 rounded-xl p-5 space-y-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-800 pb-3">
                 <h4 className="text-sm font-bold text-amber-300">
-                  How to Enable Clean, Branded Automatic Emails (Choose 1 of 3 Direct Options)
+                  Quick Setup Guide (Choose Any 1 Provider)
                 </h4>
                 <span className="text-xs text-slate-400">
-                  Preserves exact subjects · Zero third-party form links · Under 60 seconds
+                  Free tiers available · No Gmail or Outlook password needed with Option 1
                 </span>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
-                {/* Option 1: Gmail App Password */}
-                <div className="p-4 rounded-lg bg-slate-900/80 border border-slate-800 space-y-2">
+                {/* Option 1: Brevo (Easiest — No Custom Domain or App Password Needed) */}
+                <div className="p-4 rounded-lg bg-emerald-950/30 border border-emerald-500/50 space-y-2">
                   <div className="font-bold text-emerald-300">
-                    1. Gmail App Password (Recommended)
+                    1. Brevo API — Easiest (300 Free Emails/Day)
                   </div>
-                  <ol className="text-slate-300 space-y-1.5 list-decimal list-inside leading-relaxed">
+                  <p className="text-slate-300 leading-relaxed">
+                    No Gmail/Outlook password and no custom domain required. Works with any email you already own.
+                  </p>
+                  <ol className="text-slate-200 space-y-1.5 list-decimal list-inside leading-relaxed">
                     <li>
-                      Open{' '}
+                      Create a free account at{' '}
                       <a
-                        href="https://myaccount.google.com/apppasswords"
+                        href="https://www.brevo.com/"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-amber-300 hover:text-amber-200 font-semibold underline"
                       >
-                        Google App Passwords ↗
+                        brevo.com ↗
                       </a>{' '}
-                      (requires 2-Step Verification on Gmail).
+                      and verify your sender email (one click in your inbox).
                     </li>
-                    <li>
-                      Enter <strong>SBraille</strong>, click <strong>Create</strong>, and copy the 16-character code.
-                    </li>
-                    <li>
-                      Click <strong>Preset: Gmail SMTP</strong> below, paste the code into <strong>SMTP Password</strong>,
-                      and click <strong>Save &amp; Verify SMTP Connection</strong>.
-                    </li>
-                  </ol>
-                </div>
-
-                {/* Option 2: Microsoft / Live.com App Password */}
-                <div className="p-4 rounded-lg bg-slate-900/80 border border-slate-800 space-y-2">
-                  <div className="font-bold text-sky-300">
-                    2. Outlook / Live.com App Password (rjssz@live.com)
-                  </div>
-                  <ol className="text-slate-300 space-y-1.5 list-decimal list-inside leading-relaxed">
                     <li>
                       Open{' '}
                       <a
-                        href="https://account.live.com/proofs/Manage"
+                        href="https://app.brevo.com/settings/keys/api"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-amber-300 hover:text-amber-200 font-semibold underline"
                       >
-                        Microsoft Account Security ↗
+                        Brevo API Keys ↗
                       </a>
+                      , create a key, and copy the <code className="text-white font-mono">xkeysib-...</code> value.
                     </li>
                     <li>
-                      Under <strong>App passwords</strong>, create a new app password and copy it.
-                    </li>
-                    <li>
-                      Click <strong>Preset: Outlook / Live.com</strong> below, paste it into{' '}
-                      <strong>SMTP Password</strong>, and click <strong>Save &amp; Verify SMTP Connection</strong>.
+                      Paste it below and click <strong>Save &amp; Verify Brevo</strong>.
                     </li>
                   </ol>
                 </div>
 
-                {/* Option 3: Resend Transactional API */}
+                {/* Option 2: Resend API */}
                 <div className="p-4 rounded-lg bg-slate-900/80 border border-slate-800 space-y-2">
                   <div className="font-bold text-amber-300">
-                    3. Resend Transactional API (3,000 Free Emails/Mo)
+                    2. Resend API (3,000 Free Emails/Mo)
                   </div>
+                  <p className="text-slate-300 leading-relaxed">
+                    Great if you own a custom domain (like <code className="font-mono text-white">sbraille.org</code>).
+                    Without a verified domain, Resend only sends to your own account email.
+                  </p>
                   <ol className="text-slate-300 space-y-1.5 list-decimal list-inside leading-relaxed">
                     <li>
                       Open{' '}
@@ -4327,28 +4361,193 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
                       and create a free API key.
                     </li>
                     <li>
-                      Paste your <code className="text-white font-mono">re_...</code> key into{' '}
-                      <strong>Resend API Key</strong> below.
-                    </li>
-                    <li>
-                      Click <strong>Save Email Provider Settings</strong> to start sending branded transactional emails
-                      immediately.
+                      Paste your <code className="text-white font-mono">re_...</code> key below and click{' '}
+                      <strong>Save &amp; Verify Resend</strong>.
                     </li>
                   </ol>
+                </div>
+
+                {/* Option 3: Optional Gmail / Outlook SMTP */}
+                <div className="p-4 rounded-lg bg-slate-900/80 border border-slate-800 space-y-2">
+                  <div className="font-bold text-sky-300">
+                    3. Optional: Gmail / Outlook SMTP
+                  </div>
+                  <p className="text-slate-300 leading-relaxed">
+                    Only needed if you prefer sending directly through your personal mailbox. Both providers require
+                    2-Step Verification and a generated App Password.
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <a
+                      href="https://myaccount.google.com/apppasswords"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-amber-300 hover:text-amber-200 font-semibold underline"
+                    >
+                      Google App Passwords ↗
+                    </a>
+                    <span className="text-slate-600">·</span>
+                    <a
+                      href="https://account.live.com/proofs/Manage"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-amber-300 hover:text-amber-200 font-semibold underline"
+                    >
+                      Outlook Security ↗
+                    </a>
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Live SMTP / Gmail / Outlook / Resend / Webhook Configuration Card */}
-            <div className="bg-slate-950 border border-emerald-500/40 rounded-xl p-5 space-y-4">
+            {/* Recommended: Brevo Third-Party Email Service Card */}
+            <div className="bg-slate-950 border border-emerald-500/60 rounded-xl p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                <div>
+                  <h4 className="text-sm font-bold text-emerald-300">
+                    Recommended Third-Party Service: Brevo Email API
+                  </h4>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Works over HTTPS with zero SMTP setup. Paste your key once, verify, and all SBraille emails go live.
+                  </p>
+                </div>
+                <span
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                    telemetry?.emailProviderStatus?.brevoConfigured
+                      ? 'bg-emerald-950/70 border-emerald-500/50 text-emerald-200'
+                      : 'bg-slate-900 border-slate-700 text-slate-300'
+                  }`}
+                >
+                  {telemetry?.emailProviderStatus?.brevoConfigured ? 'Active on Server' : 'Not Connected Yet'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="cfg-brevo-key" className="block text-xs font-semibold text-slate-200 mb-1">
+                    Brevo API Key (starts with xkeysib-)
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      id="cfg-brevo-key"
+                      type={showSmtpPassword ? 'text' : 'password'}
+                      autoComplete="off"
+                      placeholder={
+                        telemetry?.emailProviderStatus?.brevoApiKeySaved
+                          ? 'Saved securely on server — leave blank to keep'
+                          : 'xkeysib-xxxxxxxxxxxxxxxxxxxx'
+                      }
+                      value={config.emailSettings?.brevoApiKey || ''}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          emailSettings: {
+                            ...(prev.emailSettings || DEFAULT_ADMIN_EMAIL_SETTINGS),
+                            brevoApiKey: e.target.value,
+                          },
+                        }))
+                      }
+                      className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowSmtpPassword((prev) => !prev)}
+                      className="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold shrink-0 cursor-pointer"
+                    >
+                      {showSmtpPassword ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
+                  {telemetry?.emailProviderStatus?.brevoApiKeySaved && (
+                    <div className="mt-1 flex items-center justify-between text-[11px] text-emerald-300">
+                      <span>A Brevo key is saved securely on the server.</span>
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveEmailProviderSettings(false, { clearBrevoApiKey: true })}
+                        className="text-rose-300 hover:text-rose-200 underline cursor-pointer"
+                      >
+                        Remove Key
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label htmlFor="cfg-brevo-sender" className="block text-xs font-semibold text-slate-200 mb-1">
+                    Verified Sender Email (must match Brevo Senders)
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      id="cfg-brevo-sender"
+                      type="email"
+                      placeholder="e.g. rjssz@live.com or akabbraillepress@gmail.com"
+                      value={config.emailSettings?.brevoSenderEmail || ''}
+                      onChange={(e) =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          emailSettings: {
+                            ...(prev.emailSettings || DEFAULT_ADMIN_EMAIL_SETTINGS),
+                            brevoSenderEmail: e.target.value,
+                          },
+                        }))
+                      }
+                      className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          emailSettings: {
+                            ...(prev.emailSettings || DEFAULT_ADMIN_EMAIL_SETTINGS),
+                            brevoSenderEmail: 'akabbraillepress@gmail.com',
+                          },
+                        }));
+                        announcePolite('Set Brevo sender email to akabbraillepress@gmail.com.');
+                      }}
+                      className="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold shrink-0 cursor-pointer whitespace-nowrap"
+                    >
+                      Use Gmail
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfig((prev) => ({
+                          ...prev,
+                          emailSettings: {
+                            ...(prev.emailSettings || DEFAULT_ADMIN_EMAIL_SETTINGS),
+                            brevoSenderEmail: 'rjssz@live.com',
+                          },
+                        }));
+                        announcePolite('Set Brevo sender email to rjssz@live.com.');
+                      }}
+                      className="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold shrink-0 cursor-pointer whitespace-nowrap"
+                    >
+                      Use Live.com
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleSaveEmailProviderSettings('brevo')}
+                  disabled={savingEmailSettings}
+                  className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs cursor-pointer"
+                >
+                  {savingEmailSettings ? 'Checking Brevo...' : 'Save & Verify Brevo API'}
+                </button>
+              </div>
+            </div>
+
+            {/* Alternative Providers: Resend, Webhook, and Optional SMTP */}
+            <div className="bg-slate-950 border border-slate-800 rounded-xl p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
                 <div>
                   <h4 className="text-sm font-bold text-white">
-                    Live Email Server &amp; Provider Configuration
+                    Alternative Providers (Resend, HTTPS Webhook, or Optional SMTP)
                   </h4>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Pick a 1-click preset below or enter your SMTP Host, Username, and App Password (or Resend API Key),
-                    then verify and save.
+                    Leave these blank if you are using Brevo above.
                   </p>
                 </div>
 
@@ -4394,7 +4593,7 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
                     }}
                     className="px-3 py-1.5 rounded-lg bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-500/50 text-emerald-100 text-xs font-semibold cursor-pointer whitespace-nowrap"
                   >
-                    Preset: Gmail SMTP (App Password)
+                    Preset: Gmail SMTP
                   </button>
                   <button
                     type="button"
@@ -4417,6 +4616,91 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label htmlFor="cfg-resend-key" className="block text-xs font-semibold text-slate-200 mb-1">
+                    Resend API Key (Optional)
+                  </label>
+                  <input
+                    id="cfg-resend-key"
+                    type={showSmtpPassword ? 'text' : 'password'}
+                    autoComplete="off"
+                    placeholder={
+                      telemetry?.emailProviderStatus?.resendApiKeySaved
+                        ? 'Saved securely on server — leave blank to keep'
+                        : 're_xxxxxxxxxxxxxxxxx'
+                    }
+                    value={config.emailSettings?.resendApiKey || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        emailSettings: {
+                          ...(prev.emailSettings || DEFAULT_ADMIN_EMAIL_SETTINGS),
+                          resendApiKey: e.target.value,
+                        },
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs font-mono"
+                  />
+                  {telemetry?.emailProviderStatus?.resendApiKeySaved && (
+                    <div className="mt-1 flex items-center justify-between text-[11px] text-emerald-300">
+                      <span>Saved on server.</span>
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveEmailProviderSettings(false, { clearResendApiKey: true })}
+                        className="text-rose-300 hover:text-rose-200 underline cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label htmlFor="cfg-webhook-url" className="block text-xs font-semibold text-slate-200 mb-1">
+                    HTTPS Email Webhook URL (Optional)
+                  </label>
+                  <input
+                    id="cfg-webhook-url"
+                    type="url"
+                    placeholder="https://hooks.zapier.com/..."
+                    value={config.emailSettings?.webhookUrl || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        emailSettings: {
+                          ...(prev.emailSettings || DEFAULT_ADMIN_EMAIL_SETTINGS),
+                          webhookUrl: e.target.value,
+                        },
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="cfg-smtp-from" className="block text-xs font-semibold text-slate-200 mb-1">
+                    Sender Display Header (From)
+                  </label>
+                  <input
+                    id="cfg-smtp-from"
+                    type="text"
+                    placeholder="SBraille Team <rjssz@live.com>"
+                    value={config.emailSettings?.smtpFrom || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        emailSettings: {
+                          ...(prev.emailSettings || DEFAULT_ADMIN_EMAIL_SETTINGS),
+                          smtpFrom: e.target.value,
+                        },
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs font-mono"
+                  />
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
                   <label htmlFor="cfg-smtp-host" className="block text-xs font-semibold text-slate-200 mb-1">
@@ -4425,7 +4709,7 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
                   <input
                     id="cfg-smtp-host"
                     type="text"
-                    placeholder="e.g. smtp-mail.outlook.com or smtp.gmail.com"
+                    placeholder="e.g. smtp-mail.outlook.com"
                     value={config.emailSettings?.smtpHost || ''}
                     onChange={(e) =>
                       setConfig((prev) => ({
@@ -4442,7 +4726,7 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
 
                 <div>
                   <label htmlFor="cfg-smtp-port" className="block text-xs font-semibold text-slate-200 mb-1">
-                    SMTP Port (587 STARTTLS or 465 SSL)
+                    SMTP Port (587 or 465)
                   </label>
                   <input
                     id="cfg-smtp-port"
@@ -4467,7 +4751,7 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
 
                 <div>
                   <label htmlFor="cfg-smtp-user" className="block text-xs font-semibold text-slate-200 mb-1">
-                    SMTP Username / Sender E-Mail
+                    SMTP Username
                   </label>
                   <input
                     id="cfg-smtp-user"
@@ -4489,116 +4773,43 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
 
                 <div>
                   <label htmlFor="cfg-smtp-pass" className="block text-xs font-semibold text-slate-200 mb-1">
-                    SMTP Password / App Password
-                  </label>
-                  <div className="flex gap-1.5">
-                    <input
-                      id="cfg-smtp-pass"
-                      type={showSmtpPassword ? 'text' : 'password'}
-                      placeholder="Enter SMTP or 16-char App Password"
-                      value={config.emailSettings?.smtpPass || ''}
-                      onChange={(e) =>
-                        setConfig((prev) => ({
-                          ...prev,
-                          emailSettings: {
-                            ...(prev.emailSettings || DEFAULT_ADMIN_EMAIL_SETTINGS),
-                            smtpPass: e.target.value,
-                          },
-                        }))
-                      }
-                      className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs font-mono"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowSmtpPassword((prev) => !prev)}
-                      className="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold shrink-0"
-                    >
-                      {showSmtpPassword ? 'Hide' : 'Show'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label htmlFor="cfg-smtp-from" className="block text-xs font-semibold text-slate-200 mb-1">
-                    Sender Display Header (From)
+                    SMTP / App Password
                   </label>
                   <input
-                    id="cfg-smtp-from"
-                    type="text"
-                    placeholder="SBraille Official Licensing <rjssz@live.com>"
-                    value={config.emailSettings?.smtpFrom || ''}
-                    onChange={(e) =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        emailSettings: {
-                          ...(prev.emailSettings || DEFAULT_ADMIN_EMAIL_SETTINGS),
-                          smtpFrom: e.target.value,
-                        },
-                      }))
-                    }
-                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="cfg-resend-key" className="block text-xs font-semibold text-slate-200 mb-1">
-                    Resend API Key (Optional Alternative Relay)
-                  </label>
-                  <input
-                    id="cfg-resend-key"
+                    id="cfg-smtp-pass"
                     type={showSmtpPassword ? 'text' : 'password'}
-                    placeholder="re_xxxxxxxxxxxxxxxxx"
-                    value={config.emailSettings?.resendApiKey || ''}
+                    autoComplete="off"
+                    placeholder={
+                      telemetry?.emailProviderStatus?.smtpPassSaved
+                        ? 'Saved on server — leave blank'
+                        : '16-char App Password'
+                    }
+                    value={config.emailSettings?.smtpPass || ''}
                     onChange={(e) =>
                       setConfig((prev) => ({
                         ...prev,
                         emailSettings: {
                           ...(prev.emailSettings || DEFAULT_ADMIN_EMAIL_SETTINGS),
-                          resendApiKey: e.target.value,
+                          smtpPass: e.target.value,
                         },
                       }))
                     }
                     className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs font-mono"
                   />
-                </div>
-
-                <div>
-                  <label htmlFor="cfg-webhook-url" className="block text-xs font-semibold text-slate-200 mb-1">
-                    HTTPS Email Webhook URL (Optional)
-                  </label>
-                  <input
-                    id="cfg-webhook-url"
-                    type="url"
-                    placeholder="https://hooks.zapier.com/..."
-                    value={config.emailSettings?.webhookUrl || ''}
-                    onChange={(e) =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        emailSettings: {
-                          ...(prev.emailSettings || DEFAULT_ADMIN_EMAIL_SETTINGS),
-                          webhookUrl: e.target.value,
-                        },
-                      }))
-                    }
-                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white text-xs font-mono"
-                  />
+                  {telemetry?.emailProviderStatus?.smtpPassSaved && (
+                    <div className="mt-1 flex items-center justify-between text-[11px] text-emerald-300">
+                      <span>Saved on server.</span>
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveEmailProviderSettings(false, { clearSmtpPass: true })}
+                        className="text-rose-300 hover:text-rose-200 underline cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
-
-              {smtpVerifyFeedback && (
-                <div
-                  role="status"
-                  className={`p-3 rounded-lg border text-xs font-semibold ${
-                    smtpVerifyFeedback.ok
-                      ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-200'
-                      : 'bg-amber-950/60 border-amber-500/60 text-amber-200'
-                  }`}
-                >
-                  {smtpVerifyFeedback.message}
-                </div>
-              )}
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
@@ -4617,7 +4828,7 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
                     className="h-4 w-4 rounded text-emerald-500"
                   />
                   <span>
-                    Enable Zero-Config Direct MX Mail Exchange Lookup + HTTPS Fallback when SMTP is not set
+                    Try direct mail lookup as a fallback when no provider above is configured
                   </span>
                 </label>
 
@@ -4628,15 +4839,23 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
                     disabled={savingEmailSettings}
                     className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-xs cursor-pointer"
                   >
-                    {savingEmailSettings ? 'Saving...' : 'Save Email Provider Settings'}
+                    {savingEmailSettings ? 'Saving...' : 'Save Settings'}
                   </button>
                   <button
                     type="button"
-                    onClick={() => void handleSaveEmailProviderSettings(true)}
+                    onClick={() => void handleSaveEmailProviderSettings('resend')}
                     disabled={savingEmailSettings}
-                    className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs cursor-pointer"
+                    className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 font-bold text-xs cursor-pointer"
                   >
-                    {savingEmailSettings ? 'Verifying SMTP...' : 'Save & Verify SMTP Connection'}
+                    Save &amp; Verify Resend
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveEmailProviderSettings('smtp')}
+                    disabled={savingEmailSettings}
+                    className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-slate-100 border border-slate-600 font-bold text-xs cursor-pointer"
+                  >
+                    Save &amp; Verify SMTP
                   </button>
                 </div>
               </div>

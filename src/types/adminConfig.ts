@@ -208,6 +208,8 @@ export interface AdminEmailAlertRecord {
 }
 
 export interface AdminEmailSettings {
+  brevoApiKey?: string;
+  brevoSenderEmail?: string;
   smtpHost: string;
   smtpPort: number;
   smtpSecure: boolean;
@@ -298,6 +300,8 @@ export interface AdminTelemetrySummary {
   businessUrduVideoReady: boolean;
   businessEnglishVideoReady: boolean;
   emailProviderStatus?: {
+    brevoConfigured?: boolean;
+    brevoSenderEmail?: string;
     smtpConfigured: boolean;
     resendConfigured: boolean;
     webhookConfigured: boolean;
@@ -305,6 +309,9 @@ export interface AdminTelemetrySummary {
     activeProviderLabel: string;
     smtpHost?: string;
     smtpUser?: string;
+    brevoApiKeySaved?: boolean;
+    resendApiKeySaved?: boolean;
+    smtpPassSaved?: boolean;
   };
 }
 
@@ -488,6 +495,8 @@ export function formatDurationSecondsHuman(totalSeconds: number): string {
 }
 
 export const DEFAULT_ADMIN_EMAIL_SETTINGS: AdminEmailSettings = {
+  brevoApiKey: '',
+  brevoSenderEmail: 'rjssz@live.com',
   smtpHost: '',
   smtpPort: 587,
   smtpSecure: false,
