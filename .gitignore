@@ -1,5 +1,5 @@
 node_modules/
-build/
+/build/
 dist/
 coverage/
 tmp/
@@ -10,6 +10,6 @@ server.js
 *.local
 .env*
 !.env.example
-data/
+/data/
 .vscode/
 .idea/

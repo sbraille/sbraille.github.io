@@ -18,6 +18,9 @@ on:
       - master
     tags:
       - "v*"
+    paths-ignore:
+      - "docs/build-info.json"
+      - "docs/downloads.html"
 
 concurrency:
   group: build-installers-${{ github.ref }}
@@ -256,6 +259,24 @@ jobs:
             echo ""
             echo "Direct latest release link: https://github.com/sbraille/sbraille.github.io/releases/latest"
           } >> "$GITHUB_STEP_SUMMARY"
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const relDir = "release-files";
+            const meta = {};
+            if (fs.existsSync(relDir)) {
+              for (const name of fs.readdirSync(relDir)) {
+                const full = path.join(relDir, name);
+                const st = fs.statSync(full);
+                if (!st.isFile()) continue;
+                meta[name] = {
+                  size: (st.size / (1024 * 1024)).toFixed(1) + " MB",
+                  sizeBytes: st.size
+                };
+              }
+            }
+            fs.writeFileSync(path.join(process.env.RUNNER_TEMP, "assets-meta.json"), JSON.stringify(meta, null, 2));
+          '
 
       - name: "Step 3/3: Upload installers to GitHub Releases"
         uses: softprops/action-gh-release@v2
@@ -320,16 +341,29 @@ jobs:
             }) + " UTC";
 
             const assets = {};
-            const relDir = "release-files";
-            if (fs.existsSync(relDir)) {
-              for (const name of fs.readdirSync(relDir)) {
-                const full = path.join(relDir, name);
-                const st = fs.statSync(full);
-                if (!st.isFile()) continue;
+            const metaPath = path.join(process.env.RUNNER_TEMP || "", "assets-meta.json");
+            if (metaPath && fs.existsSync(metaPath)) {
+              const saved = JSON.parse(fs.readFileSync(metaPath, "utf8"));
+              for (const [name, info] of Object.entries(saved)) {
                 assets[name] = {
-                  size: (st.size / (1024 * 1024)).toFixed(1) + " MB",
+                  size: info.size,
+                  sizeBytes: info.sizeBytes,
                   updatedAt: iso
                 };
+              }
+            } else {
+              const relDir = "release-files";
+              if (fs.existsSync(relDir)) {
+                for (const name of fs.readdirSync(relDir)) {
+                  const full = path.join(relDir, name);
+                  const st = fs.statSync(full);
+                  if (!st.isFile()) continue;
+                  assets[name] = {
+                    size: (st.size / (1024 * 1024)).toFixed(1) + " MB",
+                    sizeBytes: st.size,
+                    updatedAt: iso
+                  };
+                }
               }
             }
 
@@ -365,7 +399,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "No timestamp changes to commit."
           else
-            git commit -m "chore: update downloads page build date and time [skip ci]"
+            git commit -m "chore: update downloads page build date and time"
             git pull --rebase origin main || true
             git push origin HEAD:main
           fi

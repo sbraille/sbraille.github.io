@@ -29,6 +29,8 @@
       "main.js",
       "preload.js",
       "splash.html",
+      "build/icon.ico",
+      "build/icon.png",
       "www/**/*",
       "package.json"
     ],
