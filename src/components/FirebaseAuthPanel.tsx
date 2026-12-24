@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   Check,
@@ -100,6 +100,14 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
   const [linkSentTo, setLinkSentTo] = useState<string>('');
   const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string>('');
 
+  // Accessible spoken-word Math Challenge (server-signed with graceful local fallback)
+  const [challengeToken, setChallengeToken] = useState<string>('');
+  const [challengeQuestion, setChallengeQuestion] = useState<string>('');
+  const [challengeAnswer, setChallengeAnswer] = useState<string>('');
+  const [challengeFallbackExpected, setChallengeFallbackExpected] = useState<string | null>(null);
+  const [challengeLoading, setChallengeLoading] = useState<boolean>(false);
+  const [resendCooldownSec, setResendCooldownSec] = useState<number>(0);
+
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const verifyHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const completeLinkInputRef = useRef<HTMLInputElement | null>(null);
@@ -110,6 +118,7 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
   const signupEmailRef = useRef<HTMLInputElement | null>(null);
   const signupPassRef = useRef<HTMLInputElement | null>(null);
   const signupConfirmRef = useRef<HTMLInputElement | null>(null);
+  const signupCaptchaRef = useRef<HTMLInputElement | null>(null);
   const linkEmailRef = useRef<HTMLInputElement | null>(null);
 
   const errorId = `${googleButtonId}-error-msg`;
@@ -171,10 +180,101 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
     }
   };
 
+  const loadMathChallenge = useCallback(async (announceFresh = false) => {
+    setChallengeLoading(true);
+    setChallengeAnswer('');
+    try {
+      const res = await fetch('/api/user/math-challenge', { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.challengeToken && data.questionText) {
+        setChallengeToken(String(data.challengeToken));
+        setChallengeQuestion(String(data.questionText));
+        setChallengeFallbackExpected(null);
+        if (announceFresh) {
+          screenReader.announce(`New math question: ${data.questionText}`, 'polite');
+        }
+        return;
+      }
+      throw new Error('Challenge unavailable');
+    } catch {
+      const a = 4 + Math.floor(Math.random() * 11);
+      const b = 2 + Math.floor(Math.random() * 8);
+      const q = `What is ${a} plus ${b}?`;
+      setChallengeToken('');
+      setChallengeQuestion(q);
+      setChallengeFallbackExpected(String(a + b));
+      if (announceFresh) {
+        screenReader.announce(`New math question: ${q}`, 'polite');
+      }
+    } finally {
+      setChallengeLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (mode === 'signup' && !challengeQuestion && !challengeLoading) {
+      void loadMathChallenge(false);
+    }
+  }, [mode, challengeQuestion, challengeLoading, loadMathChallenge]);
+
+  useEffect(() => {
+    if (resendCooldownSec <= 0) return;
+    const t = window.setTimeout(() => setResendCooldownSec((s) => Math.max(0, s - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [resendCooldownSec]);
+
+  const verifyCurrentMathChallenge = async (): Promise<boolean> => {
+    const cleanAns = challengeAnswer.trim();
+    if (!cleanAns) {
+      reportError('Please answer the math check question before creating your account.', 'signup-captcha');
+      signupCaptchaRef.current?.focus();
+      return false;
+    }
+    if (challengeToken) {
+      try {
+        const res = await fetch('/api/user/verify-math-challenge', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ challengeToken, challengeAnswer: cleanAns }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          if (data.newChallenge?.challengeToken && data.newChallenge?.questionText) {
+            setChallengeToken(String(data.newChallenge.challengeToken));
+            setChallengeQuestion(String(data.newChallenge.questionText));
+            setChallengeFallbackExpected(null);
+            setChallengeAnswer('');
+          } else {
+            await loadMathChallenge(false);
+          }
+          reportError(
+            data.error || 'That answer was not right. Please solve the new math question.',
+            'signup-captcha'
+          );
+          signupCaptchaRef.current?.focus();
+          return false;
+        }
+        return true;
+      } catch {
+        // Fall through to fresh check below if network temporarily dropped
+        reportError('Could not verify the math check right now. Please check your internet connection.', 'signup-captcha');
+        return false;
+      }
+    }
+    if (challengeFallbackExpected !== null && cleanAns !== challengeFallbackExpected) {
+      await loadMathChallenge(false);
+      reportError('That answer was not right. Please solve the new math question.', 'signup-captcha');
+      signupCaptchaRef.current?.focus();
+      return false;
+    }
+    return true;
+  };
+
   const finishWithUser = async (user: User, providerLabel: string) => {
     if (requireVerifiedEmail && !user.emailVerified) {
       setPendingVerifyEmail(user.email || email.trim().toLowerCase());
       setMode('verify-email');
+      setResendCooldownSec(30);
       reportStatus(
         `We sent a verification link to ${user.email || 'your email'}. Open it, then select "I Verified — Continue".`
       );
@@ -292,16 +392,22 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
     setBusy(true);
     clearFeedback();
     try {
+      const challengeOk = await verifyCurrentMathChallenge();
+      if (!challengeOk) {
+        return;
+      }
       const { user, verificationSent } = await signUpWithEmailPassword(cleanEmail, password, cleanName);
       setPassword('');
       setConfirmPassword('');
+      setChallengeAnswer('');
       if (requireVerifiedEmail && !user.emailVerified) {
         setPendingVerifyEmail(cleanEmail);
         setMode('verify-email');
+        setResendCooldownSec(30);
         reportStatus(
           verificationSent
             ? `Account created! We sent a verification link to ${cleanEmail}. Open it in your inbox, then select "I Verified — Continue".`
-            : `Account created for ${cleanEmail}. Select "Resend Verification Email" below to send the link.`
+            : `Account created for ${cleanEmail}. Select "Resend email" below to send the link.`
         );
         window.setTimeout(() => verifyHeadingRef.current?.focus(), 60);
       } else {
@@ -408,11 +514,12 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
   };
 
   const handleResendVerification = async () => {
-    if (busy) return;
+    if (busy || resendCooldownSec > 0) return;
     setBusy(true);
     clearFeedback();
     try {
       await resendVerificationEmailForCurrentUser();
+      setResendCooldownSec(30);
       reportStatus(`Sent a fresh verification link to ${pendingVerifyEmail || 'your email address'}.`);
     } catch (err) {
       reportError(friendlyFirebaseAuthError(err));
@@ -752,6 +859,46 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
             </li>
           </ul>
 
+          <div className="pt-3 border-t border-slate-800 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor={`${googleButtonId}-signup-captcha`}
+                className="block text-sm font-semibold text-slate-100"
+              >
+                {challengeLoading
+                  ? 'Math check: loading question...'
+                  : challengeQuestion
+                    ? `Math check: ${challengeQuestion}`
+                    : 'Math check'}
+              </label>
+              <button
+                type="button"
+                disabled={challengeLoading || busy}
+                onClick={() => void loadMathChallenge(true)}
+                className="text-xs font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-4 cursor-pointer min-h-[32px] px-1 whitespace-nowrap disabled:opacity-50"
+              >
+                New question
+              </button>
+            </div>
+            <input
+              ref={signupCaptchaRef}
+              id={`${googleButtonId}-signup-captcha`}
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              required
+              aria-invalid={invalidField === 'signup-captcha'}
+              aria-describedby={`${googleButtonId}-captcha-hint`}
+              value={challengeAnswer}
+              onChange={(e) => setChallengeAnswer(e.target.value)}
+              placeholder="Type the number"
+              className={`${inputClass} ${invalidField === 'signup-captcha' ? errorInputClass : ''}`}
+            />
+            <p id={`${googleButtonId}-captcha-hint`} className="text-xs text-slate-400">
+              Simple spoken math question to block bots — no visual puzzles.
+            </p>
+          </div>
+
           <button
             type="submit"
             disabled={busy}
@@ -760,6 +907,17 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
             <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{busy ? 'Creating account...' : 'Create Free Account'}</span>
           </button>
+
+          <p className="text-xs text-slate-400 text-center">
+            Prefer no password?{' '}
+            <button
+              type="button"
+              onClick={() => switchMode('email-link', 'Switched to Email Link sign-in.')}
+              className="text-amber-300 hover:text-amber-200 font-semibold underline underline-offset-4 cursor-pointer"
+            >
+              Use an Email Link instead
+            </button>
+          </p>
         </form>
       )}
 
@@ -903,11 +1061,11 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
             <button
               type="button"
               onClick={() => void handleResendVerification()}
-              disabled={busy}
-              className="text-amber-300 hover:text-amber-200 font-semibold underline underline-offset-4 inline-flex items-center gap-1.5 min-h-[40px] cursor-pointer"
+              disabled={busy || resendCooldownSec > 0}
+              className="text-amber-300 hover:text-amber-200 disabled:opacity-50 font-semibold underline underline-offset-4 inline-flex items-center gap-1.5 min-h-[40px] cursor-pointer disabled:cursor-not-allowed"
             >
               <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Resend email</span>
+              <span>{resendCooldownSec > 0 ? `Resend in ${resendCooldownSec}s` : 'Resend email'}</span>
             </button>
             <button
               type="button"

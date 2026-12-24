@@ -180,6 +180,14 @@
                     <li id="pw-rule-length">6 or more characters</li>
                     <li id="pw-rule-match">Passwords match</li>
                   </ul>
+                  <div class="auth-field auth-challenge-box">
+                    <div class="auth-label-row">
+                      <label for="signup-captcha-answer" id="signup-captcha-label">Math check: loading question...</label>
+                      <button type="button" class="auth-text-btn" id="refresh-captcha-btn">New question</button>
+                    </div>
+                    <input type="text" inputmode="numeric" id="signup-captcha-answer" autocomplete="off" placeholder="Type the number" aria-describedby="signup-captcha-hint" required />
+                    <span class="auth-hint" id="signup-captcha-hint">Simple spoken math question to block bots — no visual puzzles.</span>
+                  </div>
                   <button type="submit" class="btn btn-primary auth-submit" id="signup-submit-btn">Create Free Account</button>
                 </form>
 

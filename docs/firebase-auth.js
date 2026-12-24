@@ -184,10 +184,17 @@ function initAuthPanel() {
   const verifyTargetEmail = document.getElementById("verify-target-email");
   const ruleLen = document.getElementById("pw-rule-length");
   const ruleMatch = document.getElementById("pw-rule-match");
+  const captchaLabel = document.getElementById("signup-captcha-label");
+  const captchaInput = document.getElementById("signup-captcha-answer");
+  const refreshCaptchaBtn = document.getElementById("refresh-captcha-btn");
 
   let currentMode = "signin";
   let busy = false;
   let pendingVerifyUser = null;
+  let challengeToken = "";
+  let challengeFallbackExpected = null;
+  let resendCooldown = 0;
+  let resendTimer = null;
 
   function announce(msg) {
     if (!liveEl || !msg) return;
@@ -237,6 +244,104 @@ function initAuthPanel() {
     if (ruleMatch) ruleMatch.classList.toggle("is-met", cf.length > 0 && pw === cf);
   }
 
+  async function loadMathChallenge(announceFresh) {
+    if (!captchaLabel) return;
+    captchaLabel.textContent = "Math check: loading question...";
+    if (captchaInput) captchaInput.value = "";
+    try {
+      const res = await fetch(`${API_BASE}/api/user/math-challenge`, { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.challengeToken && data.questionText) {
+        challengeToken = String(data.challengeToken);
+        challengeFallbackExpected = null;
+        captchaLabel.textContent = `Math check: ${data.questionText}`;
+        if (announceFresh) announce(`New math question: ${data.questionText}`);
+        return;
+      }
+      throw new Error("unavailable");
+    } catch {
+      const a = 4 + Math.floor(Math.random() * 11);
+      const b = 2 + Math.floor(Math.random() * 8);
+      const q = `What is ${a} plus ${b}?`;
+      challengeToken = "";
+      challengeFallbackExpected = String(a + b);
+      captchaLabel.textContent = `Math check: ${q}`;
+      if (announceFresh) announce(`New math question: ${q}`);
+    }
+  }
+
+  async function verifyMathChallengeAnswer() {
+    const cleanAns = ((captchaInput && captchaInput.value) || "").trim();
+    if (!cleanAns) {
+      setInvalid(captchaInput, true);
+      setFeedback("Please answer the math check question before creating your account.", "err");
+      if (captchaInput) captchaInput.focus();
+      return false;
+    }
+    if (challengeToken) {
+      try {
+        const res = await fetch(`${API_BASE}/api/user/verify-math-challenge`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ challengeToken, challengeAnswer: cleanAns }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          if (data.newChallenge && data.newChallenge.challengeToken && data.newChallenge.questionText) {
+            challengeToken = String(data.newChallenge.challengeToken);
+            challengeFallbackExpected = null;
+            if (captchaLabel) captchaLabel.textContent = `Math check: ${data.newChallenge.questionText}`;
+            if (captchaInput) captchaInput.value = "";
+          } else {
+            await loadMathChallenge(false);
+          }
+          setInvalid(captchaInput, true);
+          setFeedback(data.error || "That answer was not right. Please solve the new math question.", "err");
+          if (captchaInput) captchaInput.focus();
+          return false;
+        }
+        return true;
+      } catch {
+        setInvalid(captchaInput, true);
+        setFeedback("Could not verify the math check right now. Please check your internet connection.", "err");
+        return false;
+      }
+    }
+    if (challengeFallbackExpected !== null && cleanAns !== challengeFallbackExpected) {
+      await loadMathChallenge(false);
+      setInvalid(captchaInput, true);
+      setFeedback("That answer was not right. Please solve the new math question.", "err");
+      if (captchaInput) captchaInput.focus();
+      return false;
+    }
+    return true;
+  }
+
+  function startResendCooldown() {
+    const btn = document.getElementById("verify-resend-btn");
+    resendCooldown = 30;
+    if (resendTimer) window.clearInterval(resendTimer);
+    const updateLabel = () => {
+      if (!btn) return;
+      if (resendCooldown > 0) {
+        btn.disabled = true;
+        btn.textContent = `Resend in ${resendCooldown}s`;
+      } else {
+        btn.disabled = false;
+        btn.textContent = "Resend email";
+        if (resendTimer) {
+          window.clearInterval(resendTimer);
+          resendTimer = null;
+        }
+      }
+    };
+    updateLabel();
+    resendTimer = window.setInterval(() => {
+      resendCooldown = Math.max(0, resendCooldown - 1);
+      updateLabel();
+    }, 1000);
+  }
+
   function showMode(mode, focusTarget) {
     currentMode = mode;
     clearAllInvalid();
@@ -248,6 +353,10 @@ function initAuthPanel() {
     if (panelReset) panelReset.hidden = mode !== "reset";
     if (panelVerify) panelVerify.hidden = mode !== "verify";
     if (panelCompleteLink) panelCompleteLink.hidden = mode !== "complete-link";
+
+    if (mode === "signup" && !challengeToken && challengeFallbackExpected === null) {
+      loadMathChallenge(false);
+    }
 
     const activeTabMode = mode === "reset" ? "signin" : mode;
     tabs.forEach((t) => {
@@ -335,6 +444,11 @@ function initAuthPanel() {
 
   if (signupPass) signupPass.addEventListener("input", updatePasswordRules);
   if (signupConfirm) signupConfirm.addEventListener("input", updatePasswordRules);
+  if (refreshCaptchaBtn) {
+    refreshCaptchaBtn.addEventListener("click", () => {
+      loadMathChallenge(true);
+    });
+  }
 
   // Sync email across tabs conveniently
   [signinEmail, signupEmail, linkEmail, resetEmail].forEach((input) => {
@@ -470,6 +584,10 @@ function initAuthPanel() {
       setBusy(true);
       setFeedback("", "");
       try {
+        const challengeOk = await verifyMathChallengeAnswer();
+        if (!challengeOk) {
+          return;
+        }
         const cred = await createUserWithEmailAndPassword(auth, emailVal, passVal);
         try {
           await updateProfile(cred.user, { displayName: nameVal.slice(0, 120) });
@@ -481,10 +599,12 @@ function initAuthPanel() {
         } catch {}
         signupPass.value = "";
         signupConfirm.value = "";
+        if (captchaInput) captchaInput.value = "";
         updatePasswordRules();
         pendingVerifyUser = cred.user;
         if (verifyTargetEmail) verifyTargetEmail.textContent = emailVal;
         showMode("verify", document.getElementById("verify-heading"));
+        startResendCooldown();
         setFeedback(
           sent
             ? `Account created! We sent a verification link to ${emailVal}. Open it in your inbox, then press "I Verified — Continue".`
@@ -589,7 +709,7 @@ function initAuthPanel() {
   const verifyResendBtn = document.getElementById("verify-resend-btn");
   if (verifyResendBtn) {
     verifyResendBtn.addEventListener("click", async () => {
-      if (busy) return;
+      if (busy || resendCooldown > 0) return;
       setBusy(true);
       setFeedback("", "");
       try {
@@ -600,6 +720,7 @@ function initAuthPanel() {
           return;
         }
         await sendEmailVerification(user, { url: getSafeContinueUrl() });
+        startResendCooldown();
         setFeedback(`Sent a fresh verification link to ${user.email || "your email address"}.`, "ok");
       } catch (err) {
         setFeedback(friendlyError(err), "err");

@@ -872,6 +872,21 @@ select {
   line-height: 1.5;
 }
 
+.auth-challenge-box {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.auth-challenge-box label {
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.auth-text-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 /* Introduction Split */
 .intro-grid {
   display: grid;

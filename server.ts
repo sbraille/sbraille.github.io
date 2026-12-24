@@ -2087,7 +2087,8 @@ function createMathChallenge(): {
   const payload = JSON.stringify({ ans: String(answer), exp: expMs, nonce: crypto.randomBytes(6).toString('hex') });
   const payloadB64 = Buffer.from(payload, 'utf8').toString('base64url');
   const sigB64 = crypto.createHmac('sha256', ADMIN_SESSION_SECRET).update(payloadB64).digest('base64url');
-  const questionText = `What is ${a} ${op} ${b}?`;
+  const spokenOp = op === '+' ? 'plus' : op === '-' ? 'minus' : 'times';
+  const questionText = `What is ${a} ${spokenOp} ${b}?`;
   return {
     challengeToken: `${payloadB64}.${sigB64}`,
     questionText,
@@ -3680,6 +3681,22 @@ async function startServer() {
   app.get('/api/user/math-challenge', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json(createMathChallenge());
+  });
+
+  app.post('/api/user/verify-math-challenge', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const challengeToken = typeof req.body?.challengeToken === 'string' ? req.body.challengeToken : '';
+    const challengeAnswer = typeof req.body?.challengeAnswer === 'string' ? req.body.challengeAnswer : String(req.body?.challengeAnswer ?? '');
+    const check = verifyMathChallenge(challengeToken, challengeAnswer);
+    if (!check.valid) {
+      res.status(400).json({
+        ok: false,
+        error: check.error || 'Incorrect answer. Please solve the new math question.',
+        newChallenge: createMathChallenge(),
+      });
+      return;
+    }
+    res.json({ ok: true });
   });
 
   app.post('/api/user/signup', async (req, res) => {
