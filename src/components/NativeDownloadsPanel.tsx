@@ -74,7 +74,7 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
     const next = await refresh();
     const msg =
       next.source === 'fallback'
-        ? `Could not reach GitHub right now. Showing last recorded build: ${next.builtAtDisplayPkt}.`
+        ? `Could not check for the latest release right now. Showing last recorded build: ${next.builtAtDisplayPkt}.`
         : `Latest installer build updated: ${next.builtAtDisplayPkt} (${next.tag}).`;
     setRefreshAnnouncement(msg);
     screenReader.announce(msg, 'polite');
@@ -112,7 +112,7 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
               </button>
             )}
             <p className="text-xs font-bold uppercase tracking-wider text-amber-300">
-              Version {releaseInfo.version} · GitHub Releases ({releaseInfo.tag}) · Offline Standalone Installers
+              Version {releaseInfo.version} · Official Release ({releaseInfo.tag}) · Offline Standalone Installers
             </p>
             <h2
               id="sbraille-downloads-heading"
@@ -123,7 +123,7 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
               Download SBraille for every device
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Every native installer bundles SBraille&rsquo;s 372 Braille tables, 260 embosser profiles, welcome voices, and interface for full offline use — with NVDA, JAWS, Narrator, TalkBack, VoiceOver, and Orca support built in. Whenever a new release is published on GitHub, the build date and time below updates automatically.
+              Every installer includes SBraille&rsquo;s 372 Braille tables, 260 embosser profiles, natural welcome voices, and full offline support — crafted for NVDA, JAWS, Narrator, TalkBack, VoiceOver, and Orca. Whenever a new version is released, the build date and time below updates automatically.
             </p>
             {detectedLine && (
               <p className="text-xs font-semibold text-emerald-300" aria-live="polite">
@@ -152,7 +152,7 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
               rel="noopener noreferrer"
               className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 font-bold text-xs flex items-center justify-center gap-1.5 min-h-[44px] transition whitespace-nowrap"
             >
-              <span>sbraille.github.io/downloads</span>
+              <span>Official Download Page</span>
               <ExternalLink className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
             </a>
           </div>
@@ -177,11 +177,9 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
             <span className="text-slate-500" aria-hidden="true">·</span>
             <span className="text-emerald-300 font-semibold inline-flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              {releaseInfo.source === 'build-info'
-                ? 'Live from sbraille.github.io'
-                : releaseInfo.source === 'github-api'
-                ? 'Live from GitHub Releases'
-                : 'Saved release info'}
+              {releaseInfo.source === 'fallback'
+                ? 'Last saved release info'
+                : 'Synced with latest official release'}
             </span>
           </div>
 
@@ -193,7 +191,7 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
               rel="noopener noreferrer"
               className="text-sky-300 hover:text-sky-200 font-bold underline inline-flex items-center gap-1"
             >
-              <span>All release files on GitHub</span>
+              <span>Browse all installer files</span>
               <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
             </a>
           </div>
@@ -404,7 +402,7 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
                 className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 font-bold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
               >
                 <ExternalLink className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
-                <span>Check GitHub Releases</span>
+                <span>View Release Archive</span>
               </a>
             )}
             <a
@@ -425,9 +423,7 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
         <div className="space-y-1 text-slate-300 leading-relaxed">
           <div className="font-bold text-white">Automatic updates &amp; daily sign-in check</div>
           <p>
-            Every push to GitHub automatically rebuilds the Windows, Android, and Linux installers and updates the build date and time shown on both{' '}
-            <strong className="text-white">sbraille.ai.studio</strong> and{' '}
-            <strong className="text-white">sbraille.github.io</strong>. Installed native apps alert you automatically when a newer build is ready. Pro features verify your account online once every 24 hours (no grace period) while Personal mode stays ready offline.
+            Whenever a new SBraille update is released, the Windows, Android, and Linux installers are refreshed automatically, along with the build date and time shown here and on the official SBraille website. Installed apps let you know as soon as a newer version is ready. Pro features verify your account online once every 24 hours (no grace period), while Personal mode stays ready offline.
           </p>
         </div>
         {compact && (

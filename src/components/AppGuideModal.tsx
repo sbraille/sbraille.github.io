@@ -1102,34 +1102,34 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                   <span>Downloads, Accounts, Daily Online Check &amp; Auto Updates</span>
                 </h2>
                 <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
-                  <strong>sbraille.ai.studio</strong> and <strong>sbraille.github.io</strong> share one unified design and account system. Use SBraille right in your browser, install it as a Progressive Web App (PWA), or download standalone offline installers for Windows, Android, Linux, and Apple devices.
+                  The <strong>SBraille web app</strong> and the <strong>official SBraille website</strong> share one unified design and account system. Use SBraille right in your browser, install it as a Progressive Web App (PWA), or download standalone offline installers for Windows, Android, Linux, and Apple devices.
                 </p>
 
                 <div className="space-y-3 text-xs text-slate-300">
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
                     <h3 className="font-bold text-amber-300 text-sm">Unified Downloads Page &amp; Live Build Date/Time</h3>
                     <p className="leading-relaxed">
-                      Open the <strong>Downloads</strong> page from the top bar on the Welcome screen, inside your signed-in Account Hub, or anytime at <a href="https://sbraille.github.io/downloads.html" target="_blank" rel="noopener noreferrer" className="text-sky-300 underline font-semibold">sbraille.github.io/downloads.html</a>. Every installer card displays its exact file size and last updated date and time (in PKT and UTC), automatically synced whenever a new release builds on GitHub:
+                      Open the <strong>Downloads</strong> page from the top bar on the Welcome screen, inside your signed-in Account Hub, or anytime from the <a href="https://sbraille.github.io/downloads.html" target="_blank" rel="noopener noreferrer" className="text-sky-300 underline font-semibold">official SBraille Download Center</a>. Every installer card displays its exact file size and last updated date and time (in PKT and UTC), automatically synced whenever a new official release is prepared:
                     </p>
                     <ul className="list-disc pl-5 space-y-1 leading-relaxed">
                       <li><strong>Windows 10 &amp; 11 (64-bit):</strong> Setup Wizard (<code>SBraille-nsis-1.0.0-Windows.exe</code>) and Portable (<code>SBraille-portable-1.0.0-Windows.exe</code>) with NVDA, JAWS, and Narrator accessibility enabled.</li>
                       <li><strong>Android 8+ &amp; Smart Notetakers:</strong> Standalone APK (<code>SBraille-1.0.0-Android.apk</code>) for phones, tablets, BrailleNote Touch Plus, and Braille Sense 6.</li>
                       <li><strong>Linux (64-bit):</strong> Debian package (<code>SBraille-1.0.0-Linux.deb</code>) and portable <code>.AppImage</code> for Orca screen reader users.</li>
-                      <li><strong>iPhone, iPad &amp; Mac:</strong> Install directly from Safari (<em>Share &rarr; Add to Home Screen</em> or <em>File &rarr; Add to Dock&hellip;</em>), or check GitHub Releases for optional <code>.dmg</code> builds.</li>
+                      <li><strong>iPhone, iPad &amp; Mac:</strong> Install directly from Safari (<em>Share &rarr; Add to Home Screen</em> or <em>File &rarr; Add to Dock&hellip;</em>), or check the Release Archive for optional <code>.dmg</code> builds.</li>
                     </ul>
                   </div>
 
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
-                    <h3 className="font-bold text-emerald-300 text-sm">Automatic GitHub Builds &amp; Update Notices</h3>
+                    <h3 className="font-bold text-emerald-300 text-sm">Automatic Installer Updates &amp; Notices</h3>
                     <p className="leading-relaxed">
-                      Whenever SBraille receives a new update on GitHub, native installers rebuild automatically and publish the updated build timestamp to both websites. Installed Windows, Android, and Linux apps automatically check for newer builds and display an accessible <strong>Update Available</strong> banner with a direct download link for your exact device.
+                      Whenever a new version of SBraille is released, native installers are updated automatically along with the build date and time shown on both the app and the official website. Installed Windows, Android, and Linux apps automatically check for newer versions and display an accessible <strong>Update Available</strong> banner with a direct download link for your exact device.
                     </p>
                   </div>
 
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
                     <h3 className="font-bold text-amber-300 text-sm">Strict 24-Hour Pro Check &amp; Automatic Sign-In</h3>
                     <p className="leading-relaxed">
-                      Signing in on either the web app or any GitHub-built installer connects directly to the live SBraille cloud server at <strong>sbraille.ai.studio</strong>. With <strong>Automatic Sign-In</strong> enabled, your account refreshes silently whenever you are online.
+                      Signing in on the web app or any installed desktop or mobile app connects directly to your live SBraille cloud account. With <strong>Automatic Sign-In</strong> enabled, your account refreshes silently whenever you are online.
                     </p>
                     <ul className="list-disc pl-5 space-y-1 leading-relaxed">
                       <li><strong>Pro Edition (24-Hour Online Verification):</strong> Pro features remain active offline for up to <strong>24 hours</strong> using a signed security pass. After 24 hours with no internet check (zero grace period), Pro features automatically pause into Free Personal mode until you reconnect once. Moving the device clock backwards also pauses Pro until verified online.</li>

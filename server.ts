@@ -1167,8 +1167,15 @@ function escapeHtmlForEmail(raw: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function buildExecutiveHtmlEmail(subject: string, bodyText: string, signCode?: string, planName?: string): string {
+function buildExecutiveHtmlEmail(
+  subject: string,
+  bodyText: string,
+  signCode?: string,
+  planName?: string,
+  codeLabel?: string
+): string {
   const safeSubject = escapeHtmlForEmail(subject);
+  const safeCodeLabel = escapeHtmlForEmail(codeLabel || 'Verification / Reference Code');
   const paragraphsHtml = bodyText
     .split(/\n{2,}/)
     .map((block) => {
@@ -1181,48 +1188,53 @@ function buildExecutiveHtmlEmail(subject: string, bodyText: string, signCode?: s
           .map((l) => l.trim().replace(/^[•-]\s*/, ''))
           .map(
             (item) =>
-              `<li style="margin:6px 0;color:#e2e8f0;font-size:14px;line-height:1.6;">${escapeHtmlForEmail(item)}</li>`
+              `<li style="margin:6px 0;color:#e2e8f0;font-size:15px;line-height:1.6;">${escapeHtmlForEmail(item)}</li>`
           )
           .join('');
-        return `<ul style="margin:12px 0;padding-left:20px;background:#020617;border:1px solid #1e293b;border-radius:10px;padding:14px 18px 14px 32px;">${items}</ul>`;
+        return `<ul style="margin:14px 0;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:14px 20px 14px 34px;">${items}</ul>`;
       }
       const formattedLines = lines.map((l) => escapeHtmlForEmail(l)).join('<br />');
-      return `<p style="margin:12px 0;color:#e2e8f0;font-size:14px;line-height:1.7;">${formattedLines}</p>`;
+      return `<p style="margin:14px 0;color:#e2e8f0;font-size:15px;line-height:1.7;">${formattedLines}</p>`;
     })
     .filter(Boolean)
     .join('');
 
   const codeBlock = signCode
-    ? `<div style="margin:18px 0;padding:16px 20px;background:#020617;border:1px solid #f59e0b;border-radius:12px;color:#ffffff;">
-         <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:#fcd34d;font-weight:700;">Account Reference / Verification Code</div>
-         <div style="font-size:22px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-weight:800;color:#ffffff;margin-top:4px;letter-spacing:0.06em;">${escapeHtmlForEmail(signCode)}</div>
-         ${planName ? `<div style="font-size:13px;color:#34d399;margin-top:6px;font-weight:600;">Active Edition: ${escapeHtmlForEmail(planName)}</div>` : ''}
+    ? `<div style="margin:20px 0;padding:18px 20px;background:#0f172a;border:1px solid #f59e0b;border-radius:12px;color:#f8fafc;">
+         <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#fcd34d;font-weight:700;">${safeCodeLabel}</div>
+         <div style="font-size:26px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-weight:800;color:#ffffff;margin-top:6px;letter-spacing:0.08em;">${escapeHtmlForEmail(signCode)}</div>
+         ${planName ? `<div style="font-size:13px;color:#34d399;margin-top:8px;font-weight:600;">${escapeHtmlForEmail(planName)}</div>` : ''}
        </div>`
     : '';
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${safeSubject}</title>
 </head>
-<body style="margin:0;padding:24px;background-color:#020617;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-  <div style="max-width:660px;margin:0 auto;background-color:#0f172a;border:1px solid #334155;border-radius:16px;overflow:hidden;">
-    <div style="background-color:#1e293b;padding:20px 24px;border-bottom:1px solid #334155;">
-      <div style="font-size:12px;font-weight:700;color:#fbbf24;text-transform:uppercase;letter-spacing:0.08em;">
-        SBraille v1.0 · Crafted by Shahid Sohail Zafar
+<body style="margin:0;padding:24px 12px;background-color:#0f172a;color:#f8fafc;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <div style="max-width:620px;margin:0 auto;background-color:#152036;border:1px solid #334155;border-radius:16px;overflow:hidden;">
+    <header style="background-color:#0f172a;padding:22px 26px;border-bottom:1px solid #334155;">
+      <div style="font-size:12px;font-weight:700;color:#fbbf24;letter-spacing:0.05em;">
+        SBraille · Version 1.0 · Every Dot. Every Device. Everywhere.
       </div>
-      <h1 style="margin:6px 0 0 0;font-size:19px;color:#ffffff;font-weight:800;line-height:1.35;">
+      <h1 style="margin:8px 0 0 0;font-size:20px;color:#ffffff;font-weight:800;line-height:1.3;">
         ${safeSubject}
       </h1>
-    </div>
-    <div style="padding:24px;">
+    </header>
+    <main style="padding:26px;">
       ${codeBlock}
       <div>${paragraphsHtml}</div>
-    </div>
-    <div style="background-color:#020617;padding:16px 24px;border-top:1px solid #1e293b;font-size:12px;color:#94a3b8;text-align:center;line-height:1.6;">
-      SBraille v1.0 · Universal Blind-First Braille Transcriber &amp; Embossing Workspace<br />
-      Personal Support from Shahid Sohail Zafar &amp; the SBraille Team · E-Mail: rjssz@live.com · WhatsApp: +92 300 5155202
-    </div>
+      <div style="margin-top:22px;">
+        <a href="https://sbraille.ai.studio/" style="display:inline-block;padding:12px 20px;background-color:#f59e0b;color:#0f172a;font-size:14px;font-weight:800;text-decoration:none;border-radius:10px;">Open SBraille</a>
+      </div>
+    </main>
+    <footer style="background-color:#0f172a;padding:18px 26px;border-top:1px solid #334155;font-size:12px;color:#cbd5e1;text-align:center;line-height:1.65;">
+      <strong style="color:#f8fafc;">Shahid Sohail Zafar &amp; the SBraille Team</strong><br />
+      Email: <a href="mailto:rjssz@live.com" style="color:#fbbf24;text-decoration:underline;">rjssz@live.com</a> · WhatsApp: +92 300 5155202<br />
+      <a href="https://sbraille.ai.studio/" style="color:#38bdf8;text-decoration:underline;">sbraille.ai.studio</a>
+    </footer>
   </div>
 </body>
 </html>`;
@@ -1422,7 +1434,7 @@ async function deliverEmailThroughConfiguredProviders(params: {
           pass: eff.smtpPass.replace(/\s+/g, ''),
         },
         tls: {
-          rejectUnauthorized: false,
+          rejectUnauthorized: true,
         },
       });
 
@@ -1449,7 +1461,7 @@ async function deliverEmailThroughConfiguredProviders(params: {
 
       return {
         deliveryStatus: 'dispatched',
-        deliveryDetail: `Delivered branded HTML + Plain-Text email ("${subject}") to ${recipients.join(' & ')} via Authenticated SMTP (${eff.smtpHost}:${eff.smtpPort}).`,
+        deliveryDetail: `Delivered email ("${subject}") to ${recipients.join(' & ')} via Authenticated SMTP (${eff.smtpHost}:${eff.smtpPort}).`,
         providerUsed: `SMTP (${eff.smtpHost})`,
       };
     } catch (err: unknown) {
@@ -1459,8 +1471,10 @@ async function deliverEmailThroughConfiguredProviders(params: {
     }
   }
 
-  // 2. Resend API (Branded Transactional HTML + Plain Text — preserves exact subject and formatting)
+  // 2. Resend API (Transactional HTML + Plain Text with timeout)
   if (providerStatus.resendConfigured) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
     try {
       const primaryRecipient =
         userEmail && userEmail.includes('@') ? userEmail : recipients[0] || adminEmail;
@@ -1469,6 +1483,7 @@ async function deliverEmailThroughConfiguredProviders(params: {
       );
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST',
+        signal: controller.signal,
         headers: {
           Authorization: `Bearer ${eff.resendApiKey}`,
           'Content-Type': 'application/json',
@@ -1489,7 +1504,7 @@ async function deliverEmailThroughConfiguredProviders(params: {
       if (r.ok) {
         return {
           deliveryStatus: 'dispatched',
-          deliveryDetail: `Delivered branded HTML + Plain-Text email ("${subject}") to ${recipients.join(' & ')} via Resend API.`,
+          deliveryDetail: `Delivered email ("${subject}") to ${recipients.join(' & ')} via Resend API.`,
           providerUsed: 'Resend API',
         };
       } else {
@@ -1498,14 +1513,19 @@ async function deliverEmailThroughConfiguredProviders(params: {
       }
     } catch (err: unknown) {
       diagnosticNotes.push(`Resend API: ${err instanceof Error ? err.message : 'Network error'}`);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
-  // 3. Validated HTTPS Webhook (SSRF-safe)
+  // 3. Validated HTTPS Webhook (SSRF-safe with timeout)
   if (providerStatus.webhookConfigured) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
     try {
       const r = await fetch(eff.webhookUrl, {
         method: 'POST',
+        signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           to: recipients,
@@ -1530,6 +1550,8 @@ async function deliverEmailThroughConfiguredProviders(params: {
       }
     } catch (err: unknown) {
       diagnosticNotes.push(`Webhook: ${err instanceof Error ? err.message : 'Failed'}`);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -1598,80 +1620,75 @@ async function dispatchLicenseLifecycleEmailToUserAndAdmin(
     ? 'Your SBraille Pro Plan Is Now Active'
     : 'Your SBraille Account Is Ready';
   let introParagraph =
-    'It is a genuine pleasure to welcome you to SBraille v1.0. Your account has been approved by the SBraille Team so you can enjoy a calm, reliable Braille writing, transcription, and embossing experience across 180+ world languages, 312 Braille tables, and 220 hardware embossers.';
+    'Welcome to SBraille! Your account is ready so you can write, translate, and emboss Braille smoothly across 331 world languages, 372 Braille tables, 260 embossers, and 73 refreshable Braille displays.';
 
   if (eventType === 'upgraded-or-updated') {
     subjectPrefix = isProPlanNow
-      ? `Your SBraille Pro Plan Is Now Active (${planName})`
-      : 'Your SBraille Account Plan Was Updated';
+      ? `Your SBraille Pro Plan is active — ${planName}`
+      : 'Your SBraille account plan was updated';
     introParagraph =
-      'Great news—the SBraille Team has updated your SBraille v1.0 account plan and transcriber features. Your updated access is ready right away; simply open SBraille or refresh your page to begin.';
+      'Great news — your SBraille plan has been updated and your new features are ready right away. Just open SBraille or refresh your page to start using them.';
   } else if (eventType === 'license-assigned') {
-    subjectPrefix = 'Your SBraille Account Details & Reference Code';
+    subjectPrefix = 'Your SBraille account details';
     introParagraph =
-      'Your SBraille v1.0 account details and personal reference code have been updated by the SBraille Team. You can sign in anytime with your username and password—and if you keep "Sign in automatically next time you open SBraille" checked, your Braille transcriber will open right where you left off.';
+      'Your SBraille account details and personal reference code have been updated. You can sign in anytime using your username and password.';
   } else if (eventType === 'one-day-trial-activated') {
-    subjectPrefix = 'Your 1-Day Full Pro Trial Is Now Active';
+    subjectPrefix = 'Your free 1-day Pro trial is now active';
     introParagraph =
-      'Welcome to your complimentary 1-Day Full Pro Trial! For the next 24 hours, every SBraille Pro feature is unlocked automatically so you can test multi-page book export and embossing, custom Braille tables, Sighted Proofread PDFs, PEF XML press files, and expanded Braille displays. When your 24-hour trial ends, your account will smoothly return to your Free Forever Personal Edition—no charges, no interruptions.';
+      'Your complimentary 1-day Full Pro trial is now running! For the next 24 hours, every Pro feature is open so you can try multi-page book export and embossing, custom Braille tables, Proofread PDFs, and expanded Braille displays. When the 24 hours end, your account simply returns to the free Personal Edition — no charges and no interruption to your saved work.';
   } else if (eventType === 'pro-expired-shifted-personal') {
     const wasOneDayTrial = Boolean(user.oneDayTrialClaimed && user.oneDayTrialExpiresAt);
     subjectPrefix = wasOneDayTrial
-      ? 'Your 1-Day Full Pro Trial Ended — Your Free Personal Edition Remains Active'
-      : 'Your Timed Pro Period Ended — Your Free Personal Edition Remains Active';
+      ? 'Your 1-day Pro trial has ended — Personal Edition stays active'
+      : 'Your Pro period has ended — Personal Edition stays active';
     introParagraph = wasOneDayTrial
-      ? 'Thank you for trying SBraille Pro during your one-time 1-Day Full Pro Trial! Your 24-hour trial period has now ended, and your account has smoothly returned to our Free Forever Personal Edition. All your everyday Braille writing, 6-key Perkins unlimited page embossing, and single-page exports remain unlocked. Whenever you are ready for an Annual Pro Plan, simply WhatsApp your username and chosen plan to +92 300 5155202.'
-      : 'Your timed SBraille Pro period has come to an end. Because we never want a reader, teacher, or student to lose access to their everyday Braille tools, your account has smoothly switched back to our Free Forever Personal Edition. All your daily Braille writing, 6-key Perkins unlimited page embossing, and single-page exports remain unlocked. Whenever you are ready for a Pro Plan again, simply WhatsApp your username and chosen plan to +92 300 5155202.';
+      ? 'Thank you for trying SBraille Pro! Your 24-hour trial has wrapped up, and your account has smoothly returned to the free Personal Edition. Your everyday Braille writing, 6-key Perkins unlimited pages, and single-page exports are all still here. Whenever you would like to upgrade, just message us on WhatsApp at +92 300 5155202.'
+      : 'Your timed SBraille Pro period has ended. So you never lose access to your daily Braille work, your account has moved back to the free Personal Edition. Whenever you are ready to renew or upgrade again, simply send your username on WhatsApp to +92 300 5155202.';
   }
 
   const subject = `${subjectPrefix} (@${user.username || 'user'})`;
   const deviceSummary = `${user.deviceInfo?.platformOs || 'Desktop'} • ${user.deviceInfo?.browserName || 'Browser'} • IP ${user.deviceInfo?.ipAddress || 'N/A'}`;
 
   const bodyLines: string[] = [
-    `Dear ${user.fullName},`,
-    `Assalam-o-Alaikum and warm regards!`,
+    `Hi ${user.fullName},`,
+    `Assalam-o-Alaikum,`,
     ``,
     introParagraph,
-    ...(customNote ? [``, `Personal Note from the SBraille Team:\n"${customNote}"`] : []),
+    ...(customNote ? [``, `A personal note from our team:\n"${customNote}"`] : []),
     ``,
-    `Here is a summary of your account and active plan:`,
+    `Account summary:`,
     ``,
-    `• Username for Sign-In: @${user.username || user.email}`,
-    `• Registered E-Mail: ${user.email}`,
-    `• Registered WhatsApp: ${user.fullWhatsapp}`,
-    `• Reference License Code: ${signCode}`,
-    `• Active Edition: ${planName}`,
+    `• Username: @${user.username || user.email}`,
+    `• Plan: ${planName}`,
     user.organizationPlan
-      ? `• Plan Tier: ${user.organizationPlan}${
+      ? `• Plan tier: ${user.organizationPlan}${
           user.organizationMaxSeats && user.organizationMaxSeats > 1
             ? ` (${user.organizationMaxSeats} seats)`
             : ''
         }`
       : null,
-    `• Account Status: ${user.status.toUpperCase()}`,
-    `• Activated On (PKT): ${grantedPkt}`,
-    `• Plan Validity (PKT): ${expiresPkt}`,
+    `• Reference code: ${signCode}`,
+    `• Active from (PKT): ${grantedPkt}`,
+    `• Valid until (PKT): ${expiresPkt}`,
     ``,
-    `What is unlocked in your SBraille Transcriber right now:`,
+    `What you can do right now:`,
     ``,
-    `• 180+ World Languages & 312 Braille Tables: ${user.features.allowBrailleTranslation ? 'Unlocked (including verified Pakistan Urdu Grade 1 & Grade 2 with complete Dot-5 and Islamic signs, English UEB, Arabic, Nemeth Math, and world languages)' : 'Restricted'}`,
-    `• Display Views: Refreshable Braille Display (up to ${user.limits.maxBrailleDisplayCells || 32} cells) and ${isProPlanNow ? 'Full Multi-Page Embossing Display Mode' : 'Embossing Display Mode (Page 1 Preview)'}`,
-    `• 6-Key Manual Perkins Typing: Unlimited pages together for both saving and embossing`,
-    `• Document Saving & Export: ${user.features.allowSaveExport ? (user.features.allowMultiPageBatchExport && user.limits.maxPagesPerDocument > 1 ? `Full Multi-Page Book Export & Clipboard Copy unlocked (up to ${user.limits.maxPagesPerDocument} pages together)` : 'Unlimited daily single-page downloads (any 1 page of your choice at a time for imported files, or unlimited pages when typed with 6-key entry)') : 'Restricted'}`,
-    `• Direct Hardware Embossing (220 Embossers): ${user.features.allowHardwareEmbossing ? (user.features.allowMultiPageBatchExport && user.limits.maxPagesPerDocument > 1 ? `Full Multi-Page Book Embossing unlocked (up to ${user.limits.maxPagesPerDocument} pages per job)` : 'Unlimited daily embossing across 220 embossers (any 1 page at a time for imported files, or unlimited pages for 6-key entry)') : 'Restricted'}`,
-    `• Custom Braille Table Editor: ${user.features.allowCustomTables ? 'Unlocked — customize and add your own dot rules' : 'Available in SBraille Pro'}`,
-    `• Sighted Proofreading PDF & PEF XML Press Output: ${user.features.allowProofreadPdf ? 'Unlocked' : 'Available in SBraille Pro'}`,
-    `• Clean Page Formatting: Every page you save or emboss is 100% clean, with no forced footer lines.`,
+    `• 331 Languages & 372 Braille Tables: ${user.features.allowBrailleTranslation ? 'Included (Urdu Grade 1 & 2, English UEB, Arabic, Nemeth Math, and more)' : 'Restricted'}`,
+    `• Braille Display Preview: Up to ${user.limits.maxBrailleDisplayCells || 32} cells`,
+    `• 6-Key Manual Perkins Typing: Unlimited pages for saving and embossing`,
+    `• File Export & 260 Embossers: ${user.features.allowSaveExport ? (user.features.allowMultiPageBatchExport && user.limits.maxPagesPerDocument > 1 ? `Multi-page books unlocked (up to ${user.limits.maxPagesPerDocument} pages together)` : 'Any 1 page of your choice per attempt for imported files, unlimited times a day') : 'Restricted'}`,
+    `• Custom Braille Tables: ${user.features.allowCustomTables ? 'Unlocked' : 'Included in SBraille Pro'}`,
+    `• Proofreading PDF & PEF XML: ${user.features.allowProofreadPdf ? 'Unlocked' : 'Included in SBraille Pro'}`,
     ``,
-    `Tip for Effortless Daily Use:\nWhen you sign in, keep "Sign in automatically next time you open SBraille" checked so your Braille transcriber opens directly into your workspace every time. You can also edit your profile, change your password, or view Pro plans anytime from the "Account & Plan" button at the top of the screen.`,
+    `Keep "Sign in automatically" checked on your device so SBraille opens right where you left off. Note that Pro features check your account online once every 24 hours, while Personal Edition remains ready offline.`,
     ``,
-    `If you ever have a question, need help setting up your embosser, or would like to upgrade or add seats, feel free to write to us anytime.`,
+    `If you ever need a hand setting up a display or embosser, just reply to this email or message us on WhatsApp at +92 300 5155202.`,
     ``,
-    `Warm regards,\nShahid Sohail Zafar & the SBraille Team\nSBraille v1.0 · sbraille.ai.studio\nE-Mail: rjssz@live.com · WhatsApp: +92 300 5155202`,
+    `Warm regards,\nShahid Sohail Zafar & the SBraille Team`,
   ].filter((line): line is string => line !== null);
 
   const bodyText = bodyLines.join('\n');
-  const bodyHtml = buildExecutiveHtmlEmail(subject, bodyText, signCode, planName);
+  const bodyHtml = buildExecutiveHtmlEmail(subject, bodyText, signCode, planName, 'Account Reference Code');
   const recipients = Array.from(new Set([userEmail, adminEmail].filter(Boolean)));
 
   const deliveryResult = await deliverEmailThroughConfiguredProviders({
@@ -2234,39 +2251,35 @@ async function dispatchEmailAlertToAdmin(user: RegisteredSBrailleUser): Promise<
     user.requestType === 'ask-to-join'
       ? 'Requested Full SBraille Pro License'
       : 'Activated Free Forever Personal Edition';
-  const subject = `Welcome to SBraille — Your Free Personal Account Is Active (@${user.username || 'user'})`;
+  const subject = `Welcome to SBraille — Your account is ready (@${user.username || 'user'})`;
   const deviceSummary = `${user.deviceInfo.platformOs} • ${user.deviceInfo.browserName} • Screen ${user.deviceInfo.screenResolution} • Lang ${user.deviceInfo.language}`;
 
   const bodyText = [
-    `Dear ${user.fullName},`,
-    `Assalam-o-Alaikum and a very warm welcome to SBraille v1.0!`,
+    `Hi ${user.fullName},`,
+    `Assalam-o-Alaikum, and welcome to SBraille!`,
     ``,
-    `Thank you for confirming your email address. Your free lifetime Personal Edition account is now active and ready whenever you open SBraille.`,
+    `Thanks for confirming your email address. Your free Personal Edition account is now active and ready to use across your phone, computer, or Braille display.`,
     ``,
-    `Your Account Summary:`,
+    `Your account details:`,
     ``,
     `• Username: @${user.username || user.email}`,
-    `• Full Name: ${user.fullName}`,
-    `• E-Mail Address: ${user.email}`,
-    `• WhatsApp Number: ${user.fullWhatsapp}`,
-    `• Reference License Code: ${signCode}`,
-    `• Active Edition: ${planName}`,
-    `• Activated On (PKT): ${formatPktTimestampForEmail(user.createdAt)}`,
+    `• Reference code: ${signCode}`,
+    `• Plan: ${planName}`,
+    `• Activated on (PKT): ${formatPktTimestampForEmail(user.createdAt)}`,
     ``,
-    `What You Can Enjoy Right Away:`,
+    `Here is what you can enjoy right away:`,
     ``,
-    `• 180+ World Languages & 312 Braille Tables: Including verified Pakistan Urdu Grade 1 & Grade 2, English UEB, Arabic, Nemeth Math, and Music Braille.`,
-    `• Unlimited Pages with 6-Key Manual Perkins Typing: Whenever you compose your document directly using 6-key entry (F D S and J K L), you can save or emboss unlimited pages in a single attempt.`,
-    `• Flexible Single-Page Exports for Imported Files: Import DOCX, PDF, TXT, or BRF files and export or emboss any 1 page of your choice per attempt, as many times a day as you like—with zero forced footer lines.`,
-    `• 220 Hardware Embossers & 128 Braille Displays: Pre-configured for Index FanFold-D V5 (default), Braillo, ViewPlus, Enabling Technologies, and screen-reader harmony without double speech.`,
+    `• 331 Languages & 372 Braille Tables — including Pakistan Urdu Grade 1 & 2, English UEB, Arabic, Nemeth Math, and more.`,
+    `• Unlimited pages when typing directly with 6-key Perkins entry (F D S and J K L).`,
+    `• Single-page exports for imported Word, PDF, TXT, or BRF files as often as you need, with clean pages and no forced footers.`,
+    `• 260 embosser profiles and 73 refreshable Braille displays ready out of the box.`,
     ``,
-    `Did you know? You have a one-time complimentary 1-Day Full Pro Trial!`,
-    `If you would like to test unlimited multi-page book batch embossing, our Custom Braille Table Editor, and Sighted Proofreading PDFs with SBraille's full potential, simply request your 1-day trial via WhatsApp inside SBraille (+92 300 5155202) and it will be activated automatically for 24 hours (one-time opportunity per account).`,
+    `Want to try SBraille Pro first? Open the Plans tab inside SBraille anytime to activate your complimentary 1-day Full Pro trial and test multi-page book embossing, custom tables, and Proofreading PDFs.`,
     ``,
-    `Warm regards,\nShahid Sohail Zafar\nCreator of SBraille v1.0\nE-Mail: rjssz@live.com · WhatsApp: +92 300 5155202`,
+    `Warm regards,\nShahid Sohail Zafar & the SBraille Team`,
   ].join('\n');
 
-  const bodyHtml = buildExecutiveHtmlEmail(subject, bodyText, signCode, planName);
+  const bodyHtml = buildExecutiveHtmlEmail(subject, bodyText, signCode, planName, 'Account Reference Code');
   const recipients = Array.from(new Set([toEmail, userEmail].filter(Boolean)));
 
   const deliveryResult = await deliverEmailThroughConfiguredProviders({
@@ -3695,28 +3708,25 @@ async function startServer() {
 
     // Send 6-digit email confirmation code to user and copy to Shahid (rjssz@live.com)
     const adminEmail = adminSystemConfig.alertRecipientEmail || 'rjssz@live.com';
-    const subject = `Your SBraille Email Verification Code: ${verificationCode}`;
+    const subject = `Confirm your SBraille account: ${verificationCode}`;
     const bodyText = [
-      `Dear ${fullName},`,
-      `Assalam-o-Alaikum and thank you for creating your SBraille v1.0 account!`,
+      `Hi ${fullName},`,
+      `Assalam-o-Alaikum, and thanks for signing up for SBraille!`,
       ``,
-      `We are delighted to have you join our community of blind readers, educators, students, and Braille transcribers. Please enter the 6-digit confirmation code below on the SBraille Welcome Screen to verify your email address and activate your Free Forever Personal Account:`,
+      `Please enter the 6-digit code below on the Welcome screen to confirm your email and activate your free Personal Edition account:`,
       ``,
-      `• 6-Digit Confirmation Code: ${verificationCode}`,
-      `• Chosen Username: @${username}`,
-      `• Full Name: ${fullName}`,
-      `• E-Mail Address: ${email}`,
-      `• WhatsApp Number: ${fullWhatsapp}`,
-      `• Account Role: ${accountType}`,
-      organizationName ? `• Organization / Institute: ${organizationName}` : null,
-      cityCountry ? `• City & Country: ${cityCountry}` : null,
-      messageForShahid ? `• Your Note for Shahid: "${messageForShahid}"` : null,
+      `• Verification code: ${verificationCode}`,
+      `• Username: @${username}`,
+      `• Account role: ${accountType}`,
+      organizationName ? `• Organization: ${organizationName}` : null,
+      cityCountry ? `• Location: ${cityCountry}` : null,
+      messageForShahid ? `• Your note: "${messageForShahid}"` : null,
       ``,
-      `As soon as you enter this code, SBraille will open your interactive Startup Setup Wizard so you can tailor your default language table, embosser preset, and screen-reader preferences in seconds.`,
+      `Once confirmed, SBraille opens a short Setup Wizard so you can pick your preferred Braille table, display, and embosser in seconds.`,
       ``,
-      `Did you know? Once your account is active, you can tap "Activate 1-Day Pro Trial via WhatsApp" inside SBraille to automatically unlock a one-time complimentary 1-Day Full Pro Trial (+92 300 5155202) and experience multi-page batch book embossing and custom Braille tables first-hand.`,
+      `If you did not create this account, you can safely ignore this message.`,
       ``,
-      `Warm regards,\nShahid Sohail Zafar\nCreator of SBraille v1.0\nE-Mail: rjssz@live.com · WhatsApp: +92 300 5155202`,
+      `Warm regards,\nShahid Sohail Zafar & the SBraille Team`,
     ]
       .filter((line): line is string => line !== null)
       .join('\n');
@@ -3725,7 +3735,8 @@ async function startServer() {
       subject,
       bodyText,
       verificationCode,
-      `6-Digit Email Confirmation Code for @${username}`
+      `Confirming @${username}`,
+      '6-Digit Email Verification Code'
     );
     const recipients = Array.from(new Set([email, adminEmail].filter(Boolean)));
     const deliveryResult = await deliverEmailThroughConfiguredProviders({
@@ -3884,22 +3895,27 @@ async function startServer() {
     persistUsersStore();
 
     const adminEmail = adminSystemConfig.alertRecipientEmail || 'rjssz@live.com';
-    const subject = `Your New SBraille Email Verification Code: ${newCode}`;
+    const subject = `Your new SBraille verification code: ${newCode}`;
     const bodyText = [
-      `Dear ${user.fullName},`,
-      `Assalam-o-Alaikum!`,
+      `Hi ${user.fullName},`,
+      `Assalam-o-Alaikum,`,
       ``,
-      `Here is the fresh 6-digit confirmation code you requested to verify your email address and activate your free lifetime SBraille Personal Account:`,
+      `Here is the fresh 6-digit code you asked for to verify your SBraille account:`,
       ``,
-      `• Confirmation Code: ${newCode}`,
+      `• Verification code: ${newCode}`,
       `• Username: @${user.username}`,
-      `• E-Mail Address: ${user.email}`,
       ``,
-      `Simply enter this code on the SBraille Welcome Screen to complete your sign-up and launch the Startup Setup Wizard.`,
+      `Enter this code on the SBraille Welcome screen to finish setting up your free Personal Edition account.`,
       ``,
-      `Warm regards,\nShahid Sohail Zafar\nCreator of SBraille v1.0 · rjssz@live.com · WhatsApp: +92 300 5155202`,
+      `Warm regards,\nShahid Sohail Zafar & the SBraille Team`,
     ].join('\n');
-    const bodyHtml = buildExecutiveHtmlEmail(subject, bodyText, newCode, `Email Verification for @${user.username}`);
+    const bodyHtml = buildExecutiveHtmlEmail(
+      subject,
+      bodyText,
+      newCode,
+      `Confirming @${user.username}`,
+      '6-Digit Email Verification Code'
+    );
     const recipients = Array.from(new Set([user.email, adminEmail].filter(Boolean)));
 
     const deliveryResult = await deliverEmailThroughConfiguredProviders({
@@ -3944,7 +3960,7 @@ async function startServer() {
     appendAdminAudit(
       user.username || user.email,
       'Re-Sent 6-Digit Email Confirmation Code',
-      `Re-sent confirmation code (${newCode}) to ${user.email} & ${adminEmail} via ${deliveryResult.providerUsed}.`,
+      `Re-sent confirmation code to ${user.email} & ${adminEmail} via ${deliveryResult.providerUsed}.`,
       'success'
     );
 
@@ -4022,26 +4038,26 @@ async function startServer() {
     persistUsersStore();
 
     const adminEmail = adminSystemConfig.alertRecipientEmail || 'rjssz@live.com';
-    const subject = `SBraille Password Reset Code`;
+    const subject = `Reset your SBraille password`;
     const bodyText = [
-      `Dear ${matchedUser.fullName},`,
-      `Assalam-o-Alaikum!`,
+      `Hi ${matchedUser.fullName},`,
+      `Assalam-o-Alaikum,`,
       ``,
-      `We received a request to reset the password for your SBraille account (@${matchedUser.username || matchedUser.email}).`,
+      `Someone asked to reset the password for your SBraille account (@${matchedUser.username || matchedUser.email}). Enter the 6-digit code below on the Forgot Password screen to choose a new password:`,
       ``,
-      `• Password Reset Code: ${resetCode}`,
-      `• Valid For: 20 minutes`,
+      `• Reset code: ${resetCode}`,
+      `• Valid for: 20 minutes`,
       ``,
-      `Enter this 6-digit code on the Forgot Password screen in SBraille along with your new password.`,
-      `If you did not request a password reset, you can safely ignore this email — your password will stay unchanged.`,
+      `If this wasn't you, no worries — you can safely ignore this email and your password will stay exactly the same.`,
       ``,
-      `Warm regards,\nShahid Sohail Zafar & the SBraille Team\nSBraille v1.0 · sbraille.ai.studio\nE-Mail: rjssz@live.com · WhatsApp: +92 300 5155202`,
+      `Warm regards,\nShahid Sohail Zafar & the SBraille Team`,
     ].join('\n');
     const bodyHtml = buildExecutiveHtmlEmail(
       subject,
       bodyText,
       resetCode,
-      `Password Reset for @${matchedUser.username || matchedUser.email}`
+      `Password reset for @${matchedUser.username || matchedUser.email}`,
+      '6-Digit Password Reset Code'
     );
 
     const deliveryResult = await deliverEmailThroughConfiguredProviders({
@@ -4076,7 +4092,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/user/reset-password', (req, res) => {
+  app.post('/api/user/reset-password', async (req, res) => {
     const rawIdentifier =
       typeof req.body?.emailOrUsername === 'string'
         ? req.body.emailOrUsername.trim().slice(0, 140)
@@ -4174,6 +4190,41 @@ async function startServer() {
     }
 
     persistUsersStore();
+
+    // Send a calm security confirmation email so the user knows their password changed
+    try {
+      const adminEmail = adminSystemConfig.alertRecipientEmail || 'rjssz@live.com';
+      const nowPkt = formatPktTimestampForEmail(new Date().toISOString());
+      const changedSubject = `Your SBraille password was changed`;
+      const changedText = [
+        `Hi ${matchedUser.fullName},`,
+        `Assalam-o-Alaikum,`,
+        ``,
+        `This is a quick note to let you know that the password for your SBraille account (@${matchedUser.username || matchedUser.email}) was successfully reset on ${nowPkt}.`,
+        ``,
+        `For your security, any older signed-in sessions were signed out. You can now sign in right away with your new password.`,
+        ``,
+        `If you did not make this change, please contact us immediately on WhatsApp (+92 300 5155202) or reply to this email.`,
+        ``,
+        `Warm regards,\nShahid Sohail Zafar & the SBraille Team`,
+      ].join('\n');
+      const changedHtml = buildExecutiveHtmlEmail(changedSubject, changedText);
+      await deliverEmailThroughConfiguredProviders({
+        recipients: [matchedUser.email],
+        adminEmail,
+        userEmail: matchedUser.email,
+        userFullName: matchedUser.fullName,
+        userWhatsapp: matchedUser.fullWhatsapp,
+        planName: 'Password Updated',
+        subject: changedSubject,
+        bodyText: changedText,
+        bodyHtml: changedHtml,
+        eventType: 'email-verification',
+      });
+    } catch {
+      // Never block a completed password reset if notification delivery is unavailable
+    }
+
     appendAdminAudit(
       matchedUser.username || matchedUser.email,
       'User Reset Password via Email Code',
@@ -4413,34 +4464,30 @@ async function startServer() {
     persistUsersStore();
 
     const adminEmail = adminSystemConfig.alertRecipientEmail || 'rjssz@live.com';
-    const subject = `SBraille Plan Request Received${
+    const subject = `We received your SBraille plan request${
       requestedPlanLabel ? ` — ${requestedPlanLabel}` : ''
-    } (@${user.username})`;
+    }`;
     const bodyText = [
-      `Dear ${user.fullName},`,
-      `Assalam-o-Alaikum and thank you for choosing SBraille!`,
+      `Hi ${user.fullName},`,
+      `Assalam-o-Alaikum, and thank you for reaching out about SBraille!`,
       ``,
-      `The SBraille Team has received your plan request. Here is a summary of the details you shared:`,
+      `We have received your plan request and noted your details:`,
       ``,
       `• Username: @${user.username}`,
-      `• Full Name: ${user.fullName}`,
-      `• E-Mail Address: ${user.email}`,
-      `• WhatsApp Number: ${user.fullWhatsapp}`,
-      requestedPlanLabel ? `• Selected Plan / Service: ${requestedPlanLabel}` : null,
-      requestedSeats > 1 ? `• Requested Seats: ${requestedSeats} (extra seats at 50% off)` : null,
-      `• License Category: ${user.accountType || 'Individual / Personal'}`,
-      user.organizationName ? `• Organization / Institute: ${user.organizationName}` : null,
-      upgradeMessage ? `• Your Note: "${upgradeMessage}"` : null,
-      `• Current Active Edition: ${getProfilePlanDisplayName(user.profileId)}`,
-      `• Submitted On (PKT): ${formatPktTimestampForEmail(nowIso)}`,
+      requestedPlanLabel ? `• Selected plan: ${requestedPlanLabel}` : null,
+      requestedSeats > 1 ? `• Seats requested: ${requestedSeats} (extra seats at 50% off)` : null,
+      `• Category: ${user.accountType || 'Individual / Personal'}`,
+      user.organizationName ? `• Organization: ${user.organizationName}` : null,
+      upgradeMessage ? `• Your note: "${upgradeMessage}"` : null,
+      `• Current edition: ${getProfilePlanDisplayName(user.profileId)}`,
+      `• Submitted on (PKT): ${formatPktTimestampForEmail(nowIso)}`,
       ``,
-      `How Your Pro Plan Is Activated (4 Simple Steps):`,
-      `1. Send a WhatsApp message to +92 300 5155202 with your SBraille username (@${user.username}) and the Pro Plan you would like to purchase.`,
-      `2. Our SBraille Team will reply with the official payment account details.`,
-      `3. Complete your payment and share the payment receipt on WhatsApp.`,
-      `4. Once confirmed, your Pro Plan will be approved and activated on your account by the SBraille Team.`,
+      `Next steps to activate your plan:`,
+      `1. Message us on WhatsApp (+92 300 5155202) with your username (@${user.username}) and chosen plan.`,
+      `2. We will share payment details right away.`,
+      `3. Send back your payment receipt, and we will activate your plan promptly.`,
       ``,
-      `Warm regards,\nShahid Sohail Zafar & the SBraille Team\nSBraille v1.0 · sbraille.ai.studio\nE-Mail: rjssz@live.com · WhatsApp: +92 300 5155202`,
+      `Warm regards,\nShahid Sohail Zafar & the SBraille Team`,
     ]
       .filter((line): line is string => line !== null)
       .join('\n');
@@ -4449,7 +4496,8 @@ async function startServer() {
       subject,
       bodyText,
       `@${user.username}`,
-      'Pro Upgrade / 1-Day Trial Application Received'
+      requestedPlanLabel || 'Plan Request Received',
+      'Your SBraille Username'
     );
     const recipients = Array.from(new Set([adminEmail, user.email].filter(Boolean)));
 
@@ -6107,7 +6155,7 @@ async function startServer() {
             pass: nextSettings.smtpPass.replace(/\s+/g, ''),
           },
           tls: {
-            rejectUnauthorized: false,
+            rejectUnauthorized: true,
           },
         });
         await transporter.verify();
@@ -6153,26 +6201,30 @@ async function startServer() {
     const recipients = Array.from(new Set([targetRecipient, adminEmail].filter(Boolean)));
     const nowIso = new Date().toISOString();
     const providerStatus = getEmailProviderConfigStatus();
-    const subject = `SBraille v1.0 Email System Verification — Delivered at ${formatPktTimestampForEmail(nowIso)}`;
+    const subject = `SBraille email check — ${formatPktTimestampForEmail(nowIso)}`;
 
     const bodyText = [
-      `Dear Shahid Sohail Zafar,`,
-      `Assalam-o-Alaikum!`,
+      `Hi Shahid,`,
+      `Assalam-o-Alaikum,`,
       ``,
-      `Your SBraille v1.0 email system test succeeded. Below is the live configuration summary for your Admin Control Panel (/controls):`,
+      `Your SBraille email delivery check ran successfully. Here is the current status:`,
       ``,
-      `• Active Delivery Engine: ${providerStatus.activeProviderLabel}`,
-      `• Primary Admin Recipient: ${adminEmail}`,
-      `• Test Recipient(s): ${recipients.join(' & ')}`,
-      `• Subscription & Welcome Gate: ${adminSystemConfig.requireWelcomeScreenGate ? 'ON (Welcome Screen & Licensing Active)' : 'OFF (Direct Account-Free Layout)'}`,
-      `• Server Timestamp (PKT): ${formatPktTimestampForEmail(nowIso)}`,
+      `• Active provider: ${providerStatus.activeProviderLabel}`,
+      `• Admin recipient: ${adminEmail}`,
+      `• Sent to: ${recipients.join(' & ')}`,
+      `• Time (PKT): ${formatPktTimestampForEmail(nowIso)}`,
       ``,
-      `All sign-up verification codes, welcome messages, Pro plan requests, license approvals, and timed trial notifications are ready to send.`,
+      `Sign-up codes, welcome messages, password resets, upgrade requests, and plan updates are ready to go.`,
       ``,
       `Warm regards,\nSBraille Team`,
     ].join('\n');
 
-    const bodyHtml = buildExecutiveHtmlEmail(subject, bodyText, 'sbraille', 'Email System Verification');
+    const bodyHtml = buildExecutiveHtmlEmail(
+      subject,
+      bodyText,
+      undefined,
+      'Email Delivery Check'
+    );
 
     const deliveryResult = await deliverEmailThroughConfiguredProviders({
       recipients,

@@ -1632,7 +1632,7 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                 rel="noopener noreferrer"
                 className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-left text-sm font-semibold text-sky-300 min-h-[44px] inline-flex items-center justify-between"
               >
-                <span>sbraille.github.io</span>
+                <span>Official Website</span>
                 <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
               </a>
               {onReplayWelcomeSpeech && (
@@ -2872,7 +2872,7 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                         rel="noopener noreferrer"
                         className="px-2 py-2 text-xs sm:text-sm font-bold text-sky-300 hover:text-sky-200 underline inline-flex items-center gap-1 min-h-[44px]"
                       >
-                        <span>Visit sbraille.github.io</span>
+                        <span>Visit Official Website</span>
                         <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       </a>
                     </div>
@@ -3958,7 +3958,7 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                 rel="noopener noreferrer"
                 className="hover:text-amber-300 underline"
               >
-                sbraille.github.io
+                Official Website
               </a>
               <button
                 type="button"
@@ -3973,7 +3973,7 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                 rel="noopener noreferrer"
                 className="hover:text-amber-300 underline"
               >
-                GitHub Downloads
+                Download Center
               </a>
               <a
                 href={SBRAILLE_RELEASES_LATEST_URL}
@@ -3981,7 +3981,7 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                 rel="noopener noreferrer"
                 className="hover:text-amber-300 underline"
               >
-                Releases
+                Release Archive
               </a>
               {onOpenUserGuide && (
                 <button

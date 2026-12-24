@@ -256,7 +256,7 @@ export function useLatestReleaseInfo(isOnline: boolean): {
       : cachedReleaseInfo || FALLBACK_RELEASE_INFO;
 
     if (next.source === 'fallback') {
-      setError('Could not reach GitHub right now. Showing last recorded build info.');
+      setError('Could not reach the release server right now. Showing last recorded build info.');
     } else {
       cachedReleaseInfo = next;
     }
