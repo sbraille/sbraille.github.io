@@ -1,9 +1,25 @@
 {
   "version": "1.0",
   "tag": "v1.0.0",
-  "builtAtIso": "2026-12-24T11:53:04.236Z",
-  "builtAtDisplayPkt": "24 Dec 2026, 04:53 pm PKT",
-  "builtAtDisplayUtc": "24 Dec 2026, 11:53 UTC",
+  "builtAtIso": "2026-12-24T22:28:25.582Z",
+  "builtAtDisplayPkt": "25 Dec 2026, 03:28 am PKT",
+  "builtAtDisplayUtc": "24 Dec 2026, 22:28 UTC",
   "releaseUrl": "https://github.com/sbraille/sbraille.github.io/releases/latest",
-  "assets": {}
+  "assets": {
+    "SBraille-1.0.0-Android.apk": {
+      "size": "14.4 MB",
+      "sizeBytes": 15115650,
+      "updatedAt": "2026-12-24T22:28:25.582Z"
+    },
+    "SBraille-1.0.0-Linux.AppImage": {
+      "size": "117.3 MB",
+      "sizeBytes": 123022487,
+      "updatedAt": "2026-12-24T22:28:25.582Z"
+    },
+    "SBraille-1.0.0-Linux.deb": {
+      "size": "83.3 MB",
+      "sizeBytes": 87307784,
+      "updatedAt": "2026-12-24T22:28:25.582Z"
+    }
+  }
 }
