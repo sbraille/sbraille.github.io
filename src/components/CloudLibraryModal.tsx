@@ -3,7 +3,6 @@ import {
   Cloud,
   CloudUpload,
   FolderOpen,
-  LogIn,
   LogOut,
   Search,
   Trash2,
@@ -17,8 +16,12 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import { CloudBrailleDocumentRecord } from '../utils/cloudLibraryService';
+import {
+  CloudBrailleDocumentRecord,
+  ensureCloudUserProfile,
+} from '../utils/cloudLibraryService';
 import { getTableMetaById } from '../utils/liblouisTables';
+import { FirebaseAuthPanel } from './FirebaseAuthPanel';
 
 interface CloudLibraryModalProps {
   isOpen: boolean;
@@ -34,7 +37,7 @@ interface CloudLibraryModalProps {
   hasActiveDocument: boolean;
   autoCloudSync: boolean;
   onToggleAutoCloudSync: (enabled: boolean) => void;
-  onSignInGoogle: () => Promise<void>;
+  onSignInGoogle?: () => Promise<void>;
   onSignOutGoogle: () => Promise<void>;
   onSaveCurrentToCloud: (asNewCopy?: boolean) => Promise<void>;
   onOpenCloudDocument: (doc: CloudBrailleDocumentRecord) => Promise<void>;
@@ -82,7 +85,6 @@ export const CloudLibraryModal: React.FC<CloudLibraryModalProps> = ({
   onDeleteCloudDocument,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [authBusy, setAuthBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -125,18 +127,12 @@ export const CloudLibraryModal: React.FC<CloudLibraryModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleGoogleLogin = async () => {
-    setAuthBusy(true);
+  const handleCloudAuthenticated = async (user: User) => {
     setLocalError(null);
     try {
-      await onSignInGoogle();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to sign in right now.';
-      if (!msg.includes('popup-closed-by-user')) {
-        setLocalError(msg);
-      }
-    } finally {
-      setAuthBusy(false);
+      await ensureCloudUserProfile(user);
+    } catch {
+      // Non-blocking: App auth listener also ensures profile sync
     }
   };
 
@@ -211,31 +207,27 @@ export const CloudLibraryModal: React.FC<CloudLibraryModalProps> = ({
               Checking your cloud sync session...
             </div>
           ) : !cloudUser ? (
-            <div className="bg-slate-950 border border-slate-800 rounded-2xl p-6 sm:p-8 text-center space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-400/50 flex items-center justify-center mx-auto">
-                <Cloud className="w-6 h-6 text-sky-400" aria-hidden="true" />
-              </div>
-              <div className="space-y-1.5 max-w-md mx-auto">
+            <div className="bg-slate-950 border border-slate-800 rounded-2xl p-6 sm:p-8 space-y-5 max-w-lg mx-auto">
+              <div className="text-center space-y-2">
+                <div className="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-400/50 flex items-center justify-center mx-auto">
+                  <Cloud className="w-6 h-6 text-sky-400" aria-hidden="true" />
+                </div>
                 <h3 className="text-lg font-extrabold text-white">
                   Sign in to Sync Your Braille Library Across Devices
                 </h3>
                 <p className="text-sm text-slate-300 leading-relaxed">
-                  Connect your Google account to save books and drafts safely in the cloud. Every document automatically remembers your exact line, page, and bookmarks whenever you switch devices.
+                  Use Google, Email &amp; Password, or a one-click Passwordless Email Link to save books, resume
+                  positions, and bookmarks permanently across all your devices.
                 </p>
               </div>
-              <div className="pt-1 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    void handleGoogleLogin();
-                  }}
-                  disabled={authBusy}
-                  className="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-extrabold text-sm flex items-center gap-2 min-h-[48px] cursor-pointer"
-                >
-                  <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{authBusy ? 'Signing in...' : 'Sign in with Google for Cloud Sync'}</span>
-                </button>
-              </div>
+              <FirebaseAuthPanel
+                compact
+                requireVerifiedEmail
+                onAuthenticated={handleCloudAuthenticated}
+                onError={(msg) => setLocalError(msg)}
+                onStatus={() => setLocalError(null)}
+                googleButtonId="sbraille-cloud-google-signin-btn"
+              />
             </div>
           ) : (
             <>

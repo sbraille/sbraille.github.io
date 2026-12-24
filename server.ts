@@ -12,8 +12,17 @@ import { promisify } from 'util';
 import nodemailer from 'nodemailer';
 import { GoogleGenAI } from '@google/genai';
 import ffmpegStatic from 'ffmpeg-static';
+import { initializeApp as initFirebaseAdminApp, getApps as getFirebaseAdminApps, getApp as getFirebaseAdminApp } from 'firebase-admin/app';
+import { getAuth as getFirebaseAdminAuth } from 'firebase-admin/auth';
+import firebaseAppletConfig from './firebase-applet-config.json' with { type: 'json' };
 import { SBRAILLE_TOUR_SLIDES, getTourSlideById, type TourLanguage } from './src/data/sbrailleTourData.ts';
 import { getBusinessShowcaseSceneById } from './src/data/businessShowcaseData.ts';
+
+const firebaseAdminApp =
+  getFirebaseAdminApps().length > 0
+    ? getFirebaseAdminApp()
+    : initFirebaseAdminApp({ projectId: firebaseAppletConfig.projectId });
+const firebaseAdminAuth = getFirebaseAdminAuth(firebaseAdminApp);
 import {
   DEFAULT_ADMIN_SYSTEM_CONFIG,
   DEFAULT_ADMIN_EMAIL_SETTINGS,
@@ -3910,7 +3919,10 @@ async function startServer() {
 
     const providerStatus = getEmailProviderConfigStatus();
     const isExternalProviderLive =
-      providerStatus.smtpConfigured || providerStatus.resendConfigured || providerStatus.webhookConfigured;
+      providerStatus.brevoConfigured ||
+      providerStatus.smtpConfigured ||
+      providerStatus.resendConfigured ||
+      providerStatus.webhookConfigured;
 
     res.json({
       ok: true,
@@ -4089,7 +4101,10 @@ async function startServer() {
 
     const providerStatus = getEmailProviderConfigStatus();
     const isExternalProviderLive =
-      providerStatus.smtpConfigured || providerStatus.resendConfigured || providerStatus.webhookConfigured;
+      providerStatus.brevoConfigured ||
+      providerStatus.smtpConfigured ||
+      providerStatus.resendConfigured ||
+      providerStatus.webhookConfigured;
 
     res.json({
       ok: true,
@@ -4136,7 +4151,10 @@ async function startServer() {
 
     const providerStatus = getEmailProviderConfigStatus();
     const isExternalProviderLive =
-      providerStatus.smtpConfigured || providerStatus.resendConfigured || providerStatus.webhookConfigured;
+      providerStatus.brevoConfigured ||
+      providerStatus.smtpConfigured ||
+      providerStatus.resendConfigured ||
+      providerStatus.webhookConfigured;
 
     // Generic response prevents account enumeration
     const genericMsg =
@@ -4440,7 +4458,10 @@ async function startServer() {
       }
       const providerStatus = getEmailProviderConfigStatus();
       const isExternalProviderLive =
-        providerStatus.smtpConfigured || providerStatus.resendConfigured || providerStatus.webhookConfigured;
+        providerStatus.brevoConfigured ||
+        providerStatus.smtpConfigured ||
+        providerStatus.resendConfigured ||
+        providerStatus.webhookConfigured;
 
       res.status(403).json({
         requiresEmailConfirmation: true,
@@ -4462,6 +4483,166 @@ async function startServer() {
       matchedUser.username || matchedUser.email,
       'User Signed In with Username & Password',
       `${matchedUser.fullName} (@${matchedUser.username}) signed in from IP ${deviceInfo.ipAddress} (${deviceInfo.platformOs} / ${deviceInfo.browserName}).`,
+      'success'
+    );
+
+    const adminSession = matchedUser.isMasterAccount
+      ? createAdminSessionToken(matchedUser.username || OWNER_DEFAULT_USERNAME)
+      : null;
+
+    res.json({
+      ok: true,
+      user: sanitizeUserForClient(matchedUser),
+      userToken: matchedUser.userToken,
+      ...issueSignedLicensePass(matchedUser),
+      ...(adminSession
+        ? {
+            adminToken: adminSession.token,
+            adminUsername: matchedUser.username || OWNER_DEFAULT_USERNAME,
+            adminExpiresAt: adminSession.expiresAt,
+          }
+        : {}),
+    });
+  });
+
+  /**
+   * Permanent Firebase Auth Sign-In (Google, Email/Password, and Passwordless Email Link).
+   * Verifies Firebase ID token cryptographically (zero IAM required) and syncs with Firestore Cloud Library.
+   */
+  app.post('/api/user/firebase-login', async (req, res) => {
+    const authHeader = req.headers.authorization;
+    const headerToken =
+      typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
+        ? authHeader.slice(7).trim()
+        : '';
+    const idToken = headerToken || (typeof req.body?.idToken === 'string' ? req.body.idToken.trim() : '');
+
+    if (!idToken) {
+      res.status(401).json({ error: 'Missing sign-in token. Please try signing in again.' });
+      return;
+    }
+
+    let decoded;
+    try {
+      decoded = await firebaseAdminAuth.verifyIdToken(idToken);
+    } catch {
+      res.status(401).json({ error: 'Your sign-in session could not be verified or has expired. Please try again.' });
+      return;
+    }
+
+    const verifiedEmail = typeof decoded.email === 'string' ? decoded.email.trim().toLowerCase() : '';
+    if (!verifiedEmail || decoded.email_verified !== true) {
+      res.status(403).json({
+        requiresEmailVerification: true,
+        error: 'Please verify your email address using the link sent to your inbox before signing in.',
+      });
+      return;
+    }
+
+    const signInProviderRaw = String(decoded.firebase?.sign_in_provider || 'firebase');
+    const providerLabel =
+      signInProviderRaw === 'google.com'
+        ? 'Google'
+        : signInProviderRaw === 'password'
+        ? 'Email & Password'
+        : signInProviderRaw === 'emailLink'
+        ? 'Passwordless Email Link'
+        : 'Firebase Cloud Account';
+
+    const nowIso = new Date().toISOString();
+    const deviceInfo = parseDeviceAndIpInfo(req, req.body?.deviceInfo);
+    const displayName =
+      (typeof decoded.name === 'string' && decoded.name.trim()) ||
+      verifiedEmail.split('@')[0] ||
+      'SBraille User';
+
+    let matchedUser = registeredUsers.find(
+      (u) => u.email.toLowerCase() === verifiedEmail
+    );
+
+    if (!matchedUser) {
+      const trialTemplate =
+        adminSystemConfig.profileTemplates['personal-trial'] ||
+        DEFAULT_USER_PROFILE_TEMPLATES['personal-trial'];
+      const baseUsername = normalizeUsername(verifiedEmail.split('@')[0] || displayName || 'user') || 'user';
+      let uniqueUsername = baseUsername;
+      if (isUsernameTaken(uniqueUsername, undefined, registeredUsers)) {
+        const suggested = suggestAvailableUsernames(uniqueUsername, undefined, registeredUsers)[0];
+        uniqueUsername = suggested || `${baseUsername}_${Date.now().toString().slice(-4)}`;
+      }
+      const randomSalt = crypto.randomBytes(16).toString('hex');
+      const randomSecretHash = scryptHashPassword(crypto.randomBytes(32).toString('hex'), randomSalt);
+
+      matchedUser = {
+        id: `usr-fb-${decoded.uid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)}`,
+        userToken: generateSecureUserToken(),
+        username: uniqueUsername,
+        passwordSalt: randomSalt,
+        passwordHash: randomSecretHash,
+        emailVerified: true,
+        fullName: displayName.slice(0, 120),
+        countryCode: '+92',
+        whatsappNumber: '',
+        fullWhatsapp: '',
+        email: verifiedEmail,
+        accountType: 'Individual / Personal',
+        organizationName: '',
+        cityCountry: '',
+        messageForShahid: '',
+        requestType: 'try-before-buy',
+        status: 'active',
+        profileId: 'personal-trial',
+        proUpgradeStatus: 'none',
+        proUpgradeRequestedAt: null,
+        proUpgradeMessage: '',
+        durationValue: trialTemplate.defaultDurationValue,
+        durationUnit: 'unlimited',
+        accessGrantedAt: nowIso,
+        accessExpiresAt: null,
+        bannedUntil: null,
+        banReason: '',
+        features: { ...trialTemplate.features },
+        limits: { ...trialTemplate.limits },
+        createdAt: nowIso,
+        lastActiveAt: nowIso,
+        totalActiveSeconds: 0,
+        sessionCount: 1,
+        exportsTodayCount: 0,
+        embossPagesTodayCount: 0,
+        lastQuotaDate: getCurrentPktDateString(),
+        deviceInfo,
+        adminNotes: `Signed in via verified ${providerLabel} (permanent Firebase Cloud account).`,
+        accessCode: generateEasyAccessCode(uniqueUsername),
+      };
+      registeredUsers.unshift(matchedUser);
+    } else {
+      matchedUser.emailVerified = true;
+      matchedUser.lastActiveAt = nowIso;
+      matchedUser.sessionCount = (matchedUser.sessionCount || 1) + 1;
+      matchedUser.deviceInfo = deviceInfo;
+      if (!matchedUser.userToken || matchedUser.userToken.length < 20) {
+        matchedUser.userToken = generateSecureUserToken();
+      }
+      if (!matchedUser.fullName && displayName) {
+        matchedUser.fullName = displayName.slice(0, 120);
+      }
+    }
+
+    refreshUserComputedStatus(matchedUser);
+
+    if (matchedUser.status === 'banned') {
+      res.status(403).json({
+        error: `Your account is temporarily suspended until ${matchedUser.bannedUntil}. ${matchedUser.banReason || ''}`,
+      });
+      return;
+    }
+
+    persistUsersStore();
+
+    appendAdminAudit(
+      matchedUser.username || verifiedEmail,
+      `User Signed In with ${providerLabel}`,
+      `${matchedUser.fullName} (${verifiedEmail}) signed in via verified ${providerLabel} from IP ${deviceInfo.ipAddress}.`,
       'success'
     );
 

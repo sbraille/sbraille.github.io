@@ -100,14 +100,15 @@
               </div>
             </div>
 
-            <!-- Integrated Live Sign In / Sign Up Panel -->
+            <!-- Unified Permanent SBraille Account Card -->
             <section class="auth-card" id="account" aria-labelledby="auth-card-heading">
-              <h2 id="auth-card-heading" class="auth-card-title">Sign In or Create Free Account</h2>
-              <p class="auth-card-sub">Connects to your live SBraille cloud account. Goes online once daily to verify — automatically when Automatic Sign-In is turned on.</p>
+              <h2 id="auth-card-heading" class="auth-card-title">Sign in or create account</h2>
+              <p class="auth-card-sub">One permanent account works across sbraille.github.io, sbraille.ai.studio, Windows, Linux, and Android.</p>
 
               <div id="auth-signed-in-view" class="auth-signed-in" hidden>
                 <p class="auth-status auth-status-ok" id="auth-welcome-user" role="status" aria-live="polite"></p>
                 <p class="auth-plan-meta" id="auth-user-meta"></p>
+                <p class="auth-hint">Your account stays remembered automatically on this device.</p>
                 <div class="auth-btn-row">
                   <a class="btn btn-primary" href="https://sbraille.ai.studio/" rel="noopener noreferrer">Open SBraille Workspace</a>
                   <button type="button" class="btn btn-secondary" id="auth-signout-btn">Sign Out</button>
@@ -115,100 +116,113 @@
               </div>
 
               <div id="auth-forms-view">
-                <div class="tablist auth-tablist" id="auth-tabs" role="tablist" aria-label="Account access mode">
-                  <button type="button" class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-signin" data-auth="signin">Sign In</button>
-                  <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-signup" tabindex="-1" data-auth="signup">Sign Up (Free)</button>
+                <p class="auth-status" id="auth-feedback" role="status" aria-live="polite"></p>
+
+                <div id="auth-primary-controls">
+                  <button type="button" class="btn-google" id="google-signin-btn">
+                    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+                      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+                      <path fill="#FBBC05" d="M5.27 14.29A7.18 7.18 0 0 1 4.9 12c0-.79.14-1.57.37-2.29V6.62H1.29A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.98-3.09z"/>
+                      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+                    </svg>
+                    <span>Continue with Google</span>
+                  </button>
+
+                  <div class="auth-divider" aria-hidden="true"><span>or use your email</span></div>
+
+                  <div class="tablist auth-tablist auth-tablist-3" id="auth-tabs" role="tablist" aria-label="Email account options">
+                    <button type="button" class="tab-btn" id="tab-signin" role="tab" aria-selected="true" aria-controls="panel-signin" data-auth="signin">Sign In</button>
+                    <button type="button" class="tab-btn" id="tab-signup" role="tab" aria-selected="false" aria-controls="panel-signup" tabindex="-1" data-auth="signup">Create Account</button>
+                    <button type="button" class="tab-btn" id="tab-email-link" role="tab" aria-selected="false" aria-controls="panel-email-link" tabindex="-1" data-auth="email-link">Email Link</button>
+                  </div>
                 </div>
 
-                <form id="panel-signin" class="auth-form" role="tabpanel" novalidate>
-                  <label class="auth-field">
-                    <span>Username or E-Mail</span>
-                    <input type="text" id="signin-identifier" autocomplete="username" placeholder="username or email" required />
+                <form id="panel-signin" class="auth-form" role="tabpanel" aria-labelledby="tab-signin" novalidate>
+                  <label class="auth-field" for="signin-email">
+                    <span>Email Address</span>
+                    <input type="email" id="signin-email" autocomplete="email" placeholder="name@example.com" required />
                   </label>
-                  <label class="auth-field">
-                    <span>Password</span>
-                    <input type="password" id="signin-password" autocomplete="current-password" placeholder="Enter your password" required />
-                  </label>
-                  <label class="auth-check">
-                    <input type="checkbox" id="signin-auto" checked />
-                    <span>Sign in automatically every day</span>
-                  </label>
+                  <div class="auth-field">
+                    <div class="auth-label-row">
+                      <label for="signin-password">Password</label>
+                      <button type="button" class="auth-text-btn" id="forgot-password-btn">Forgot password?</button>
+                    </div>
+                    <div class="auth-pw-wrap">
+                      <input type="password" id="signin-password" autocomplete="current-password" placeholder="Enter your password" required />
+                      <button type="button" class="auth-pw-toggle" data-toggle-password="signin-password" aria-pressed="false" aria-label="Show password">Show</button>
+                    </div>
+                  </div>
                   <button type="submit" class="btn btn-primary auth-submit" id="signin-submit-btn">Sign In</button>
                 </form>
 
-                <form id="panel-signup" class="auth-form" role="tabpanel" hidden novalidate>
-                  <label class="auth-field">
+                <form id="panel-signup" class="auth-form" role="tabpanel" aria-labelledby="tab-signup" hidden novalidate>
+                  <label class="auth-field" for="signup-name">
                     <span>Full Name</span>
                     <input type="text" id="signup-name" autocomplete="name" placeholder="Your full name" required />
                   </label>
-                  <div class="auth-field">
-                    <label for="signup-username">Username</label>
-                    <div class="auth-inline">
-                      <input type="text" id="signup-username" autocomplete="username" placeholder="choose_username" required />
-                      <button type="button" class="btn btn-secondary auth-check-btn" id="check-username-btn">Check</button>
-                    </div>
-                    <span class="auth-hint" id="username-check-msg" role="status" aria-live="polite"></span>
-                  </div>
-                  <label class="auth-field">
-                    <span>E-Mail ID</span>
-                    <input type="email" id="signup-email" autocomplete="email" placeholder="you@example.com" required />
-                  </label>
-                  <div class="auth-two-col">
-                    <label class="auth-field">
-                      <span>Code</span>
-                      <select id="signup-country-code" aria-label="Country calling code">
-                        <option value="+92" selected>PK +92</option>
-                        <option value="+1">US/CA +1</option>
-                        <option value="+44">UK +44</option>
-                        <option value="+971">UAE +971</option>
-                        <option value="+966">SA +966</option>
-                        <option value="+91">IN +91</option>
-                        <option value="+61">AU +61</option>
-                      </select>
-                    </label>
-                    <label class="auth-field">
-                      <span>WhatsApp Number</span>
-                      <input type="tel" id="signup-whatsapp" autocomplete="tel-national" placeholder="3001234567" required />
-                    </label>
-                  </div>
-                  <div class="auth-two-col">
-                    <label class="auth-field">
-                      <span>Password</span>
-                      <input type="password" id="signup-password" autocomplete="new-password" placeholder="Min 6 chars" required />
-                    </label>
-                    <label class="auth-field">
-                      <span>Retype Password</span>
-                      <input type="password" id="signup-confirm" autocomplete="new-password" placeholder="Repeat password" required />
-                    </label>
-                  </div>
-                  <label class="auth-field">
-                    <span>Message for Shahid (Optional)</span>
-                    <input type="text" id="signup-message" placeholder="How will you use SBraille?" />
+                  <label class="auth-field" for="signup-email">
+                    <span>Email Address</span>
+                    <input type="email" id="signup-email" autocomplete="email" placeholder="name@example.com" required />
                   </label>
                   <div class="auth-field">
-                    <label for="signup-captcha-answer" id="signup-captcha-label">Math Challenge: loading…</label>
-                    <div class="auth-inline">
-                      <input type="text" inputmode="numeric" id="signup-captcha-answer" placeholder="Answer" required />
-                      <button type="button" class="btn btn-secondary auth-check-btn" id="refresh-captcha-btn">New</button>
+                    <label for="signup-password">Password</label>
+                    <div class="auth-pw-wrap">
+                      <input type="password" id="signup-password" autocomplete="new-password" minlength="6" placeholder="At least 6 characters" aria-describedby="pw-rules-list" required />
+                      <button type="button" class="auth-pw-toggle" data-toggle-password="signup-password,signup-confirm" aria-pressed="false" aria-label="Show passwords">Show</button>
                     </div>
                   </div>
+                  <label class="auth-field" for="signup-confirm">
+                    <span>Confirm Password</span>
+                    <input type="password" id="signup-confirm" autocomplete="new-password" minlength="6" placeholder="Re-enter your password" aria-describedby="pw-rules-list" required />
+                  </label>
+                  <ul class="auth-pw-rules" id="pw-rules-list" aria-live="polite">
+                    <li id="pw-rule-length">6 or more characters</li>
+                    <li id="pw-rule-match">Passwords match</li>
+                  </ul>
                   <button type="submit" class="btn btn-primary auth-submit" id="signup-submit-btn">Create Free Account</button>
                 </form>
 
-                <form id="panel-verify" class="auth-form" hidden novalidate>
-                  <p class="auth-hint" id="verify-intro">Enter the 6-digit confirmation code sent to your email address.</p>
-                  <p class="auth-preview-code" id="verify-code-preview" hidden></p>
-                  <label class="auth-field">
-                    <span>6-Digit Confirmation Code</span>
-                    <input type="text" inputmode="numeric" id="verify-code-input" maxlength="6" placeholder="000000" required />
+                <form id="panel-email-link" class="auth-form" role="tabpanel" aria-labelledby="tab-email-link" hidden novalidate>
+                  <p class="auth-hint">Sign in with no password. Enter your email and we will send a one-tap link straight to your inbox.</p>
+                  <label class="auth-field" for="link-email">
+                    <span>Email Address</span>
+                    <input type="email" id="link-email" autocomplete="email" placeholder="name@example.com" required />
                   </label>
-                  <div class="auth-btn-row">
-                    <button type="submit" class="btn btn-primary" id="verify-submit-btn">Confirm &amp; Activate</button>
-                    <button type="button" class="btn btn-secondary" id="verify-resend-btn">Resend Code</button>
-                  </div>
+                  <button type="submit" class="btn btn-primary auth-submit" id="link-submit-btn">Send Sign-In Link</button>
                 </form>
 
-                <p class="auth-status" id="auth-feedback" role="status" aria-live="polite"></p>
+                <form id="panel-reset" class="auth-form" hidden novalidate>
+                  <p class="auth-hint">Enter your account email and we will send a secure link to reset your password.</p>
+                  <label class="auth-field" for="reset-email">
+                    <span>Email Address</span>
+                    <input type="email" id="reset-email" autocomplete="email" placeholder="name@example.com" required />
+                  </label>
+                  <button type="submit" class="btn btn-primary auth-submit" id="reset-submit-btn">Send Reset Link</button>
+                  <button type="button" class="auth-text-btn auth-back-btn" data-back-to-signin>Back to Sign In</button>
+                </form>
+
+                <div id="panel-verify" class="auth-form auth-step-panel" hidden>
+                  <h3 id="verify-heading" tabindex="-1" class="auth-step-title">Verify your email address</h3>
+                  <p class="auth-hint">Open the verification link sent to <strong id="verify-target-email">your email</strong> (check Spam or Junk if you do not see it), then press the button below.</p>
+                  <button type="button" class="btn btn-primary auth-submit" id="verify-check-btn">I Verified — Continue</button>
+                  <div class="auth-link-row">
+                    <button type="button" class="auth-text-btn" id="verify-resend-btn">Resend email</button>
+                    <button type="button" class="auth-text-btn" data-back-to-signin>Back to Sign In</button>
+                  </div>
+                </div>
+
+                <form id="panel-complete-link" class="auth-form auth-step-panel" hidden novalidate>
+                  <h3 class="auth-step-title">Confirm your email address</h3>
+                  <p class="auth-hint">Type the email address where you received the sign-in link to finish signing in safely.</p>
+                  <label class="auth-field" for="complete-link-email">
+                    <span>Email Address</span>
+                    <input type="email" id="complete-link-email" autocomplete="email" placeholder="name@example.com" required />
+                  </label>
+                  <button type="submit" class="btn btn-primary auth-submit" id="complete-link-btn">Complete Sign-In</button>
+                </form>
+
+                <p class="auth-note-line">Stays remembered automatically across sessions and synced with Cloud Library.</p>
               </div>
             </section>
           </div>
@@ -299,7 +313,7 @@
         <div class="footer-meta-stack">
           <p class="footer-copyright">© <span id="footer-year">2026</span> SBraille</p>
           <div class="footer-update-row">
-            <span class="tabular">Last updated: <strong id="footer-last-updated" data-updated="2026-12-23T17:05:00Z">23 Dec 2026, 10:05 PM PKT</strong></span>
+            <span class="tabular">Last updated: <strong id="footer-last-updated" data-updated="2026-12-24T10:50:00Z">24 Dec 2026, 03:50 PM PKT</strong></span>
             <button type="button" class="footer-update-btn" id="footer-check-updates-btn">Check for Updates</button>
             <span id="footer-update-status" class="footer-update-status" role="status" aria-live="polite"></span>
           </div>
@@ -318,5 +332,6 @@
     </footer>
 
     <script src="app.js"></script>
+    <script type="module" src="firebase-auth.js"></script>
   </body>
 </html>

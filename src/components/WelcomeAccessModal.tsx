@@ -16,7 +16,6 @@ import {
   VolumeX,
   Play,
   Square,
-  Globe,
   Printer,
   BookOpen,
   Keyboard,
@@ -67,7 +66,16 @@ import {
   claimOneDayWhatsappTrial,
   getOneDayTrialStatus,
 } from '../utils/oneDayTrial';
+import type { User as FirebaseAuthUser } from 'firebase/auth';
 import { storeSignedLicensePass } from '../utils/licensePass';
+import {
+  changeFirebaseUserPassword,
+  friendlyFirebaseAuthError,
+  isCurrentUserPasswordProvider,
+  isIncomingEmailLinkSignIn,
+} from '../firebase';
+import { exchangeFirebaseUserForSBrailleSession } from '../utils/authBridge';
+import { FirebaseAuthPanel } from './FirebaseAuthPanel';
 
 export type SignedInAccountTab =
   | 'overview'
@@ -208,7 +216,16 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
   onRefreshStatus,
   onOpenAdminPanel,
 }) => {
+  const [handlingEmailLink, setHandlingEmailLink] = useState<boolean>(() => {
+    try {
+      return isIncomingEmailLinkSignIn();
+    } catch {
+      return false;
+    }
+  });
+
   const isLoggedInView =
+    !handlingEmailLink &&
     Boolean(existingUser) &&
     !blockReason &&
     existingUser?.status !== 'banned' &&
@@ -785,6 +802,71 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
     }
   };
 
+  const [showDirectAccountLogin, setShowDirectAccountLogin] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (isLoggedInView || welcomeView !== 'welcome') return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'l') {
+        e.preventDefault();
+        setShowDirectAccountLogin((prev) => {
+          const next = !prev;
+          if (next) {
+            setTimeout(() => loginInputRef.current?.focus(), 60);
+          }
+          return next;
+        });
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isLoggedInView, welcomeView]);
+
+  const handleFirebaseAuthenticated = async (
+    firebaseUser: FirebaseAuthUser,
+    providerLabel: string
+  ) => {
+    setErrorMsg('');
+    setStatusMessage('');
+    const result = await exchangeFirebaseUserForSBrailleSession(
+      firebaseUser,
+      collectClientDeviceInfo()
+    );
+    if (!result.ok || !result.user || !result.userToken) {
+      const msg =
+        result.error || `Could not complete ${providerLabel} sign-in. Please try again.`;
+      setErrorMsg(msg);
+      screenReader.announce(msg, 'assertive');
+      throw new Error(msg);
+    }
+
+    if (result.adminToken && result.user.isMasterAccount) {
+      try {
+        sessionStorage.setItem(
+          'sbraille_admin_session_v1',
+          JSON.stringify({
+            token: result.adminToken,
+            username: result.adminUsername || result.user.username || 'sbraille',
+            expiresAt: result.adminExpiresAt || new Date(Date.now() + 4 * 3600 * 1000).toISOString(),
+          })
+        );
+      } catch {
+        // Ignore storage error
+      }
+    }
+
+    const displayFullName =
+      (result.user.fullName || '').replace(/\s*\(Master User\)\s*/gi, '').trim() ||
+      result.user.fullName;
+    setStatusMessage(`Signed in with ${providerLabel} as ${displayFullName}.`);
+    screenReader.announce(
+      `Signed in to SBraille with ${providerLabel} as ${displayFullName}.`,
+      'assertive'
+    );
+    setHandlingEmailLink(false);
+    onAccessGranted(result.user, result.userToken, false, autoSignInNextTime);
+  };
+
   const handleSignUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
@@ -1194,12 +1276,6 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
     setErrorMsg('');
     setStatusMessage('');
 
-    const activeToken = getStoredUserToken();
-    if (!activeToken) {
-      setErrorMsg('Session token missing. Please sign in again.');
-      return;
-    }
-
     if (!currentPasswordInput || !newPasswordInput) {
       setErrorMsg('Please enter both your current password and your new password.');
       return;
@@ -1210,6 +1286,32 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
     }
     if (newPasswordInput !== confirmNewPasswordInput) {
       setErrorMsg('New password and confirmation password do not match.');
+      return;
+    }
+
+    if (isCurrentUserPasswordProvider()) {
+      setSubmitting(true);
+      try {
+        await changeFirebaseUserPassword(currentPasswordInput, newPasswordInput);
+        setCurrentPasswordInput('');
+        setNewPasswordInput('');
+        setConfirmNewPasswordInput('');
+        const msg = 'Your SBraille password has been changed successfully.';
+        setStatusMessage(msg);
+        screenReader.announce(msg, 'assertive');
+      } catch (err) {
+        const msg = friendlyFirebaseAuthError(err);
+        setErrorMsg(msg);
+        screenReader.announce(msg, 'assertive');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    const activeToken = getStoredUserToken();
+    if (!activeToken) {
+      setErrorMsg('Session token missing. Please sign in again.');
       return;
     }
 
@@ -1867,24 +1969,27 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                   <span>Edit Profile</span>
                 </button>
 
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={accountTab === 'change-password'}
-                  onClick={() => {
-                    setAccountTab('change-password');
-                    setErrorMsg('');
-                    setStatusMessage('');
-                  }}
-                  className={`py-2.5 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 min-h-[42px] transition cursor-pointer ${
-                    accountTab === 'change-password'
-                      ? 'bg-amber-400 text-slate-950 shadow'
-                      : 'text-slate-300 hover:text-white hover:bg-slate-900'
-                  }`}
-                >
-                  <KeyRound className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Change Password</span>
-                </button>
+                {((!activeUser.id?.startsWith('usr-g-') && !activeUser.id?.startsWith('usr-fb-')) ||
+                  isCurrentUserPasswordProvider()) && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={accountTab === 'change-password'}
+                    onClick={() => {
+                      setAccountTab('change-password');
+                      setErrorMsg('');
+                      setStatusMessage('');
+                    }}
+                    className={`py-2.5 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 min-h-[42px] transition cursor-pointer ${
+                      accountTab === 'change-password'
+                        ? 'bg-amber-400 text-slate-950 shadow'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-900'
+                    }`}
+                  >
+                    <KeyRound className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Change Password</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -2182,14 +2287,17 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                           <span>Run Setup Wizard</span>
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => setAccountTab('change-password')}
-                        className="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
-                      >
-                        <KeyRound className="w-3.5 h-3.5 text-sky-300" />
-                        <span>Change Password</span>
-                      </button>
+                      {((!activeUser.id?.startsWith('usr-g-') && !activeUser.id?.startsWith('usr-fb-')) ||
+                        isCurrentUserPasswordProvider()) && (
+                        <button
+                          type="button"
+                          onClick={() => setAccountTab('change-password')}
+                          className="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                        >
+                          <KeyRound className="w-3.5 h-3.5 text-sky-300" />
+                          <span>Change Password</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setAccountTab('upgrade-pro')}
@@ -3054,116 +3162,142 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                 </section>
               </div>
 
-              {/* Right Column (5 cols): Clean Sign-In & Personal Account Registration Card */}
+              {/* Right Column (5 cols): Permanent Cloud Sign-In Card */}
               <div className="lg:col-span-5">
-                <div className="p-5 sm:p-6 rounded-2xl bg-slate-950 border border-slate-800 shadow-xl space-y-5">
-                  {/* Mode Switcher Tabs */}
-                  <div
-                    className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-900 border border-slate-800"
-                    role="tablist"
-                    aria-label="Account Authentication Tabs"
-                  >
+                <section
+                  aria-labelledby="sbraille-google-signin-heading"
+                  className="p-6 sm:p-7 rounded-2xl bg-slate-950 border border-slate-800 space-y-5"
+                >
+                  <div className="space-y-2">
+                    <h2
+                      id="sbraille-google-signin-heading"
+                      className="font-display text-2xl font-bold text-white leading-tight text-balance"
+                    >
+                      Sign in or create account
+                    </h2>
+                    <p className="text-sm text-slate-300 leading-relaxed">
+                      One permanent SBraille account works across sbraille.ai.studio, sbraille.github.io, Windows, Linux,
+                      and Android. Choose Google, Email &amp; Password, or a one-tap Email Link.
+                    </p>
+                  </div>
+
+                  <FirebaseAuthPanel
+                    onAuthenticated={handleFirebaseAuthenticated}
+                    requireVerifiedEmail
+                    onError={setErrorMsg}
+                    onStatus={setStatusMessage}
+                    googleButtonId="sbraille-google-signin-btn"
+                  />
+
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={autoSignInNextTime}
+                      onChange={(e) => handleToggleAutoSignInPreference(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-600 text-amber-400 focus:ring-amber-400 shrink-0"
+                    />
+                    <span className="text-xs text-slate-200 leading-snug">
+                      <strong className="text-white block">
+                        Sign in automatically next time you open SBraille
+                      </strong>
+                      <span className="text-slate-400 text-[11px]">
+                        Opens straight into your Braille workspace on future launches.
+                      </span>
+                    </span>
+                  </label>
+
+                  <ul className="space-y-2 pt-2 border-t border-slate-800/80 text-xs text-slate-300">
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>Free Personal Edition unlocked immediately after signing in.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>Your saved Braille documents sync automatically with Cloud Library.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>Works smoothly with TalkBack, NVDA, and JAWS.</span>
+                    </li>
+                  </ul>
+
+                  <div className="pt-3 border-t border-slate-800/80 text-xs text-slate-400 leading-relaxed flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      Need help signing in or requesting a Pro plan? Contact Shahid Sohail Zafar on{' '}
+                      <a
+                        href={buildWhatsappChatUrl(
+                          'Assalam-o-Alaikum Shahid Sohail Zafar! I need help signing in to SBraille or asking about a Pro plan.'
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-emerald-300 hover:text-emerald-200 font-bold underline"
+                      >
+                        WhatsApp ({SHAHID_WHATSAPP_DISPLAY})
+                      </a>{' '}
+                      or email{' '}
+                      <a
+                        href="mailto:rjssz@live.com"
+                        className="text-amber-300 hover:text-amber-200 font-bold underline"
+                      >
+                        rjssz@live.com
+                      </a>
+                      .
+                    </span>
+                  </div>
+
+                  <div className="pt-1 flex justify-end">
                     <button
                       type="button"
-                      role="tab"
-                      aria-selected={authTab === 'login'}
                       onClick={() => {
-                        setAuthTab('login');
                         setErrorMsg('');
                         setStatusMessage('');
+                        setShowDirectAccountLogin((prev) => {
+                          const next = !prev;
+                          if (next) {
+                            setTimeout(() => loginInputRef.current?.focus(), 60);
+                          }
+                          return next;
+                        });
                       }}
-                      className={`py-2.5 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                        authTab === 'login'
-                          ? 'bg-amber-400 text-slate-950 shadow'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
+                      className="text-[11px] font-medium text-slate-500 hover:text-slate-300 underline cursor-pointer"
                     >
-                      <Lock className="w-3.5 h-3.5" />
-                      <span>Sign In</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={authTab === 'signup' || authTab === 'confirm-email'}
-                      onClick={() => {
-                        setAuthTab('signup');
-                        setErrorMsg('');
-                        setStatusMessage('');
-                      }}
-                      className={`py-2.5 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                        authTab === 'signup' || authTab === 'confirm-email'
-                          ? 'bg-emerald-500 text-slate-950 shadow'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      <UserCheck className="w-3.5 h-3.5" />
-                      <span>Create Free Account</span>
+                      {showDirectAccountLogin ? 'Hide sign-in form' : 'Account sign-in'}
                     </button>
                   </div>
 
-                  {/* TAB 1: SIGN IN WITH USERNAME & PASSWORD + AUTO SIGN-IN NEXT TIME */}
-                  {authTab === 'login' && (
-                    <form onSubmit={handleUsernamePasswordLogin} className="space-y-4">
+                  {showDirectAccountLogin && (
+                    <form
+                      onSubmit={handleUsernamePasswordLogin}
+                      className="pt-3 border-t border-slate-800 space-y-3"
+                    >
                       <div>
-                        <h3 className="text-base font-extrabold text-white">
-                          Sign in to your SBraille account
-                        </h3>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          Enter your username or verified email address and password to open your Braille transcriber.
-                        </p>
+                        <label
+                          htmlFor="sbraille-login-identifier"
+                          className="block text-xs font-bold text-slate-200 mb-1"
+                        >
+                          Username or E-Mail
+                        </label>
+                        <input
+                          ref={loginInputRef}
+                          id="sbraille-login-identifier"
+                          type="text"
+                          required
+                          autoComplete="username"
+                          value={loginIdentifier}
+                          onChange={(e) => setLoginIdentifier(e.target.value)}
+                          placeholder="Enter username or email"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
+                        />
                       </div>
 
                       <div>
                         <label
-                          htmlFor="sbraille-login-identifier"
-                          className="block text-xs font-bold text-slate-200 mb-1.5"
+                          htmlFor="sbraille-login-password"
+                          className="block text-xs font-bold text-slate-200 mb-1"
                         >
-                          Username or E-Mail <span className="text-rose-400">*</span>
+                          Password
                         </label>
                         <div className="relative">
-                          <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          <input
-                            ref={loginInputRef}
-                            id="sbraille-login-identifier"
-                            type="text"
-                            required
-                            autoComplete="username"
-                            value={loginIdentifier}
-                            onChange={(e) => setLoginIdentifier(e.target.value)}
-                            placeholder="e.g. your_username or email@example.com"
-                            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between gap-2 mb-1.5">
-                          <label
-                            htmlFor="sbraille-login-password"
-                            className="block text-xs font-bold text-slate-200"
-                          >
-                            Password <span className="text-rose-400">*</span>
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setForgotIdentifier(loginIdentifier.trim());
-                              setForgotStep('request');
-                              setForgotResetCode('');
-                              setForgotNewPassword('');
-                              setForgotConfirmPassword('');
-                              setErrorMsg('');
-                              setStatusMessage('');
-                              setAuthTab('forgot-password');
-                              if (!challengeToken) void loadMathChallenge(false);
-                            }}
-                            className="text-xs font-bold text-amber-300 hover:text-amber-200 underline cursor-pointer"
-                          >
-                            Forgot password?
-                          </button>
-                        </div>
-                        <div className="relative flex items-center">
-                          <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
                             id="sbraille-login-password"
                             type={showLoginPassword ? 'text' : 'password'}
@@ -3171,759 +3305,31 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                             autoComplete="current-password"
                             value={loginPassword}
                             onChange={(e) => setLoginPassword(e.target.value)}
-                            placeholder="Enter your password..."
-                            className="w-full pl-10 pr-11 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
+                            placeholder="Enter password"
+                            className="w-full pl-3.5 pr-12 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
                           />
                           <button
                             type="button"
-                            onClick={() => setShowLoginPassword((v) => !v)}
+                            onClick={() => setShowLoginPassword((prev) => !prev)}
                             aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
-                            className="absolute right-3 p-1 text-slate-400 hover:text-white"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1 cursor-pointer"
                           >
                             {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                           </button>
                         </div>
                       </div>
 
-                      {/* Sign in automatically next time you open SBraille */}
-                      <label
-                        htmlFor="sbraille-auto-signin-checkbox"
-                        className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer select-none"
-                      >
-                        <input
-                          id="sbraille-auto-signin-checkbox"
-                          type="checkbox"
-                          checked={autoSignInNextTime}
-                          onChange={(e) => handleToggleAutoSignInPreference(e.target.checked)}
-                          className="mt-0.5 w-4 h-4 rounded accent-amber-400 cursor-pointer"
-                        />
-                        <span className="text-xs text-slate-200 leading-snug">
-                          <strong className="text-white block">
-                            Sign in automatically next time you open SBraille
-                          </strong>
-                          <span className="text-slate-400 text-[11px]">
-                            Skips this welcome screen on future launches and opens straight into your Braille workspace.
-                          </span>
-                        </span>
-                      </label>
-
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="w-full py-3.5 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
+                        className="w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
                       >
-                        <ShieldCheck className="w-5 h-5" />
-                        <span>{submitting ? 'Signing In...' : 'Sign In to SBraille Transcriber'}</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-
-                      <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-                        <span>New to SBraille?</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAuthTab('signup');
-                            setErrorMsg('');
-                            setStatusMessage('');
-                          }}
-                          className="text-emerald-300 hover:text-emerald-200 font-bold underline cursor-pointer"
-                        >
-                          Create a free lifetime Personal Account →
-                        </button>
-                      </div>
-                    </form>
-                  )}
-
-                  {/* TAB 2: COMPLETE GENERAL-STYLE SIGN UP FORM */}
-                  {authTab === 'signup' && (
-                    <form onSubmit={handleSignUpSubmit} className="space-y-3.5">
-                      <div>
-                        <h3 className="text-base font-extrabold text-white">
-                          Create your free Personal SBraille Account
-                        </h3>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          Confirm your email after applying to activate your lifetime Personal Edition and launch the Startup Setup Wizard.
-                        </p>
-                      </div>
-
-                      {/* Row 1: Full Name & Username + Availability Checker */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label
-                            htmlFor="signup-fullname"
-                            className="block text-xs font-bold text-slate-200 mb-1"
-                          >
-                            Full Name <span className="text-rose-400">*</span>
-                          </label>
-                          <div className="relative">
-                            <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                            <input
-                              ref={signupNameRef}
-                              id="signup-fullname"
-                              type="text"
-                              required
-                              value={fullName}
-                              onChange={(e) => setFullName(e.target.value)}
-                              placeholder="Your full name"
-                              className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-emerald-400"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="signup-username"
-                            className="block text-xs font-bold text-slate-200 mb-1"
-                          >
-                            Username <span className="text-rose-400">*</span>
-                          </label>
-                          <div className="flex gap-1.5">
-                            <input
-                              id="signup-username"
-                              type="text"
-                              required
-                              value={username}
-                              onChange={(e) => {
-                                const cleaned = e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, '');
-                                setUsername(cleaned);
-                                setUsernameCheckStatus((prev) => ({ ...prev, checked: false }));
-                              }}
-                              onBlur={() => {
-                                if (username.trim().length >= 3 && !usernameCheckStatus.checked) {
-                                  void handleCheckUsername(username);
-                                }
-                              }}
-                              placeholder="e.g. ali_braille"
-                              className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-xs focus:outline-none focus:border-emerald-400"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => void handleCheckUsername(username)}
-                              disabled={usernameCheckStatus.checking}
-                              className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 font-bold text-[11px] flex items-center gap-1 shrink-0 transition cursor-pointer"
-                              title="Check if this username is available"
-                            >
-                              <Search className="w-3.5 h-3.5" />
-                              <span>{usernameCheckStatus.checking ? '...' : 'Check'}</span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Username Check Result & Clickable Suggestions */}
-                      {usernameCheckStatus.checked && (
-                        <div
-                          className={`p-2.5 rounded-xl border text-xs ${
-                            usernameCheckStatus.available
-                              ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-200'
-                              : 'bg-amber-950/60 border-amber-500/50 text-amber-200'
-                          }`}
-                        >
-                          <div className="font-bold flex items-center gap-1.5">
-                            {usernameCheckStatus.available ? (
-                              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                            ) : (
-                              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-                            )}
-                            <span>{usernameCheckStatus.message}</span>
-                          </div>
-                          {usernameCheckStatus.suggestions.length > 0 && (
-                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                              <span className="text-[11px] text-slate-300">Available options:</span>
-                              {usernameCheckStatus.suggestions.map((sug) => (
-                                <button
-                                  key={sug}
-                                  type="button"
-                                  onClick={() => {
-                                    setUsername(sug);
-                                    void handleCheckUsername(sug);
-                                  }}
-                                  className="px-2 py-0.5 rounded bg-slate-900 hover:bg-emerald-900 border border-slate-700 text-emerald-300 font-mono text-[11px] font-bold"
-                                >
-                                  @{sug}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Row 2: E-Mail & WhatsApp Number */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label
-                            htmlFor="signup-email"
-                            className="block text-xs font-bold text-slate-200 mb-1"
-                          >
-                            E-Mail Address <span className="text-rose-400">*</span>
-                          </label>
-                          <div className="relative">
-                            <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                            <input
-                              id="signup-email"
-                              type="email"
-                              required
-                              value={email}
-                              onChange={(e) => setEmail(e.target.value)}
-                              placeholder="you@example.com"
-                              className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-emerald-400"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="signup-whatsapp"
-                            className="block text-xs font-bold text-slate-200 mb-1"
-                          >
-                            WhatsApp Number <span className="text-rose-400">*</span>
-                          </label>
-                          <div className="flex gap-1.5">
-                            <select
-                              aria-label="Country Calling Code"
-                              value={countryCode}
-                              onChange={(e) => setCountryCode(e.target.value)}
-                              className="w-28 px-2 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-[11px] font-semibold focus:outline-none focus:border-emerald-400"
-                            >
-                              {COUNTRY_CODES.map((c) => (
-                                <option key={c.code} value={c.code}>
-                                  {c.label}
-                                </option>
-                              ))}
-                            </select>
-                            <div className="relative flex-1 min-w-0">
-                              <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                              <input
-                                id="signup-whatsapp"
-                                type="tel"
-                                required
-                                value={whatsappNumber}
-                                onChange={(e) => setWhatsappNumber(e.target.value)}
-                                placeholder="3001234567"
-                                className="w-full pl-8 pr-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-emerald-400"
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Row 3: Password & Retype Password */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label
-                            htmlFor="signup-password"
-                            className="block text-xs font-bold text-slate-200 mb-1"
-                          >
-                            Password (Min 6 chars) <span className="text-rose-400">*</span>
-                          </label>
-                          <div className="relative flex items-center">
-                            <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                            <input
-                              id="signup-password"
-                              type={showSignupPassword ? 'text' : 'password'}
-                              required
-                              autoComplete="new-password"
-                              value={password}
-                              onChange={(e) => setPassword(e.target.value)}
-                              placeholder="Create password..."
-                              className="w-full pl-8 pr-9 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-emerald-400"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowSignupPassword((v) => !v)}
-                              aria-label={showSignupPassword ? 'Hide password' : 'Show password'}
-                              className="absolute right-2.5 text-slate-400 hover:text-white"
-                            >
-                              {showSignupPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                            </button>
-                          </div>
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="signup-confirm-password"
-                            className="block text-xs font-bold text-slate-200 mb-1"
-                          >
-                            Retype Password <span className="text-rose-400">*</span>
-                          </label>
-                          <div className="relative flex items-center">
-                            <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                            <input
-                              id="signup-confirm-password"
-                              type={showSignupPassword ? 'text' : 'password'}
-                              required
-                              autoComplete="new-password"
-                              value={confirmPassword}
-                              onChange={(e) => setConfirmPassword(e.target.value)}
-                              placeholder="Retype password..."
-                              className="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-emerald-400"
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Row 4: Account Role, Organization & City/Country */}
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <div>
-                          <label
-                            htmlFor="signup-account-type"
-                            className="block text-[11px] font-bold text-slate-300 mb-1"
-                          >
-                            Account Role
-                          </label>
-                          <select
-                            id="signup-account-type"
-                            value={accountType}
-                            onChange={(e) => setAccountType(e.target.value)}
-                            className="w-full px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-emerald-400"
-                          >
-                            {ACCOUNT_TYPES.map((t) => (
-                              <option key={t} value={t}>
-                                {t}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="signup-organization"
-                            className="block text-[11px] font-bold text-slate-300 mb-1"
-                          >
-                            Organization / School
-                          </label>
-                          <div className="relative">
-                            <Building2 className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                            <input
-                              id="signup-organization"
-                              type="text"
-                              value={organizationName}
-                              onChange={(e) => setOrganizationName(e.target.value)}
-                              placeholder="Optional"
-                              className="w-full pl-8 pr-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-emerald-400"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="signup-city-country"
-                            className="block text-[11px] font-bold text-slate-300 mb-1"
-                          >
-                            City &amp; Country
-                          </label>
-                          <div className="relative">
-                            <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                            <input
-                              id="signup-city-country"
-                              type="text"
-                              value={cityCountry}
-                              onChange={(e) => setCityCountry(e.target.value)}
-                              placeholder="e.g. Lahore, PK"
-                              className="w-full pl-8 pr-2.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-emerald-400"
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Row 5: Message for Shahid */}
-                      <div>
-                        <label
-                          htmlFor="signup-message-shahid"
-                          className="block text-xs font-bold text-slate-200 mb-1"
-                        >
-                          Message for Shahid (Optional note or Braille requirements)
-                        </label>
-                        <textarea
-                          id="signup-message-shahid"
-                          rows={2}
-                          value={messageForShahid}
-                          onChange={(e) => setMessageForShahid(e.target.value)}
-                          placeholder="Share a quick greeting or tell Shahid how you plan to use SBraille..."
-                          className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-emerald-400"
-                        />
-                      </div>
-
-                      {/* Row 6: Mathematical Challenge Captcha */}
-                      <div className="p-3 rounded-xl bg-slate-900 border border-slate-700 space-y-2">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex items-center gap-2.5">
-                            <Calculator className="w-4 h-4 text-amber-400 shrink-0" />
-                            <div>
-                              <label
-                                htmlFor="signup-math-captcha"
-                                className="block text-xs font-extrabold text-amber-300"
-                                aria-live="polite"
-                              >
-                                Security Check: {loadingChallenge ? 'Loading new question...' : challengeQuestion}
-                              </label>
-                              <span className="text-[11px] text-slate-400">
-                                Valid for 60 minutes — refreshes automatically if needed
-                              </span>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <input
-                              id="signup-math-captcha"
-                              type="text"
-                              inputMode="numeric"
-                              required
-                              disabled={loadingChallenge || !challengeToken}
-                              value={challengeAnswer}
-                              onChange={(e) => setChallengeAnswer(e.target.value)}
-                              placeholder="Answer"
-                              className="w-20 px-3 py-1.5 rounded-lg bg-slate-950 border border-amber-400/60 text-white font-mono font-extrabold text-sm text-center focus:outline-none focus:border-amber-300 disabled:opacity-50"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => void loadMathChallenge(true)}
-                              disabled={loadingChallenge}
-                              aria-label="Get a new math question"
-                              title="New math question"
-                              className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer disabled:opacity-50"
-                            >
-                              <RefreshCw className={`w-4 h-4 ${loadingChallenge ? 'animate-spin' : ''}`} />
-                            </button>
-                          </div>
-                        </div>
-                        {challengeLoadError && (
-                          <p role="alert" className="text-[11px] text-rose-300 font-semibold">
-                            {challengeLoadError}
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Sign in automatically next time checkbox on Sign-Up too */}
-                      <label
-                        htmlFor="sbraille-signup-auto-signin"
-                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer select-none"
-                      >
-                        <input
-                          id="sbraille-signup-auto-signin"
-                          type="checkbox"
-                          checked={autoSignInNextTime}
-                          onChange={(e) => handleToggleAutoSignInPreference(e.target.checked)}
-                          className="w-4 h-4 rounded accent-emerald-400 cursor-pointer"
-                        />
-                        <span className="text-xs text-slate-200 font-semibold">
-                          Sign in automatically next time you open SBraille
-                        </span>
-                      </label>
-
-                      {/* Apply / Sign Up Submit Button */}
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className="w-full py-3.5 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
-                      >
-                        <UserCheck className="w-5 h-5" />
-                        <span>
-                          {submitting
-                            ? 'Creating Account & Sending Code...'
-                            : 'Apply & Confirm Email for Free Account'}
-                        </span>
-                        <ArrowRight className="w-4 h-4" />
+                        <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>{submitting ? 'Signing In...' : 'Sign In'}</span>
                       </button>
                     </form>
                   )}
-
-                  {/* TAB 3: EMAIL CONFIRMATION STEP TO ACTIVATE PERSONAL ACCOUNT */}
-                  {authTab === 'confirm-email' && (
-                    <form onSubmit={handleConfirmEmailSubmit} className="space-y-4">
-                      <div className="p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/50 space-y-2">
-                        <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
-                          <Mail className="w-4 h-4" />
-                          <span>Final Step: Confirm Your E-Mail</span>
-                        </div>
-                        <p className="text-xs text-slate-200 leading-relaxed">
-                          We sent a 6-digit confirmation code to{' '}
-                          <strong className="text-white">{pendingConfirmEmailOrUsername}</strong>
-                          {pendingConfirmFullName ? ` (${pendingConfirmFullName})` : ''}. Enter it below to activate your free lifetime Personal Account and open the Startup Setup Wizard.
-                        </p>
-                        {verificationCodePreview && (
-                          <div className="p-2.5 rounded-lg bg-slate-900 border border-amber-400/60 text-xs text-amber-200 flex items-center justify-between gap-2">
-                            <span>
-                              Instant Code:{' '}
-                              <strong className="font-mono text-base text-white">{verificationCodePreview}</strong>
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setVerificationCodeInput(verificationCodePreview)}
-                              className="px-2.5 py-1 rounded bg-amber-400 text-slate-950 font-extrabold text-[11px]"
-                            >
-                              Auto-Fill
-                            </button>
-                          </div>
-                        )}
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="confirm-email-code-input"
-                          className="block text-xs font-bold text-slate-200 mb-1.5"
-                        >
-                          6-Digit Confirmation Code <span className="text-rose-400">*</span>
-                        </label>
-                        <input
-                          ref={confirmCodeRef}
-                          id="confirm-email-code-input"
-                          type="text"
-                          inputMode="numeric"
-                          required
-                          value={verificationCodeInput}
-                          onChange={(e) =>
-                            setVerificationCodeInput(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))
-                          }
-                          placeholder="000000"
-                          className="w-full px-4 py-3 rounded-xl bg-slate-900 border-2 border-emerald-500/60 text-white font-mono font-extrabold text-lg tracking-widest text-center focus:outline-none focus:border-emerald-400"
-                        />
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <button
-                          type="submit"
-                          disabled={submitting}
-                          className="flex-1 py-3.5 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
-                        >
-                          <CheckCircle2 className="w-5 h-5" />
-                          <span>{submitting ? 'Activating...' : 'Confirm & Launch Setup Wizard'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleResendConfirmationCode()}
-                          disabled={submitting}
-                          className="py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs transition cursor-pointer"
-                        >
-                          Resend Code
-                        </button>
-                      </div>
-                    </form>
-                  )}
-
-                  {/* TAB 4: FORGOT PASSWORD / RESET PASSWORD FLOW */}
-                  {authTab === 'forgot-password' && (
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-base font-extrabold text-white">
-                          {forgotStep === 'request' ? 'Reset your password' : 'Enter reset code & new password'}
-                        </h3>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAuthTab('login');
-                            setForgotStep('request');
-                            setErrorMsg('');
-                            setStatusMessage('');
-                          }}
-                          className="text-xs font-bold text-amber-300 hover:text-amber-200 underline cursor-pointer"
-                        >
-                          ← Back to Sign In
-                        </button>
-                      </div>
-
-                      {forgotStep === 'request' ? (
-                        <form onSubmit={handleForgotPasswordRequest} className="space-y-3.5">
-                          <p className="text-xs text-slate-300 leading-relaxed">
-                            Enter your registered username or email address. We will send a 6-digit password reset code to your email (valid for 20 minutes).
-                          </p>
-
-                          <div>
-                            <label
-                              htmlFor="forgot-identifier-input"
-                              className="block text-xs font-bold text-slate-200 mb-1.5"
-                            >
-                              Username or E-Mail <span className="text-rose-400">*</span>
-                            </label>
-                            <div className="relative">
-                              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                              <input
-                                ref={forgotIdentifierRef}
-                                id="forgot-identifier-input"
-                                type="text"
-                                required
-                                autoComplete="username"
-                                value={forgotIdentifier}
-                                onChange={(e) => setForgotIdentifier(e.target.value)}
-                                placeholder="e.g. your_username or email@example.com"
-                                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
-                              />
-                            </div>
-                          </div>
-
-                          <div className="p-3 rounded-xl bg-slate-900 border border-slate-700 space-y-2">
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                              <div className="flex items-center gap-2.5">
-                                <Calculator className="w-4 h-4 text-amber-400 shrink-0" />
-                                <label
-                                  htmlFor="forgot-math-captcha"
-                                  className="block text-xs font-extrabold text-amber-300"
-                                  aria-live="polite"
-                                >
-                                  Security Check: {loadingChallenge ? 'Loading new question...' : challengeQuestion}
-                                </label>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <input
-                                  id="forgot-math-captcha"
-                                  type="text"
-                                  inputMode="numeric"
-                                  required
-                                  disabled={loadingChallenge || !challengeToken}
-                                  value={challengeAnswer}
-                                  onChange={(e) => setChallengeAnswer(e.target.value)}
-                                  placeholder="Answer"
-                                  className="w-20 px-3 py-1.5 rounded-lg bg-slate-950 border border-amber-400/60 text-white font-mono font-extrabold text-sm text-center focus:outline-none focus:border-amber-300 disabled:opacity-50"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => void loadMathChallenge(true)}
-                                  disabled={loadingChallenge}
-                                  aria-label="Get a new math question"
-                                  title="New math question"
-                                  className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer disabled:opacity-50"
-                                >
-                                  <RefreshCw className={`w-4 h-4 ${loadingChallenge ? 'animate-spin' : ''}`} />
-                                </button>
-                              </div>
-                            </div>
-                            {challengeLoadError && (
-                              <p role="alert" className="text-[11px] text-rose-300 font-semibold">
-                                {challengeLoadError}
-                              </p>
-                            )}
-                          </div>
-
-                          <button
-                            type="submit"
-                            disabled={submitting || !challengeToken}
-                            className="w-full py-3.5 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
-                          >
-                            <Mail className="w-4 h-4" />
-                            <span>{submitting ? 'Sending Reset Code...' : 'Send 6-Digit Reset Code'}</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setForgotStep('reset');
-                              setErrorMsg('');
-                            }}
-                            className="w-full text-center text-xs text-slate-300 hover:text-white underline cursor-pointer"
-                          >
-                            Already have a 6-digit reset code? Enter it now
-                          </button>
-                        </form>
-                      ) : (
-                        <form onSubmit={handleResetPasswordSubmit} className="space-y-3.5">
-                          <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/40 text-xs text-amber-100 leading-relaxed">
-                            Check your email (including Spam/Junk) for the 6-digit code sent for{' '}
-                            <strong className="text-white">{forgotIdentifier}</strong>.
-                            {!forgotEmailDelivered && (
-                              <span className="block mt-1 text-rose-200 font-semibold">
-                                Automated email delivery may be unavailable right now. If you do not receive a code, contact Shahid on WhatsApp ({SHAHID_WHATSAPP_DISPLAY}).
-                              </span>
-                            )}
-                          </div>
-
-                          <div>
-                            <label
-                              htmlFor="forgot-reset-code-input"
-                              className="block text-xs font-bold text-slate-200 mb-1"
-                            >
-                              6-Digit Reset Code <span className="text-rose-400">*</span>
-                            </label>
-                            <input
-                              ref={forgotCodeRef}
-                              id="forgot-reset-code-input"
-                              type="text"
-                              inputMode="numeric"
-                              required
-                              value={forgotResetCode}
-                              onChange={(e) =>
-                                setForgotResetCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))
-                              }
-                              placeholder="000000"
-                              className="w-full px-4 py-3 rounded-xl bg-slate-900 border-2 border-amber-400/60 text-white font-mono font-extrabold text-lg tracking-widest text-center focus:outline-none focus:border-amber-300"
-                            />
-                          </div>
-
-                          <div>
-                            <label
-                              htmlFor="forgot-new-password-input"
-                              className="block text-xs font-bold text-slate-200 mb-1"
-                            >
-                              New Password (min 6 characters) <span className="text-rose-400">*</span>
-                            </label>
-                            <div className="relative flex items-center">
-                              <input
-                                id="forgot-new-password-input"
-                                type={showForgotPassword ? 'text' : 'password'}
-                                required
-                                autoComplete="new-password"
-                                minLength={6}
-                                value={forgotNewPassword}
-                                onChange={(e) => setForgotNewPassword(e.target.value)}
-                                placeholder="Enter new password..."
-                                className="w-full px-3 pr-11 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => setShowForgotPassword((v) => !v)}
-                                aria-label={showForgotPassword ? 'Hide new password' : 'Show new password'}
-                                className="absolute right-3 p-1 text-slate-400 hover:text-white"
-                              >
-                                {showForgotPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                              </button>
-                            </div>
-                          </div>
-
-                          <div>
-                            <label
-                              htmlFor="forgot-confirm-password-input"
-                              className="block text-xs font-bold text-slate-200 mb-1"
-                            >
-                              Confirm New Password <span className="text-rose-400">*</span>
-                            </label>
-                            <input
-                              id="forgot-confirm-password-input"
-                              type={showForgotPassword ? 'text' : 'password'}
-                              required
-                              autoComplete="new-password"
-                              minLength={6}
-                              value={forgotConfirmPassword}
-                              onChange={(e) => setForgotConfirmPassword(e.target.value)}
-                              placeholder="Re-enter new password..."
-                              className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
-                            />
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="submit"
-                              disabled={submitting}
-                              className="flex-1 py-3.5 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
-                            >
-                              <CheckCircle2 className="w-4 h-4" />
-                              <span>{submitting ? 'Resetting...' : 'Reset Password'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setForgotStep('request');
-                                setErrorMsg('');
-                                if (!challengeToken) void loadMathChallenge(false);
-                              }}
-                              disabled={submitting}
-                              className="py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs cursor-pointer"
-                            >
-                              Request New Code
-                            </button>
-                          </div>
-                        </form>
-                      )}
-                    </div>
-                  )}
-                </div>
+                </section>
               </div>
               </div>
 
@@ -3932,10 +3338,11 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                 <PricingPlansShowcase
                   variant="welcome"
                   onStartFreeAccount={() => {
-                    setAuthTab('signup');
                     setErrorMsg('');
                     setStatusMessage('');
-                    setTimeout(() => signupNameRef.current?.focus(), 80);
+                    const btn = document.getElementById('sbraille-google-signin-btn');
+                    btn?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    setTimeout(() => btn?.focus(), 120);
                   }}
                 />
               </div>

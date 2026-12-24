@@ -134,6 +134,7 @@ import {
 } from './utils/cloudLibraryService';
 import { BookmarksPanelModal } from './components/BookmarksPanelModal';
 import { CloudLibraryModal } from './components/CloudLibraryModal';
+import { isIncomingEmailLinkSignIn } from './firebase';
 import { TactileImageModal } from './components/TactileImageModal';
 import { FirestoreErrorBoundary } from './components/FirestoreErrorBoundary';
 import {
@@ -290,7 +291,13 @@ export default function App() {
   );
   const [accessBlockReason, setAccessBlockReason] = useState<'banned' | 'expired' | 'removed' | null>(null);
   const [accessBlockMessage, setAccessBlockMessage] = useState<string>('');
-  const [showWelcomeOverlayManually, setShowWelcomeOverlayManually] = useState<boolean>(false);
+  const [showWelcomeOverlayManually, setShowWelcomeOverlayManually] = useState<boolean>(() => {
+    try {
+      return isIncomingEmailLinkSignIn();
+    } catch {
+      return false;
+    }
+  });
   const [proFeaturePrompt, setProFeaturePrompt] = useState<{
     featureName: string;
     description?: string;

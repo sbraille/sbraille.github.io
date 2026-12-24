@@ -1,0 +1,697 @@
+// SBraille Unified Permanent Account Module for sbraille.github.io
+// Uses the exact same Firebase project & Firestore database as sbraille.ai.studio,
+// Windows (.exe), Linux (.AppImage/.deb), macOS (.dmg), and Android (.apk).
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
+import {
+  browserLocalPersistence,
+  createUserWithEmailAndPassword,
+  getAuth,
+  GoogleAuthProvider,
+  isSignInWithEmailLink,
+  onAuthStateChanged,
+  reload,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  sendSignInLinkToEmail,
+  setPersistence,
+  signInWithEmailAndPassword,
+  signInWithEmailLink,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+} from "https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js";
+import {
+  doc,
+  getDoc,
+  getFirestore,
+  serverTimestamp,
+  setDoc,
+} from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
+
+const FIREBASE_CONFIG = {
+  projectId: "gold-bliss-txq1s",
+  appId: "1:653258322454:web:fc20777fb02b6558af3b37",
+  apiKey: "AIzaSyDbEapPu3D0-qQuAMaC4wXc8weJWjLE-YU",
+  authDomain: "gold-bliss-txq1s.firebaseapp.com",
+  firestoreDatabaseId: "ai-studio-sbraille-50ed9f5c-0b72-45f0-9b00-9b97a930c889",
+  storageBucket: "gold-bliss-txq1s.firebasestorage.app",
+  messagingSenderId: "653258322454",
+};
+
+const PENDING_EMAIL_LINK_KEY = "sbraille_pending_email_link_v1";
+const API_BASE = "https://sbraille.ai.studio";
+
+const app = initializeApp(FIREBASE_CONFIG);
+const auth = getAuth(app);
+const db = getFirestore(app, FIREBASE_CONFIG.firestoreDatabaseId);
+const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: "select_account" });
+
+// Keep every signed-in user remembered permanently across reloads and restarts
+setPersistence(auth, browserLocalPersistence).catch(() => {});
+
+function getSafeContinueUrl() {
+  try {
+    const origin = window.location.origin;
+    const host = (window.location.hostname || "").toLowerCase();
+    if (
+      origin.startsWith("https://") &&
+      (host === "sbraille.github.io" || host === "sbraille.ai.studio")
+    ) {
+      return `${origin}/`;
+    }
+  } catch {}
+  return "https://sbraille.github.io/";
+}
+
+function savePendingLinkEmail(email) {
+  const clean = (email || "").trim().toLowerCase();
+  if (!clean) return;
+  try { sessionStorage.setItem(PENDING_EMAIL_LINK_KEY, clean); } catch {}
+  try { localStorage.setItem(PENDING_EMAIL_LINK_KEY, clean); } catch {}
+}
+
+function readPendingLinkEmail() {
+  try {
+    const s = (sessionStorage.getItem(PENDING_EMAIL_LINK_KEY) || "").trim();
+    if (s) return s;
+  } catch {}
+  try {
+    return (localStorage.getItem(PENDING_EMAIL_LINK_KEY) || "").trim();
+  } catch {}
+  return "";
+}
+
+function clearPendingLinkEmail() {
+  try { sessionStorage.removeItem(PENDING_EMAIL_LINK_KEY); } catch {}
+  try { localStorage.removeItem(PENDING_EMAIL_LINK_KEY); } catch {}
+}
+
+function friendlyError(err) {
+  const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+  switch (code) {
+    case "auth/invalid-email":
+      return "Please enter a valid email address.";
+    case "auth/email-already-in-use":
+      return "An account with this email already exists. Try signing in instead, or use Forgot password.";
+    case "auth/weak-password":
+      return "Please choose a password with at least 6 characters.";
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+      return "Incorrect email or password. Please check your details and try again.";
+    case "auth/too-many-requests":
+      return "Too many attempts right now. Please wait a few minutes and try again.";
+    case "auth/user-disabled":
+      return "This account has been disabled. Contact support on WhatsApp (+92 300 5155202).";
+    case "auth/popup-blocked":
+      return "Your browser blocked the Google sign-in window. Please allow popups for this site and try again.";
+    case "auth/popup-closed-by-user":
+    case "auth/cancelled-popup-request":
+      return "";
+    case "auth/operation-not-allowed":
+      return "This sign-in method is not enabled yet. Please try Google sign-in or Email & Password.";
+    case "auth/unauthorized-continue-uri":
+    case "auth/invalid-continue-uri":
+      return "This website address is not authorized for email links yet. Add sbraille.github.io in Firebase Authorized domains, or sign in with Google.";
+    case "auth/invalid-action-code":
+    case "auth/expired-action-code":
+      return "That sign-in link has expired or was already used. Please request a fresh link.";
+    case "auth/network-request-failed":
+      return "Unable to reach the sign-in service. Please check your internet connection and try again.";
+    default:
+      return err && err.message && !String(err.message).startsWith("Firebase:")
+        ? String(err.message)
+        : "Unable to complete sign-in right now. Please check your connection and try again.";
+  }
+}
+
+async function ensureCloudProfile(user) {
+  if (!user || !user.emailVerified) return;
+  try {
+    const ref = doc(db, "users", user.uid);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        ownerId: user.uid,
+        displayName: String(user.displayName || "SBraille User").trim().slice(0, 120),
+        lastActiveDocId: "",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch {
+    // Non-blocking: Workspace will also ensure profile exists on open
+  }
+}
+
+function getProviderLabel(user) {
+  const pid = (user && user.providerData && user.providerData[0] && user.providerData[0].providerId) || "";
+  if (pid === "google.com") return "Google";
+  if (pid === "password") return "Email & Password";
+  return "Email Link";
+}
+
+function initAuthPanel() {
+  const formsView = document.getElementById("auth-forms-view");
+  const signedInView = document.getElementById("auth-signed-in-view");
+  if (!formsView || !signedInView) return;
+
+  const feedbackEl = document.getElementById("auth-feedback");
+  const liveEl = document.getElementById("live-status");
+  const welcomeUserEl = document.getElementById("auth-welcome-user");
+  const userMetaEl = document.getElementById("auth-user-meta");
+  const primaryAuthWrap = document.getElementById("auth-primary-controls");
+  const googleBtn = document.getElementById("google-signin-btn");
+
+  const panelSignin = document.getElementById("panel-signin");
+  const panelSignup = document.getElementById("panel-signup");
+  const panelLink = document.getElementById("panel-email-link");
+  const panelReset = document.getElementById("panel-reset");
+  const panelVerify = document.getElementById("panel-verify");
+  const panelCompleteLink = document.getElementById("panel-complete-link");
+  const tabs = Array.prototype.slice.call(document.querySelectorAll("#auth-tabs [role='tab']"));
+
+  const signinEmail = document.getElementById("signin-email");
+  const signinPass = document.getElementById("signin-password");
+  const signupName = document.getElementById("signup-name");
+  const signupEmail = document.getElementById("signup-email");
+  const signupPass = document.getElementById("signup-password");
+  const signupConfirm = document.getElementById("signup-confirm");
+  const linkEmail = document.getElementById("link-email");
+  const resetEmail = document.getElementById("reset-email");
+  const completeLinkEmail = document.getElementById("complete-link-email");
+  const verifyTargetEmail = document.getElementById("verify-target-email");
+  const ruleLen = document.getElementById("pw-rule-length");
+  const ruleMatch = document.getElementById("pw-rule-match");
+
+  let currentMode = "signin";
+  let busy = false;
+  let pendingVerifyUser = null;
+
+  function announce(msg) {
+    if (!liveEl || !msg) return;
+    liveEl.textContent = "";
+    window.setTimeout(() => {
+      liveEl.textContent = msg;
+    }, 40);
+  }
+
+  function setFeedback(msg, kind) {
+    if (!feedbackEl) return;
+    feedbackEl.textContent = msg || "";
+    feedbackEl.className = "auth-status" + (kind === "ok" ? " auth-status-ok" : kind === "err" ? " auth-status-err" : "");
+    if (kind === "err") {
+      feedbackEl.setAttribute("role", "alert");
+    } else {
+      feedbackEl.setAttribute("role", "status");
+    }
+    if (msg) announce(msg);
+  }
+
+  function setBusy(nextBusy) {
+    busy = nextBusy;
+    const buttons = formsView.querySelectorAll("button[type='submit'], #google-signin-btn, #verify-check-btn, #verify-resend-btn");
+    buttons.forEach((btn) => {
+      btn.disabled = nextBusy;
+    });
+  }
+
+  function setInvalid(el, isInvalid) {
+    if (!el) return;
+    if (isInvalid) {
+      el.setAttribute("aria-invalid", "true");
+    } else {
+      el.removeAttribute("aria-invalid");
+    }
+  }
+
+  function clearAllInvalid() {
+    formsView.querySelectorAll("[aria-invalid='true']").forEach((el) => el.removeAttribute("aria-invalid"));
+  }
+
+  function updatePasswordRules() {
+    const pw = (signupPass && signupPass.value) || "";
+    const cf = (signupConfirm && signupConfirm.value) || "";
+    if (ruleLen) ruleLen.classList.toggle("is-met", pw.length >= 6);
+    if (ruleMatch) ruleMatch.classList.toggle("is-met", cf.length > 0 && pw === cf);
+  }
+
+  function showMode(mode, focusTarget) {
+    currentMode = mode;
+    clearAllInvalid();
+    const showPrimary = mode !== "verify" && mode !== "complete-link";
+    if (primaryAuthWrap) primaryAuthWrap.hidden = !showPrimary;
+    if (panelSignin) panelSignin.hidden = mode !== "signin";
+    if (panelSignup) panelSignup.hidden = mode !== "signup";
+    if (panelLink) panelLink.hidden = mode !== "email-link";
+    if (panelReset) panelReset.hidden = mode !== "reset";
+    if (panelVerify) panelVerify.hidden = mode !== "verify";
+    if (panelCompleteLink) panelCompleteLink.hidden = mode !== "complete-link";
+
+    const activeTabMode = mode === "reset" ? "signin" : mode;
+    tabs.forEach((t) => {
+      const selected = t.dataset.auth === activeTabMode;
+      t.setAttribute("aria-selected", selected ? "true" : "false");
+      t.tabIndex = selected ? 0 : -1;
+    });
+
+    if (focusTarget) {
+      window.setTimeout(() => focusTarget.focus(), 50);
+    }
+  }
+
+  function renderSignedIn(user) {
+    formsView.hidden = true;
+    signedInView.hidden = false;
+    const name = (user.displayName || "").trim() || (user.email ? user.email.split("@")[0] : "SBraille User");
+    if (welcomeUserEl) {
+      welcomeUserEl.textContent = `Signed in as ${name}`;
+    }
+    if (userMetaEl) {
+      userMetaEl.textContent = `${user.email || ""} · ${getProviderLabel(user)} · Synced across sbraille.ai.studio & sbraille.github.io`;
+    }
+    announce(`Signed in to SBraille as ${name}. Your account is remembered on this device.`);
+  }
+
+  function renderSignedOut() {
+    signedInView.hidden = true;
+    formsView.hidden = false;
+  }
+
+  async function finalizeVerifiedUser(user) {
+    await ensureCloudProfile(user);
+    // Warm up session/profile check with the live server in background (non-blocking)
+    try {
+      const idToken = await user.getIdToken();
+      fetch(`${API_BASE}/api/user/firebase-login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ deviceInfo: { deviceName: "sbraille.github.io" } }),
+      }).catch(() => {});
+    } catch {}
+    renderSignedIn(user);
+  }
+
+  // Tab click + arrow key navigation
+  tabs.forEach((tab, idx) => {
+    tab.addEventListener("click", () => {
+      const target = tab.dataset.auth || "signin";
+      setFeedback("", "");
+      showMode(target);
+      announce(`Switched to ${tab.textContent.trim()}.`);
+    });
+    tab.addEventListener("keydown", (e) => {
+      let nextIdx = -1;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") nextIdx = (idx + 1) % tabs.length;
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+      else if (e.key === "Home") nextIdx = 0;
+      else if (e.key === "End") nextIdx = tabs.length - 1;
+      if (nextIdx >= 0) {
+        e.preventDefault();
+        tabs[nextIdx].focus();
+        tabs[nextIdx].click();
+      }
+    });
+  });
+
+  // Password show/hide toggles
+  formsView.querySelectorAll("[data-toggle-password]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetIds = (btn.getAttribute("data-toggle-password") || "").split(",").map((s) => s.trim()).filter(Boolean);
+      const nextPressed = btn.getAttribute("aria-pressed") !== "true";
+      btn.setAttribute("aria-pressed", nextPressed ? "true" : "false");
+      btn.textContent = nextPressed ? "Hide" : "Show";
+      btn.setAttribute("aria-label", nextPressed ? "Hide password" : "Show password");
+      targetIds.forEach((id) => {
+        const input = document.getElementById(id);
+        if (input) input.type = nextPressed ? "text" : "password";
+      });
+    });
+  });
+
+  if (signupPass) signupPass.addEventListener("input", updatePasswordRules);
+  if (signupConfirm) signupConfirm.addEventListener("input", updatePasswordRules);
+
+  // Sync email across tabs conveniently
+  [signinEmail, signupEmail, linkEmail, resetEmail].forEach((input) => {
+    if (!input) return;
+    input.addEventListener("blur", () => {
+      const val = input.value.trim();
+      if (!val) return;
+      [signinEmail, signupEmail, linkEmail, resetEmail].forEach((other) => {
+        if (other && !other.value.trim()) other.value = val;
+      });
+    });
+  });
+
+  const forgotBtn = document.getElementById("forgot-password-btn");
+  if (forgotBtn) {
+    forgotBtn.addEventListener("click", () => {
+      setFeedback("", "");
+      if (signinEmail && resetEmail && signinEmail.value.trim() && !resetEmail.value.trim()) {
+        resetEmail.value = signinEmail.value.trim();
+      }
+      showMode("reset", resetEmail);
+      announce("Switched to password reset.");
+    });
+  }
+
+  document.querySelectorAll("[data-back-to-signin]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setFeedback("", "");
+      showMode("signin", signinEmail);
+    });
+  });
+
+  // Google Sign-In
+  if (googleBtn) {
+    googleBtn.addEventListener("click", async () => {
+      if (busy) return;
+      setBusy(true);
+      setFeedback("", "");
+      try {
+        const cred = await signInWithPopup(auth, googleProvider);
+        setFeedback("Signed in with Google.", "ok");
+        await finalizeVerifiedUser(cred.user);
+      } catch (err) {
+        const msg = friendlyError(err);
+        if (msg) setFeedback(msg, "err");
+        else setFeedback("Google sign-in window was closed.", "");
+      } finally {
+        setBusy(false);
+      }
+    });
+  }
+
+  // Email & Password Sign In
+  if (panelSignin) {
+    panelSignin.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      clearAllInvalid();
+      const emailVal = (signinEmail.value || "").trim().toLowerCase();
+      const passVal = signinPass.value || "";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+        setInvalid(signinEmail, true);
+        setFeedback("Please enter a valid email address.", "err");
+        signinEmail.focus();
+        return;
+      }
+      if (!passVal) {
+        setInvalid(signinPass, true);
+        setFeedback("Please enter your password.", "err");
+        signinPass.focus();
+        return;
+      }
+      setBusy(true);
+      setFeedback("", "");
+      try {
+        const cred = await signInWithEmailAndPassword(auth, emailVal, passVal);
+        await reload(cred.user);
+        signinPass.value = "";
+        if (!cred.user.emailVerified) {
+          pendingVerifyUser = cred.user;
+          if (verifyTargetEmail) verifyTargetEmail.textContent = cred.user.email || emailVal;
+          showMode("verify", document.getElementById("verify-heading"));
+          setFeedback("Please verify your email address before continuing.", "ok");
+          return;
+        }
+        setFeedback("Signed in successfully.", "ok");
+        await finalizeVerifiedUser(cred.user);
+      } catch (err) {
+        setInvalid(signinPass, true);
+        setFeedback(friendlyError(err), "err");
+      } finally {
+        setBusy(false);
+      }
+    });
+  }
+
+  // Create Account
+  if (panelSignup) {
+    panelSignup.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      clearAllInvalid();
+      const nameVal = (signupName.value || "").trim();
+      const emailVal = (signupEmail.value || "").trim().toLowerCase();
+      const passVal = signupPass.value || "";
+      const confirmVal = signupConfirm.value || "";
+
+      if (nameVal.length < 2) {
+        setInvalid(signupName, true);
+        setFeedback("Please enter your full name.", "err");
+        signupName.focus();
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+        setInvalid(signupEmail, true);
+        setFeedback("Please enter a valid email address.", "err");
+        signupEmail.focus();
+        return;
+      }
+      if (passVal.length < 6) {
+        setInvalid(signupPass, true);
+        setFeedback("Please choose a password with at least 6 characters.", "err");
+        signupPass.focus();
+        return;
+      }
+      if (passVal !== confirmVal) {
+        setInvalid(signupConfirm, true);
+        setFeedback("Passwords do not match. Please type the same password in both boxes.", "err");
+        signupConfirm.focus();
+        return;
+      }
+
+      setBusy(true);
+      setFeedback("", "");
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, emailVal, passVal);
+        try {
+          await updateProfile(cred.user, { displayName: nameVal.slice(0, 120) });
+        } catch {}
+        let sent = false;
+        try {
+          await sendEmailVerification(cred.user, { url: getSafeContinueUrl() });
+          sent = true;
+        } catch {}
+        signupPass.value = "";
+        signupConfirm.value = "";
+        updatePasswordRules();
+        pendingVerifyUser = cred.user;
+        if (verifyTargetEmail) verifyTargetEmail.textContent = emailVal;
+        showMode("verify", document.getElementById("verify-heading"));
+        setFeedback(
+          sent
+            ? `Account created! We sent a verification link to ${emailVal}. Open it in your inbox, then press "I Verified — Continue".`
+            : `Account created for ${emailVal}. Press "Resend email" below to send your verification link.`,
+          "ok"
+        );
+      } catch (err) {
+        setFeedback(friendlyError(err), "err");
+      } finally {
+        setBusy(false);
+      }
+    });
+  }
+
+  // Passwordless Email Link
+  if (panelLink) {
+    panelLink.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      clearAllInvalid();
+      const emailVal = (linkEmail.value || "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+        setInvalid(linkEmail, true);
+        setFeedback("Please enter a valid email address to receive your sign-in link.", "err");
+        linkEmail.focus();
+        return;
+      }
+      setBusy(true);
+      setFeedback("", "");
+      try {
+        await sendSignInLinkToEmail(auth, emailVal, {
+          url: getSafeContinueUrl(),
+          handleCodeInApp: true,
+        });
+        savePendingLinkEmail(emailVal);
+        const btn = document.getElementById("link-submit-btn");
+        if (btn) btn.textContent = "Send Another Sign-In Link";
+        setFeedback(`Sign-in link sent to ${emailVal}. Open the email and double-tap the link to sign in automatically.`, "ok");
+      } catch (err) {
+        setFeedback(friendlyError(err), "err");
+      } finally {
+        setBusy(false);
+      }
+    });
+  }
+
+  // Forgot Password
+  if (panelReset) {
+    panelReset.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      clearAllInvalid();
+      const emailVal = (resetEmail.value || "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+        setInvalid(resetEmail, true);
+        setFeedback("Please enter your account email address.", "err");
+        resetEmail.focus();
+        return;
+      }
+      setBusy(true);
+      setFeedback("", "");
+      try {
+        await sendPasswordResetEmail(auth, emailVal, { url: getSafeContinueUrl() });
+        setFeedback(`If an account exists for ${emailVal}, we sent a password reset link. Check your inbox and Spam folder.`, "ok");
+      } catch (err) {
+        setFeedback(friendlyError(err), "err");
+      } finally {
+        setBusy(false);
+      }
+    });
+  }
+
+  // Verify Email Step
+  const verifyCheckBtn = document.getElementById("verify-check-btn");
+  if (verifyCheckBtn) {
+    verifyCheckBtn.addEventListener("click", async () => {
+      if (busy) return;
+      setBusy(true);
+      setFeedback("", "");
+      try {
+        const user = auth.currentUser || pendingVerifyUser;
+        if (!user) {
+          showMode("signin", signinEmail);
+          setFeedback("Please sign in with your email and password to continue.", "err");
+          return;
+        }
+        await reload(user);
+        if (!user.emailVerified) {
+          setFeedback("Your email is not verified yet. Open the link in your inbox (check Spam or Junk), then try again.", "err");
+          return;
+        }
+        setFeedback("Email verified! Welcome to SBraille.", "ok");
+        await finalizeVerifiedUser(user);
+      } catch (err) {
+        setFeedback(friendlyError(err), "err");
+      } finally {
+        setBusy(false);
+      }
+    });
+  }
+
+  const verifyResendBtn = document.getElementById("verify-resend-btn");
+  if (verifyResendBtn) {
+    verifyResendBtn.addEventListener("click", async () => {
+      if (busy) return;
+      setBusy(true);
+      setFeedback("", "");
+      try {
+        const user = auth.currentUser || pendingVerifyUser;
+        if (!user) {
+          showMode("signin", signinEmail);
+          setFeedback("Please sign in first to resend your verification email.", "err");
+          return;
+        }
+        await sendEmailVerification(user, { url: getSafeContinueUrl() });
+        setFeedback(`Sent a fresh verification link to ${user.email || "your email address"}.`, "ok");
+      } catch (err) {
+        setFeedback(friendlyError(err), "err");
+      } finally {
+        setBusy(false);
+      }
+    });
+  }
+
+  // Cross-device Email Link completion
+  if (panelCompleteLink) {
+    panelCompleteLink.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      clearAllInvalid();
+      const emailVal = (completeLinkEmail.value || "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+        setInvalid(completeLinkEmail, true);
+        setFeedback("Please enter the email address where you received the sign-in link.", "err");
+        completeLinkEmail.focus();
+        return;
+      }
+      setBusy(true);
+      setFeedback("", "");
+      try {
+        const cred = await signInWithEmailLink(auth, emailVal, window.location.href);
+        clearPendingLinkEmail();
+        try { window.history.replaceState({}, document.title, window.location.pathname); } catch {}
+        setFeedback("Signed in with Email Link!", "ok");
+        await finalizeVerifiedUser(cred.user);
+      } catch (err) {
+        setFeedback(friendlyError(err), "err");
+      } finally {
+        setBusy(false);
+      }
+    });
+  }
+
+  // Sign Out
+  const signOutBtn = document.getElementById("auth-signout-btn");
+  if (signOutBtn) {
+    signOutBtn.addEventListener("click", async () => {
+      try {
+        await signOut(auth);
+      } catch {}
+      renderSignedOut();
+      showMode("signin");
+      setFeedback("You have been signed out.", "ok");
+    });
+  }
+
+  // Handle incoming passwordless sign-in link automatically on page load
+  let incomingLinkHandled = false;
+  if (isSignInWithEmailLink(auth, window.location.href)) {
+    incomingLinkHandled = true;
+    const savedEmail = readPendingLinkEmail();
+    if (!savedEmail) {
+      showMode("complete-link", completeLinkEmail);
+      setFeedback("Enter the email address where you received the sign-in link to finish signing in.", "ok");
+    } else {
+      setBusy(true);
+      signInWithEmailLink(auth, savedEmail, window.location.href)
+        .then(async (cred) => {
+          clearPendingLinkEmail();
+          try { window.history.replaceState({}, document.title, window.location.pathname); } catch {}
+          setFeedback("Signed in with Email Link!", "ok");
+          await finalizeVerifiedUser(cred.user);
+        })
+        .catch((err) => {
+          showMode("complete-link", completeLinkEmail);
+          setFeedback(friendlyError(err), "err");
+        })
+        .finally(() => setBusy(false));
+    }
+  }
+
+  // Restore remembered user automatically across browser sessions
+  onAuthStateChanged(auth, (user) => {
+    if (incomingLinkHandled && isSignInWithEmailLink(auth, window.location.href)) return;
+    if (user && user.emailVerified) {
+      ensureCloudProfile(user).catch(() => {});
+      renderSignedIn(user);
+    } else if (user && !user.emailVerified && currentMode === "verify") {
+      pendingVerifyUser = user;
+    } else {
+      renderSignedOut();
+    }
+  });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initAuthPanel);
+} else {
+  initAuthPanel();
+}

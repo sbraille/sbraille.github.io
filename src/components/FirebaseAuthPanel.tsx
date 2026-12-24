@@ -1,0 +1,965 @@
+import React, { useEffect, useRef, useState } from 'react';
+import type { User } from 'firebase/auth';
+import {
+  Check,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  Mail,
+  RefreshCw,
+  Send,
+  UserCheck,
+  User as UserIcon,
+} from 'lucide-react';
+import {
+  completeEmailLinkSignIn,
+  friendlyFirebaseAuthError,
+  getSavedEmailLinkAddress,
+  isIncomingEmailLinkSignIn,
+  reloadCurrentFirebaseUser,
+  resendVerificationEmailForCurrentUser,
+  sendPasswordlessSignInLink,
+  sendPasswordResetForEmail,
+  signInWithEmailPassword,
+  signInWithGoogleForCloudSync,
+  signUpWithEmailPassword,
+} from '../firebase';
+import { screenReader } from '../utils/screenReaderAssistant';
+
+export type FirebaseAuthMode =
+  | 'signin'
+  | 'signup'
+  | 'email-link'
+  | 'reset'
+  | 'verify-email'
+  | 'complete-link';
+
+interface FirebaseAuthPanelProps {
+  onAuthenticated: (user: User, providerLabel: string) => Promise<void>;
+  requireVerifiedEmail?: boolean;
+  compact?: boolean;
+  onError?: (message: string) => void;
+  onStatus?: (message: string) => void;
+  googleButtonId?: string;
+}
+
+const PRIMARY_TABS: Array<{ id: 'signin' | 'signup' | 'email-link'; label: string }> = [
+  { id: 'signin', label: 'Sign In' },
+  { id: 'signup', label: 'Create Account' },
+  { id: 'email-link', label: 'Email Link' },
+];
+
+const GoogleMark: React.FC = () => (
+  <svg
+    className="w-5 h-5 shrink-0"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <path
+      fill="#4285F4"
+      d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.27 14.29A7.18 7.18 0 0 1 4.9 12c0-.79.14-1.57.37-2.29V6.62H1.29A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.98-3.09z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+    />
+  </svg>
+);
+
+export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
+  onAuthenticated,
+  requireVerifiedEmail = true,
+  compact = false,
+  onError,
+  onStatus,
+  googleButtonId = 'sbraille-google-signin-btn',
+}) => {
+  const [mode, setMode] = useState<FirebaseAuthMode>('signin');
+  const [busy, setBusy] = useState<boolean>(false);
+  const [localError, setLocalError] = useState<string>('');
+  const [localStatus, setLocalStatus] = useState<string>('');
+  const [invalidField, setInvalidField] = useState<string>('');
+
+  const [fullName, setFullName] = useState<string>('');
+  const [email, setEmail] = useState<string>('');
+  const [password, setPassword] = useState<string>('');
+  const [confirmPassword, setConfirmPassword] = useState<string>('');
+  const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [linkEmailPrompt, setLinkEmailPrompt] = useState<string>('');
+  const [linkSentTo, setLinkSentTo] = useState<string>('');
+  const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string>('');
+
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const verifyHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const completeLinkInputRef = useRef<HTMLInputElement | null>(null);
+  const resetEmailInputRef = useRef<HTMLInputElement | null>(null);
+  const signinEmailRef = useRef<HTMLInputElement | null>(null);
+  const signinPassRef = useRef<HTMLInputElement | null>(null);
+  const signupNameRef = useRef<HTMLInputElement | null>(null);
+  const signupEmailRef = useRef<HTMLInputElement | null>(null);
+  const signupPassRef = useRef<HTMLInputElement | null>(null);
+  const signupConfirmRef = useRef<HTMLInputElement | null>(null);
+  const linkEmailRef = useRef<HTMLInputElement | null>(null);
+
+  const errorId = `${googleButtonId}-error-msg`;
+  const hasMinLen = password.length >= 6;
+  const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
+  const activeTabId = mode === 'reset' ? 'signin' : mode;
+
+  const clearFeedback = () => {
+    setLocalError('');
+    setLocalStatus('');
+    setInvalidField('');
+  };
+
+  const reportError = (msg: string, field = '') => {
+    setLocalError(msg);
+    setLocalStatus('');
+    setInvalidField(field);
+    onError?.(msg);
+    screenReader.announce(msg, 'assertive');
+  };
+
+  const reportStatus = (msg: string) => {
+    setLocalStatus(msg);
+    setLocalError('');
+    setInvalidField('');
+    onStatus?.(msg);
+    screenReader.announce(msg, 'polite');
+  };
+
+  const switchMode = (nextMode: FirebaseAuthMode, announceText?: string) => {
+    setMode(nextMode);
+    clearFeedback();
+    if (announceText) {
+      screenReader.announce(announceText, 'polite');
+    }
+    window.setTimeout(() => {
+      if (nextMode === 'verify-email') verifyHeadingRef.current?.focus();
+      if (nextMode === 'complete-link') completeLinkInputRef.current?.focus();
+      if (nextMode === 'reset') resetEmailInputRef.current?.focus();
+    }, 60);
+  };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent, idx: number) => {
+    let nextIdx = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      nextIdx = (idx + 1) % PRIMARY_TABS.length;
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      nextIdx = (idx - 1 + PRIMARY_TABS.length) % PRIMARY_TABS.length;
+    } else if (e.key === 'Home') {
+      nextIdx = 0;
+    } else if (e.key === 'End') {
+      nextIdx = PRIMARY_TABS.length - 1;
+    }
+    if (nextIdx >= 0) {
+      e.preventDefault();
+      const target = PRIMARY_TABS[nextIdx];
+      switchMode(target.id, `Switched to ${target.label}.`);
+      tabRefs.current[nextIdx]?.focus();
+    }
+  };
+
+  const finishWithUser = async (user: User, providerLabel: string) => {
+    if (requireVerifiedEmail && !user.emailVerified) {
+      setPendingVerifyEmail(user.email || email.trim().toLowerCase());
+      setMode('verify-email');
+      reportStatus(
+        `We sent a verification link to ${user.email || 'your email'}. Open it, then select "I Verified — Continue".`
+      );
+      window.setTimeout(() => verifyHeadingRef.current?.focus(), 60);
+      return;
+    }
+    await onAuthenticated(user, providerLabel);
+  };
+
+  useEffect(() => {
+    if (!isIncomingEmailLinkSignIn()) return;
+    const saved = getSavedEmailLinkAddress();
+    if (!saved) {
+      setMode('complete-link');
+      reportStatus('Enter the email address where you received the sign-in link to finish signing in.');
+      window.setTimeout(() => completeLinkInputRef.current?.focus(), 60);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setBusy(true);
+      try {
+        const user = await completeEmailLinkSignIn(saved);
+        if (!cancelled) {
+          await finishWithUser(user, 'Email Link');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setMode('complete-link');
+          reportError(friendlyFirebaseAuthError(err));
+          window.setTimeout(() => completeLinkInputRef.current?.focus(), 60);
+        }
+      } finally {
+        if (!cancelled) setBusy(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleGoogleSignIn = async () => {
+    if (busy) return;
+    setBusy(true);
+    clearFeedback();
+    try {
+      const user = await signInWithGoogleForCloudSync();
+      await finishWithUser(user, 'Google');
+    } catch (err: unknown) {
+      const code =
+        err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        reportStatus('Google sign-in window was closed.');
+      } else {
+        reportError(friendlyFirebaseAuthError(err));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleEmailSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      reportError('Please enter a valid email address.', 'signin-email');
+      signinEmailRef.current?.focus();
+      return;
+    }
+    if (!password) {
+      reportError('Please enter your password.', 'signin-password');
+      signinPassRef.current?.focus();
+      return;
+    }
+    setBusy(true);
+    clearFeedback();
+    try {
+      const user = await signInWithEmailPassword(cleanEmail, password);
+      setPassword('');
+      await finishWithUser(user, 'Email & Password');
+    } catch (err) {
+      reportError(friendlyFirebaseAuthError(err), 'signin-password');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleEmailSignUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const cleanName = fullName.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    if (cleanName.length < 2) {
+      reportError('Please enter your full name.', 'signup-name');
+      signupNameRef.current?.focus();
+      return;
+    }
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      reportError('Please enter a valid email address.', 'signup-email');
+      signupEmailRef.current?.focus();
+      return;
+    }
+    if (password.length < 6) {
+      reportError('Please choose a password with at least 6 characters.', 'signup-password');
+      signupPassRef.current?.focus();
+      return;
+    }
+    if (password !== confirmPassword) {
+      reportError('Passwords do not match. Please type the same password in both boxes.', 'signup-confirm');
+      signupConfirmRef.current?.focus();
+      return;
+    }
+    setBusy(true);
+    clearFeedback();
+    try {
+      const { user, verificationSent } = await signUpWithEmailPassword(cleanEmail, password, cleanName);
+      setPassword('');
+      setConfirmPassword('');
+      if (requireVerifiedEmail && !user.emailVerified) {
+        setPendingVerifyEmail(cleanEmail);
+        setMode('verify-email');
+        reportStatus(
+          verificationSent
+            ? `Account created! We sent a verification link to ${cleanEmail}. Open it in your inbox, then select "I Verified — Continue".`
+            : `Account created for ${cleanEmail}. Select "Resend Verification Email" below to send the link.`
+        );
+        window.setTimeout(() => verifyHeadingRef.current?.focus(), 60);
+      } else {
+        await finishWithUser(user, 'Email & Password');
+      }
+    } catch (err) {
+      reportError(friendlyFirebaseAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSendPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      reportError('Please enter the email address for your account.', 'reset-email');
+      resetEmailInputRef.current?.focus();
+      return;
+    }
+    setBusy(true);
+    clearFeedback();
+    try {
+      await sendPasswordResetForEmail(cleanEmail);
+      reportStatus(
+        `If an account exists for ${cleanEmail}, we sent a password reset link. Please check your inbox and Spam folder.`
+      );
+    } catch (err) {
+      reportError(friendlyFirebaseAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSendEmailLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      reportError('Please enter a valid email address to receive your sign-in link.', 'link-email');
+      linkEmailRef.current?.focus();
+      return;
+    }
+    setBusy(true);
+    clearFeedback();
+    try {
+      await sendPasswordlessSignInLink(cleanEmail);
+      setLinkSentTo(cleanEmail);
+      reportStatus(
+        `Sign-in link sent to ${cleanEmail}. Open the email and double-tap the link to sign in automatically.`
+      );
+    } catch (err) {
+      reportError(friendlyFirebaseAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCompleteManualEmailLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const cleanEmail = linkEmailPrompt.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      reportError('Please enter the email address where you received the sign-in link.', 'complete-email');
+      completeLinkInputRef.current?.focus();
+      return;
+    }
+    setBusy(true);
+    clearFeedback();
+    try {
+      const user = await completeEmailLinkSignIn(cleanEmail);
+      await finishWithUser(user, 'Email Link');
+    } catch (err) {
+      reportError(friendlyFirebaseAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCheckVerifiedAndContinue = async () => {
+    if (busy) return;
+    setBusy(true);
+    clearFeedback();
+    try {
+      const refreshed = await reloadCurrentFirebaseUser();
+      if (!refreshed) {
+        setMode('signin');
+        reportError('Please sign in with your email and password to continue.');
+        return;
+      }
+      if (!refreshed.emailVerified) {
+        reportError(
+          `Your email (${refreshed.email || pendingVerifyEmail}) is not verified yet. Open the link in your inbox (also check Spam or Junk), then try again.`
+        );
+        return;
+      }
+      await onAuthenticated(refreshed, 'Email & Password');
+    } catch (err) {
+      reportError(friendlyFirebaseAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (busy) return;
+    setBusy(true);
+    clearFeedback();
+    try {
+      await resendVerificationEmailForCurrentUser();
+      reportStatus(`Sent a fresh verification link to ${pendingVerifyEmail || 'your email address'}.`);
+    } catch (err) {
+      reportError(friendlyFirebaseAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const inputClass =
+    'w-full min-h-[48px] px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm placeholder:text-slate-400 focus:outline-none focus:border-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 transition-colors';
+
+  const errorInputClass = 'border-rose-400 focus:border-rose-400';
+
+  return (
+    <div className={compact ? 'space-y-4 text-left' : 'space-y-4'}>
+      {localError && (
+        <div
+          id={errorId}
+          role="alert"
+          className="p-3.5 rounded-xl bg-rose-950/70 border border-rose-400/70 text-rose-100 text-sm font-medium leading-relaxed"
+        >
+          {localError}
+        </div>
+      )}
+      {localStatus && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="p-3.5 rounded-xl bg-emerald-950/60 border border-emerald-400/60 text-emerald-100 text-sm font-medium leading-relaxed"
+        >
+          {localStatus}
+        </div>
+      )}
+
+      {mode !== 'verify-email' && mode !== 'complete-link' && (
+        <>
+          <button
+            id={googleButtonId}
+            type="button"
+            onClick={() => void handleGoogleSignIn()}
+            disabled={busy}
+            className="w-full min-h-[50px] py-3 px-5 rounded-xl bg-white hover:bg-slate-100 disabled:opacity-60 text-slate-950 font-bold text-sm sm:text-base flex items-center justify-center gap-3 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+          >
+            <GoogleMark />
+            <span>{busy ? 'Please wait...' : 'Continue with Google'}</span>
+          </button>
+
+          <div className="flex items-center gap-3 text-xs text-slate-400" aria-hidden="true">
+            <span className="h-px flex-1 bg-slate-800" />
+            <span>or use your email</span>
+            <span className="h-px flex-1 bg-slate-800" />
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Email account options"
+            className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800"
+          >
+            {PRIMARY_TABS.map((tab, idx) => {
+              const selected = activeTabId === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  ref={(el) => {
+                    tabRefs.current[idx] = el;
+                  }}
+                  id={`${googleButtonId}-tab-${tab.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls={`${googleButtonId}-panel-${tab.id}`}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => switchMode(tab.id, `Switched to ${tab.label}.`)}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  className={`min-h-[44px] py-2 px-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${
+                    selected
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {/* Sign In with Email & Password */}
+      {mode === 'signin' && (
+        <form
+          id={`${googleButtonId}-panel-signin`}
+          role="tabpanel"
+          aria-labelledby={`${googleButtonId}-tab-signin`}
+          onSubmit={handleEmailSignIn}
+          noValidate
+          className="space-y-3.5"
+        >
+          <div>
+            <label
+              htmlFor={`${googleButtonId}-signin-email`}
+              className="block text-sm font-semibold text-slate-100 mb-1.5"
+            >
+              Email Address
+            </label>
+            <div className="relative">
+              <Mail
+                className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                ref={signinEmailRef}
+                id={`${googleButtonId}-signin-email`}
+                type="email"
+                required
+                autoComplete="email"
+                aria-invalid={invalidField === 'signin-email'}
+                aria-describedby={invalidField === 'signin-email' && localError ? errorId : undefined}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                className={`${inputClass} pl-10 ${invalidField === 'signin-email' ? errorInputClass : ''}`}
+              />
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label
+                htmlFor={`${googleButtonId}-signin-pass`}
+                className="block text-sm font-semibold text-slate-100"
+              >
+                Password
+              </label>
+              <button
+                type="button"
+                onClick={() => switchMode('reset', 'Switched to password reset.')}
+                className="text-xs font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-4 cursor-pointer min-h-[28px] px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 rounded"
+              >
+                Forgot password?
+              </button>
+            </div>
+            <div className="relative">
+              <Lock
+                className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                ref={signinPassRef}
+                id={`${googleButtonId}-signin-pass`}
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                aria-invalid={invalidField === 'signin-password'}
+                aria-describedby={invalidField === 'signin-password' && localError ? errorId : undefined}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                className={`${inputClass} pl-10 pr-12 ${invalidField === 'signin-password' ? errorInputClass : ''}`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-lg text-slate-300 hover:text-white cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full min-h-[50px] py-3 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+          >
+            <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{busy ? 'Signing in...' : 'Sign In'}</span>
+          </button>
+        </form>
+      )}
+
+      {/* Create Free Account */}
+      {mode === 'signup' && (
+        <form
+          id={`${googleButtonId}-panel-signup`}
+          role="tabpanel"
+          aria-labelledby={`${googleButtonId}-tab-signup`}
+          onSubmit={handleEmailSignUp}
+          noValidate
+          className="space-y-3.5"
+        >
+          <div>
+            <label
+              htmlFor={`${googleButtonId}-signup-name`}
+              className="block text-sm font-semibold text-slate-100 mb-1.5"
+            >
+              Full Name
+            </label>
+            <div className="relative">
+              <UserIcon
+                className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                ref={signupNameRef}
+                id={`${googleButtonId}-signup-name`}
+                type="text"
+                required
+                autoComplete="name"
+                aria-invalid={invalidField === 'signup-name'}
+                aria-describedby={invalidField === 'signup-name' && localError ? errorId : undefined}
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Your full name"
+                className={`${inputClass} pl-10 ${invalidField === 'signup-name' ? errorInputClass : ''}`}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor={`${googleButtonId}-signup-email`}
+              className="block text-sm font-semibold text-slate-100 mb-1.5"
+            >
+              Email Address
+            </label>
+            <div className="relative">
+              <Mail
+                className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                ref={signupEmailRef}
+                id={`${googleButtonId}-signup-email`}
+                type="email"
+                required
+                autoComplete="email"
+                aria-invalid={invalidField === 'signup-email'}
+                aria-describedby={invalidField === 'signup-email' && localError ? errorId : undefined}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                className={`${inputClass} pl-10 ${invalidField === 'signup-email' ? errorInputClass : ''}`}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor={`${googleButtonId}-signup-pass`}
+              className="block text-sm font-semibold text-slate-100 mb-1.5"
+            >
+              Password
+            </label>
+            <div className="relative">
+              <Lock
+                className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                ref={signupPassRef}
+                id={`${googleButtonId}-signup-pass`}
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={6}
+                autoComplete="new-password"
+                aria-invalid={invalidField === 'signup-password'}
+                aria-describedby={`${googleButtonId}-pw-rules`}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 6 characters"
+                className={`${inputClass} pl-10 pr-12 ${invalidField === 'signup-password' ? errorInputClass : ''}`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide passwords' : 'Show passwords'}
+                aria-pressed={showPassword}
+                className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-lg text-slate-300 hover:text-white cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor={`${googleButtonId}-signup-confirm`}
+              className="block text-sm font-semibold text-slate-100 mb-1.5"
+            >
+              Confirm Password
+            </label>
+            <div className="relative">
+              <Lock
+                className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                ref={signupConfirmRef}
+                id={`${googleButtonId}-signup-confirm`}
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={6}
+                autoComplete="new-password"
+                aria-invalid={invalidField === 'signup-confirm'}
+                aria-describedby={`${googleButtonId}-pw-rules`}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter your password"
+                className={`${inputClass} pl-10 ${invalidField === 'signup-confirm' ? errorInputClass : ''}`}
+              />
+            </div>
+          </div>
+
+          <ul
+            id={`${googleButtonId}-pw-rules`}
+            aria-live="polite"
+            className="flex flex-wrap gap-x-4 gap-y-1 text-xs pt-0.5"
+          >
+            <li
+              className={`inline-flex items-center gap-1.5 ${
+                hasMinLen ? 'text-emerald-300 font-semibold' : 'text-slate-400'
+              }`}
+            >
+              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>6 or more characters</span>
+            </li>
+            <li
+              className={`inline-flex items-center gap-1.5 ${
+                passwordsMatch ? 'text-emerald-300 font-semibold' : 'text-slate-400'
+              }`}
+            >
+              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Passwords match</span>
+            </li>
+          </ul>
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full min-h-[50px] py-3 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+          >
+            <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{busy ? 'Creating account...' : 'Create Free Account'}</span>
+          </button>
+        </form>
+      )}
+
+      {/* Passwordless Email Link */}
+      {mode === 'email-link' && (
+        <form
+          id={`${googleButtonId}-panel-email-link`}
+          role="tabpanel"
+          aria-labelledby={`${googleButtonId}-tab-email-link`}
+          onSubmit={handleSendEmailLink}
+          noValidate
+          className="space-y-3.5"
+        >
+          <p className="text-sm text-slate-300 leading-relaxed">
+            Sign in with no password. Enter your email and we will send a one-tap link straight to your inbox.
+          </p>
+          <div>
+            <label
+              htmlFor={`${googleButtonId}-link-email`}
+              className="block text-sm font-semibold text-slate-100 mb-1.5"
+            >
+              Email Address
+            </label>
+            <div className="relative">
+              <Mail
+                className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                ref={linkEmailRef}
+                id={`${googleButtonId}-link-email`}
+                type="email"
+                required
+                autoComplete="email"
+                aria-invalid={invalidField === 'link-email'}
+                aria-describedby={invalidField === 'link-email' && localError ? errorId : undefined}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                className={`${inputClass} pl-10 ${invalidField === 'link-email' ? errorInputClass : ''}`}
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full min-h-[50px] py-3 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+          >
+            <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>
+              {busy
+                ? 'Sending link...'
+                : linkSentTo
+                  ? 'Send Another Sign-In Link'
+                  : 'Send Sign-In Link'}
+            </span>
+          </button>
+        </form>
+      )}
+
+      {/* Forgot Password */}
+      {mode === 'reset' && (
+        <form onSubmit={handleSendPasswordReset} noValidate className="space-y-3.5">
+          <p className="text-sm text-slate-300 leading-relaxed">
+            Enter your account email and we will send you a secure link to choose a new password.
+          </p>
+          <div>
+            <label
+              htmlFor={`${googleButtonId}-reset-email`}
+              className="block text-sm font-semibold text-slate-100 mb-1.5"
+            >
+              Email Address
+            </label>
+            <div className="relative">
+              <Mail
+                className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                ref={resetEmailInputRef}
+                id={`${googleButtonId}-reset-email`}
+                type="email"
+                required
+                autoComplete="email"
+                aria-invalid={invalidField === 'reset-email'}
+                aria-describedby={invalidField === 'reset-email' && localError ? errorId : undefined}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                className={`${inputClass} pl-10 ${invalidField === 'reset-email' ? errorInputClass : ''}`}
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full min-h-[50px] py-3 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+          >
+            <KeyRound className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{busy ? 'Sending link...' : 'Send Reset Link'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => switchMode('signin', 'Returned to sign in.')}
+            className="w-full min-h-[44px] text-sm font-semibold text-slate-300 hover:text-white underline underline-offset-4 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 rounded-lg"
+          >
+            Back to Sign In
+          </button>
+        </form>
+      )}
+
+      {/* Verify Email Step */}
+      {mode === 'verify-email' && (
+        <div className="space-y-4 pt-1 border-t border-slate-800">
+          <h3
+            ref={verifyHeadingRef}
+            tabIndex={-1}
+            className="text-base font-bold text-white flex items-center gap-2 focus:outline-none"
+          >
+            <Mail className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+            <span>Verify your email address</span>
+          </h3>
+          <p className="text-sm text-slate-300 leading-relaxed">
+            Open the verification link sent to{' '}
+            <strong className="text-white">{pendingVerifyEmail || email || 'your email'}</strong>{' '}
+            (check Spam or Junk if you do not see it), then press the button below.
+          </p>
+          <button
+            type="button"
+            onClick={() => void handleCheckVerifiedAndContinue()}
+            disabled={busy}
+            className="w-full min-h-[50px] py-3 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-bold text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{busy ? 'Checking...' : 'I Verified — Continue'}</span>
+          </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <button
+              type="button"
+              onClick={() => void handleResendVerification()}
+              disabled={busy}
+              className="text-amber-300 hover:text-amber-200 font-semibold underline underline-offset-4 inline-flex items-center gap-1.5 min-h-[40px] cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Resend email</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => switchMode('signin', 'Returned to sign in.')}
+              className="text-slate-300 hover:text-white underline underline-offset-4 min-h-[40px] cursor-pointer"
+            >
+              Back to Sign In
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Cross-device Passwordless Link Confirmation */}
+      {mode === 'complete-link' && (
+        <form onSubmit={handleCompleteManualEmailLink} noValidate className="space-y-4 pt-1 border-t border-slate-800">
+          <h3 className="text-base font-bold text-white flex items-center gap-2">
+            <Mail className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+            <span>Confirm your email address</span>
+          </h3>
+          <p className="text-sm text-slate-300 leading-relaxed">
+            Type the email address where you received the sign-in link to finish signing in safely.
+          </p>
+          <div>
+            <label
+              htmlFor={`${googleButtonId}-confirm-link-email`}
+              className="block text-sm font-semibold text-slate-100 mb-1.5"
+            >
+              Email Address
+            </label>
+            <input
+              ref={completeLinkInputRef}
+              id={`${googleButtonId}-confirm-link-email`}
+              type="email"
+              required
+              autoComplete="email"
+              aria-invalid={invalidField === 'complete-email'}
+              aria-describedby={invalidField === 'complete-email' && localError ? errorId : undefined}
+              value={linkEmailPrompt}
+              onChange={(e) => setLinkEmailPrompt(e.target.value)}
+              placeholder="name@example.com"
+              className={`${inputClass} ${invalidField === 'complete-email' ? errorInputClass : ''}`}
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full min-h-[50px] py-3 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-bold text-sm sm:text-base cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+          >
+            {busy ? 'Signing in...' : 'Complete Sign-In'}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+};
