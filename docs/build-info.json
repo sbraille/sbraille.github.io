@@ -1,25 +1,35 @@
 {
   "version": "1.0",
   "tag": "v1.0.0",
-  "builtAtIso": "2026-12-24T22:28:25.582Z",
-  "builtAtDisplayPkt": "25 Dec 2026, 03:28 am PKT",
-  "builtAtDisplayUtc": "24 Dec 2026, 22:28 UTC",
+  "builtAtIso": "2026-12-24T22:47:17.980Z",
+  "builtAtDisplayPkt": "25 Dec 2026, 03:47 am PKT",
+  "builtAtDisplayUtc": "24 Dec 2026, 22:47 UTC",
   "releaseUrl": "https://github.com/sbraille/sbraille.github.io/releases/latest",
   "assets": {
     "SBraille-1.0.0-Android.apk": {
       "size": "14.4 MB",
-      "sizeBytes": 15115650,
-      "updatedAt": "2026-12-24T22:28:25.582Z"
+      "sizeBytes": 15115649,
+      "updatedAt": "2026-12-24T22:47:17.980Z"
     },
     "SBraille-1.0.0-Linux.AppImage": {
       "size": "117.3 MB",
-      "sizeBytes": 123022487,
-      "updatedAt": "2026-12-24T22:28:25.582Z"
+      "sizeBytes": 123022425,
+      "updatedAt": "2026-12-24T22:47:17.980Z"
     },
     "SBraille-1.0.0-Linux.deb": {
       "size": "83.3 MB",
-      "sizeBytes": 87307784,
-      "updatedAt": "2026-12-24T22:28:25.582Z"
+      "sizeBytes": 87312712,
+      "updatedAt": "2026-12-24T22:47:17.980Z"
+    },
+    "SBraille-nsis-1.0.0-Windows.exe": {
+      "size": "91.0 MB",
+      "sizeBytes": 95449114,
+      "updatedAt": "2026-12-24T22:47:17.980Z"
+    },
+    "SBraille-portable-1.0.0-Windows.exe": {
+      "size": "90.9 MB",
+      "sizeBytes": 95300423,
+      "updatedAt": "2026-12-24T22:47:17.980Z"
     }
   }
 }
