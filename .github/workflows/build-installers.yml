@@ -28,6 +28,8 @@ concurrency:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 jobs:
   build-web:
@@ -108,6 +110,99 @@ jobs:
           echo "::notice title=${{ matrix.os-label }} Installer::Installing Electron packaging tools..."
           npm install --no-audit --no-fund --loglevel=info
           echo "Electron builder tools ready for ${{ matrix.os-label }}."
+
+      - name: "Ensure Windows branding icon and installer banners exist"
+        if: ${{ matrix.os-label == 'Windows' }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "desktop/build" | Out-Null
+          $srcPng = "public/pwa-512x512.png"
+          $iconPng = "desktop/build/icon.png"
+          $iconIco = "desktop/build/icon.ico"
+          $sidebarBmp = "desktop/build/installerSidebar.bmp"
+          $headerBmp = "desktop/build/installerHeader.bmp"
+          if (-not (Test-Path $iconPng) -and (Test-Path $srcPng)) {
+            Copy-Item $srcPng $iconPng -Force
+          }
+          Add-Type -AssemblyName System.Drawing
+          if (-not (Test-Path $iconIco) -and (Test-Path $iconPng)) {
+            $orig = [System.Drawing.Image]::FromFile((Resolve-Path $iconPng).Path)
+            $sizes = @(16, 32, 48, 64, 128, 256)
+            $pngBlobs = @()
+            foreach ($s in $sizes) {
+              $bmp = New-Object System.Drawing.Bitmap $s, $s
+              $g = [System.Drawing.Graphics]::FromImage($bmp)
+              $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+              $g.DrawImage($orig, 0, 0, $s, $s)
+              $g.Dispose()
+              $ms = New-Object System.IO.MemoryStream
+              $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+              $pngBlobs += ,$ms.ToArray()
+              $ms.Dispose()
+              $bmp.Dispose()
+            }
+            $orig.Dispose()
+            $fs = [System.IO.File]::Create((Join-Path (Get-Location) $iconIco))
+            $bw = New-Object System.IO.BinaryWriter $fs
+            $bw.Write([uint16]0); $bw.Write([uint16]1); $bw.Write([uint16]$sizes.Count)
+            $offset = 6 + (16 * $sizes.Count)
+            for ($i = 0; $i -lt $sizes.Count; $i++) {
+              $dim = if ($sizes[$i] -ge 256) { [byte]0 } else { [byte]$sizes[$i] }
+              $blob = $pngBlobs[$i]
+              $bw.Write($dim); $bw.Write($dim); $bw.Write([byte]0); $bw.Write([byte]0)
+              $bw.Write([uint16]1); $bw.Write([uint16]32)
+              $bw.Write([uint32]$blob.Length); $bw.Write([uint32]$offset)
+              $offset += $blob.Length
+            }
+            foreach ($blob in $pngBlobs) { $bw.Write($blob) }
+            $bw.Close(); $fs.Close()
+            Write-Host "Generated desktop/build/icon.ico"
+          }
+          if (-not (Test-Path $sidebarBmp) -and (Test-Path $iconPng)) {
+            $bmp = New-Object System.Drawing.Bitmap 164, 314, ([System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $rect = New-Object System.Drawing.Rectangle 0, 0, 164, 314
+            $brush = New-Object System.Drawing.Drawing2D.LinearGradientBrush $rect, ([System.Drawing.Color]::FromArgb(15,23,42)), ([System.Drawing.Color]::FromArgb(11,18,32)), 90
+            $g.FillRectangle($brush, $rect)
+            $amber = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(245,158,11))
+            $g.FillRectangle($amber, 0, 0, 4, 314)
+            $g.FillRectangle($amber, 20, 168, 124, 2)
+            $iconImg = [System.Drawing.Image]::FromFile((Resolve-Path $iconPng).Path)
+            $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            $g.DrawImage($iconImg, 34, 42, 96, 96)
+            $sf = New-Object System.Drawing.StringFormat; $sf.Alignment = [System.Drawing.StringAlignment]::Center
+            $fTitle = New-Object System.Drawing.Font("Segoe UI", 18, [System.Drawing.FontStyle]::Bold)
+            $fSub = New-Object System.Drawing.Font("Segoe UI", 9, [System.Drawing.FontStyle]::Regular)
+            $fTag = New-Object System.Drawing.Font("Segoe UI", 8, [System.Drawing.FontStyle]::Regular)
+            $g.DrawString("SBraille", $fTitle, [System.Drawing.Brushes]::White, [System.Drawing.RectangleF]::new(6, 182, 152, 34), $sf)
+            $g.DrawString("Version 1.0", $fSub, $amber, [System.Drawing.RectangleF]::new(6, 218, 152, 20), $sf)
+            $g.DrawString("Every Dot.`nEvery Device.`nEverywhere.", $fTag, [System.Drawing.Brushes]::LightGray, [System.Drawing.RectangleF]::new(6, 244, 152, 48), $sf)
+            $g.DrawString("372 Tables · 331 Languages", $fTag, [System.Drawing.Brushes]::Silver, [System.Drawing.RectangleF]::new(6, 290, 152, 18), $sf)
+            $iconImg.Dispose(); $g.Dispose()
+            $bmp.Save((Join-Path (Get-Location) $sidebarBmp), [System.Drawing.Imaging.ImageFormat]::Bmp)
+            $bmp.Dispose()
+            Write-Host "Generated desktop/build/installerSidebar.bmp"
+          }
+          if (-not (Test-Path $headerBmp) -and (Test-Path $iconPng)) {
+            $bmp = New-Object System.Drawing.Bitmap 150, 57, ([System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $navy = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(15,23,42))
+            $g.FillRectangle($navy, 0, 0, 150, 57)
+            $amber = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(245,158,11))
+            $g.FillRectangle($amber, 0, 54, 150, 3)
+            $iconImg = [System.Drawing.Image]::FromFile((Resolve-Path $iconPng).Path)
+            $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            $g.DrawImage($iconImg, 10, 9, 36, 36)
+            $fTitle = New-Object System.Drawing.Font("Segoe UI", 12, [System.Drawing.FontStyle]::Bold)
+            $fSub = New-Object System.Drawing.Font("Segoe UI", 7.5, [System.Drawing.FontStyle]::Regular)
+            $g.DrawString("SBraille", $fTitle, [System.Drawing.Brushes]::White, 52, 9)
+            $g.DrawString("v1.0 Setup", $fSub, $amber, 53, 30)
+            $iconImg.Dispose(); $g.Dispose()
+            $bmp.Save((Join-Path (Get-Location) $headerBmp), [System.Drawing.Imaging.ImageFormat]::Bmp)
+            $bmp.Dispose()
+            Write-Host "Generated desktop/build/installerHeader.bmp"
+          }
+          Get-ChildItem desktop/build/ | Format-Table Name, Length
 
       - name: "Step 5/5: Package ${{ matrix.os-label }} installer (2-4 min)"
         working-directory: desktop
@@ -450,3 +545,26 @@ jobs:
           tag_name: ${{ needs.publish-release.outputs.tag }}
           fail_on_unmatched_files: false
           files: desktop/release/*.dmg
+
+  deploy-pages:
+    name: "5/5 Publish Live Downloads Page (sbraille.github.io)"
+    needs: publish-release
+    if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout updated repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
