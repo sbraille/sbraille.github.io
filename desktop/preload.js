@@ -1,0 +1,26 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('sbrailleDesktop', {
+  isDesktop: true,
+  platform: process.platform,
+  consumePendingOpenFile: () => ipcRenderer.invoke('sbraille:consume-pending-open-file'),
+  onOpenFile: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('sbraille:open-file', listener);
+    return () => ipcRenderer.removeListener('sbraille:open-file', listener);
+  },
+  setWindowTitle: (title) => {
+    if (typeof title === 'string') {
+      ipcRenderer.send('sbraille:set-window-title', title.slice(0, 160));
+    }
+  },
+  setDirtyState: (isDirty) => {
+    ipcRenderer.send('sbraille:set-dirty-state', Boolean(isDirty));
+  },
+  toggleFullscreen: () => ipcRenderer.invoke('sbraille:toggle-fullscreen'),
+  adjustZoom: (delta) => ipcRenderer.invoke('sbraille:adjust-zoom', Number(delta) || 0),
+  resetZoom: () => ipcRenderer.invoke('sbraille:reset-zoom'),
+  getZoomPercent: () => ipcRenderer.invoke('sbraille:get-zoom-percent'),
+  getAppVersion: () => ipcRenderer.invoke('sbraille:get-app-version'),
+});

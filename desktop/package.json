@@ -27,10 +27,39 @@
     },
     "files": [
       "main.js",
+      "preload.js",
+      "splash.html",
       "www/**/*",
       "package.json"
     ],
+    "fileAssociations": [
+      {
+        "ext": "brf",
+        "name": "Braille Ready Format Document",
+        "description": "SBraille Braille Ready Format (.brf)",
+        "role": "Editor"
+      },
+      {
+        "ext": "brl",
+        "name": "Braille Document",
+        "description": "SBraille Braille Document (.brl)",
+        "role": "Editor"
+      },
+      {
+        "ext": "btf",
+        "name": "Braille Text Format Document",
+        "description": "SBraille Braille Text File (.btf)",
+        "role": "Editor"
+      },
+      {
+        "ext": "txt",
+        "name": "Text Document",
+        "description": "Open with SBraille",
+        "role": "Editor"
+      }
+    ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         { "target": "nsis", "arch": ["x64"] },
         { "target": "portable", "arch": ["x64"] }
@@ -46,6 +75,12 @@
       "deleteAppDataOnUninstall": false,
       "runAfterFinish": true,
       "installerLanguages": ["en_US"],
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp",
+      "include": "build/installer.nsh",
       "artifactName": "SBraille-nsis-${version}-Windows.${ext}"
     },
     "portable": {

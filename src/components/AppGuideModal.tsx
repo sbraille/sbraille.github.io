@@ -151,6 +151,27 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
   const shortcutGroups = useMemo(
     () => [
       {
+        id: 'windows-desktop',
+        title: 'Windows Desktop & Power Navigation',
+        accentClass: 'text-sky-300',
+        items: [
+          { command: 'Focus Application Menu Bar (File, Edit, View, Braille, Insert, Tools, Help)', keys: 'F10', scope: 'Desktop & Wide Screens' },
+          { command: 'Open Quick Command Palette (Search & Run Any Command)', keys: 'Ctrl + K  or  Ctrl + Shift + P', scope: 'Everywhere' },
+          { command: 'Open Keyboard Shortcuts Reference', keys: 'F1  or  Alt + /', scope: 'Everywhere' },
+          { command: 'Cycle Focus: Menu Bar / Document Header / Typing Area', keys: 'F6', scope: 'Everywhere' },
+          { command: 'Go to Editor Line or Braille Page', keys: 'Ctrl + G', scope: 'Typing Workspace' },
+          { command: 'Undo / Redo Last Edit', keys: 'Ctrl + Z  /  Ctrl + Y (or Ctrl + Shift + Z)', scope: 'Typing Workspace' },
+          { command: 'Find Next / Previous Match', keys: 'F3  /  Shift + F3', scope: 'Typing Workspace' },
+          { command: 'Toggle Word Wrap in Editor', keys: 'Ctrl + Shift + W', scope: 'Typing Workspace' },
+          { command: 'Toggle Expanded / Compact Editor Height', keys: 'Ctrl + Shift + E', scope: 'Typing Workspace' },
+          { command: 'Switch Direct Braille / Translate Mode', keys: 'Ctrl + Shift + D', scope: 'Typing Workspace' },
+          { command: 'Speak Current Line at Cursor', keys: 'Alt + Shift + L', scope: 'Typing Workspace' },
+          { command: 'Speak Cursor Cell Braille Dots', keys: 'Alt + Shift + D', scope: 'Typing Workspace' },
+          { command: 'Toggle Full Screen (Windows App)', keys: 'F11', scope: 'Desktop App' },
+          { command: 'Zoom In / Out / Reset (Low Vision)', keys: 'Ctrl + = / Ctrl + - / Ctrl + 0', scope: 'Desktop App' },
+        ],
+      },
+      {
         id: 'global',
         title: 'Global Navigation & Windows',
         accentClass: 'text-amber-400',
@@ -1048,46 +1069,109 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                   <span>Using SBraille on Windows (NVDA, JAWS &amp; Narrator)</span>
                 </h2>
                 <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
-                  On Windows 10 and Windows 11, SBraille runs smoothly in Microsoft Edge, Google Chrome, or Firefox alongside NVDA, JAWS, and Windows Narrator—with full keyboard shortcuts and USB/Bluetooth Braille display support.
+                  SBraille for Windows 10 and Windows 11 is a full, keyboard-first Braille workspace built from the ground up for <strong>NVDA, JAWS, Windows Narrator</strong>, refreshable Braille displays, and direct embossing. You can install the standalone desktop app (recommended), run the portable edition, or use SBraille in Edge, Chrome, or Firefox.
                 </p>
 
                 <div className="space-y-3 text-xs text-slate-300">
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-2">
-                    <h3 className="font-bold text-amber-300 text-sm">NVDA &amp; JAWS Focus Mode Tips</h3>
+                    <h3 className="font-bold text-amber-300 text-sm">Standalone Windows Installer &amp; Startup Experience</h3>
                     <ul className="list-disc pl-5 space-y-1.5 leading-relaxed">
-                      <li><strong>Switching into Typing Smoothly:</strong> Press <kbd className="text-amber-400">E</kbd> (Next Edit Field) in Browse/Virtual PC Cursor mode or activate <em>Type Here</em> to enter Focus/Forms Mode directly inside the typing box.</li>
-                      <li><strong>Keep One Clear Voice:</strong> Leave SBraille on its default <em>App Speech: Off</em> mode so NVDA, JAWS, or Narrator speaks cleanly without duplicate announcements.</li>
-                      <li><strong>Perkins FDS-JKL Chording on Windows:</strong> While in Focus Mode, enable <em>FDS-JKL Hardware Keys</em> (<kbd className="text-amber-400">Alt + E</kbd>) to type 6-dot or 8-dot chords on your standard PC keyboard. Press <kbd className="text-amber-400">Alt + E</kbd> again anytime to return to regular QWERTY typing.</li>
-                      <li><strong>Installing as a Windows Desktop App:</strong> In Edge or Chrome, click the <strong>Install App</strong> button in the SBraille header (or the browser address bar) to pin SBraille to your Start Menu and Taskbar so it opens in its own clean window offline.</li>
+                      <li><strong>Setup Wizard &amp; Portable Editions:</strong> Download <code>SBraille-nsis-1.0.0-Windows.exe</code> for the full guided, keyboard-friendly Setup Wizard (with custom SBraille Start Menu/Taskbar icon, Desktop shortcut, and choice of install folder), or <code>SBraille-portable-1.0.0-Windows.exe</code> to run directly without installing.</li>
+                      <li><strong>Open Braille Files Directly from File Explorer:</strong> Once installed, double-clicking or pressing <kbd className="text-amber-400">Enter</kbd> on any <code>.brf</code>, <code>.brl</code>, <code>.btf</code>, or <code>.txt</code> file opens it straight inside your SBraille workspace.</li>
+                      <li><strong>Accessible Startup Screen &amp; Window Memory:</strong> On launch, a brief high-contrast startup screen announces readiness while SBraille prepares your offline Braille tables and fonts. SBraille remembers your window size and position, shows the active document title and unsaved changes in the title bar, and gently warns before closing if you have unsaved edits.</li>
+                      <li><strong>All 372 Tables &amp; Multilingual Fonts Ready:</strong> Full Unicode Braille cells plus built-in fonts for Urdu (Nastaliq), Arabic (Naskh), Indic scripts, Hebrew, Thai, Armenian, Georgian, Tibetan, Khmer, Myanmar, Lao, and European languages are bundled and ready to read cleanly.</li>
                     </ul>
                   </div>
 
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-2">
-                    <h3 className="font-bold text-sky-300 text-sm">Essential Windows Shortcuts</h3>
+                    <h3 className="font-bold text-emerald-300 text-sm">Desktop Menu Bar, Command Palette &amp; Screen-Reader Tips</h3>
+                    <ul className="list-disc pl-5 space-y-1.5 leading-relaxed">
+                      <li><strong>Classic Desktop Menu Bar (<kbd className="text-amber-400">F10</kbd>):</strong> Press <kbd className="text-amber-400">F10</kbd> anytime to open the full desktop menu bar (File, Edit, View, Tools, Document, Settings, and Help). Move with arrow keys, press <kbd className="text-amber-400">Enter</kbd> to activate, or <kbd className="text-amber-400">Esc</kbd> to return directly to your document.</li>
+                      <li><strong>Expanded Help Menu:</strong> Open <em>Help</em> from the menu bar to reach the User Guide (<kbd className="text-amber-400">Alt + G</kbd>), this Windows Accessibility Guide, Keyboard Shortcuts (<kbd className="text-amber-400">F1</kbd>), Search All Commands (<kbd className="text-amber-400">Ctrl + K</kbd>), Guided Audio Tour, Welcome Audio (<kbd className="text-amber-400">Alt + W</kbd>), Account &amp; Subscription, What&rsquo;s New, Updates &amp; Downloads (<kbd className="text-amber-400">Alt + I</kbd>), WhatsApp support, Email support, the official website (<code>sbraille.github.io</code>), and About SBraille v1.0.</li>
+                      <li><strong>Switching into Typing Smoothly:</strong> Press <kbd className="text-amber-400">E</kbd> (Next Edit Field) in NVDA Browse Mode or JAWS Virtual PC Cursor mode—or press <kbd className="text-amber-400">F6</kbd> to cycle between workspace areas—to jump straight into Focus/Forms Mode inside the editor.</li>
+                      <li><strong>Keep One Clear Voice:</strong> Leave SBraille on its default <em>App Speech: Off</em> mode so NVDA, JAWS, or Narrator speaks cleanly without duplicate announcements.</li>
+                      <li><strong>Perkins FDS-JKL Chording on Windows:</strong> While in Focus Mode, press <kbd className="text-amber-400">Alt + E</kbd> to type 6-dot or 8-dot chords on your standard PC keyboard. Press <kbd className="text-amber-400">Alt + E</kbd> again anytime to switch back to regular QWERTY typing.</li>
+                    </ul>
+                  </div>
+
+                  <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-2">
+                    <h3 className="font-bold text-sky-300 text-sm">Essential Windows Desktop Shortcuts</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between">
-                        <span>Save &amp; Export .BRF:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + S / Alt + S</kbd>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Desktop Menu Bar:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">F10</kbd>
                       </div>
-                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between">
-                        <span>Open .BRF / Text File:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + O / Alt + O</kbd>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Command Palette (Search All):</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + K / Ctrl + Shift + P</kbd>
                       </div>
-                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between">
-                        <span>Find &amp; Replace (Text / Braille):</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + F / Ctrl + H</kbd>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Keyboard Shortcuts Guide:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">F1 / Alt + /</kbd>
                       </div>
-                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between">
-                        <span>Paste at Cursor:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + V or Paste Button</kbd>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Switch Workspace Areas:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">F6 / Shift + F6</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Open / Save &amp; Export .BRF:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + O / Ctrl + S</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Undo / Redo Edit:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + Z / Ctrl + Y</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Find, Next / Previous, Replace:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + F / F3 / Ctrl + H</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Go to Line or Braille Page:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + G</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Speak Current Line:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Alt + Shift + L</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Speak Cursor Cell Dots:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Alt + Shift + D</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Word Wrap / Expanded Editor:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + Shift + W / E</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Toggle Direct Braille / Translate:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + Shift + D</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Full Screen Workspace:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">F11</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Zoom In / Out / Reset:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + = / - / 0</kbd>
                       </div>
                     </div>
                   </div>
 
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
+                    <h3 className="font-bold text-amber-300 text-sm">Accounts, Sign-In &amp; Subscriptions on Windows Desktop</h3>
+                    <p className="leading-relaxed">
+                      SBraille for Windows connects securely to your single SBraille account shared with <strong>sbraille.ai.studio</strong> and <strong>sbraille.github.io</strong>. You can create a new account (with username, WhatsApp number, and full profile details), verify your email, edit your profile, request Pro, or start a 1-Day Full Pro Trial right inside the desktop app.
+                    </p>
+                    <ul className="list-disc pl-5 space-y-1.5 leading-relaxed">
+                      <li><strong>Persistent Sessions &amp; Drafts:</strong> SBraille keeps a consistent local address on your computer so your signed-in account, saved drafts, preferences, and 24-hour offline security pass stay safely stored across every restart.</li>
+                      <li><strong>Recommended Sign-In Methods:</strong> Use <strong>Email &amp; Password</strong> or <strong>Google Sign-In</strong> (opens in a clean, accessible sign-in window) inside the Windows desktop app. Passwordless Email Link sign-in works best in a web browser at <code>sbraille.ai.studio</code> because clicking a link in your email client opens the browser.</li>
+                      <li><strong>Offline Editing Continues Anytime:</strong> Once signed in, your Pro pass remains active offline for up to 24 hours, and all 372 Braille tables, formatting, audio, and core editing keep working offline seamlessly.</li>
+                    </ul>
+                  </div>
+
+                  <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
                     <h3 className="font-bold text-emerald-300 text-sm">Windows Narrator &amp; Braille Displays</h3>
                     <p className="leading-relaxed">
-                      In Windows Settings under <em>Accessibility &gt; Narrator &gt; Braille</em> (or NVDA&rsquo;s <em>Preferences &gt; Settings &gt; Braille</em> / JAWS <em>Braille Basic Settings</em>), select your connected USB or Bluetooth display. Then match your cell count in SBraille&rsquo;s <em>Settings &gt; Braille Displays</em> so panning aligns line for line.
+                      In Windows Settings under <em>Accessibility &gt; Narrator &gt; Braille</em> (or NVDA&rsquo;s <em>Preferences &gt; Settings &gt; Braille</em> / JAWS <em>Braille Basic Settings</em>), select your connected USB or Bluetooth display. Then match your cell count in SBraille&rsquo;s <em>Settings &gt; Braille Displays</em> (<kbd className="text-amber-400">Alt + D</kbd>) so panning aligns line for line.
                     </p>
                   </div>
                 </div>
@@ -1135,6 +1219,9 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                       <li><strong>Pro Edition (24-Hour Online Verification):</strong> Pro features remain active offline for up to <strong>24 hours</strong> using a signed security pass. After 24 hours with no internet check (zero grace period), Pro features automatically pause into Free Personal mode until you reconnect once. Moving the device clock backwards also pauses Pro until verified online.</li>
                       <li><strong>Personal Edition (Free Forever):</strong> Core editing, 6-Key Perkins entry with unlimited pages, 1-page imported file conversion, display previews up to 32 cells, and saved drafts stay available offline.</li>
                     </ul>
+                    <p className="leading-relaxed pt-1">
+                      <strong>One Unified Account Everywhere:</strong> Whether you register on <strong>sbraille.ai.studio</strong> or inside the standalone Windows desktop app, your login, verified email, profile details, trial status, and Pro subscription stay in sync automatically. On Windows desktop, use <strong>Email &amp; Password</strong> or <strong>Google Sign-In</strong> for the smoothest direct login.
+                    </p>
                   </div>
 
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
@@ -1694,7 +1781,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                     <span>Complete Shortcuts &amp; Commands Reference</span>
                   </h2>
                   <span className="text-xs font-semibold text-amber-300 bg-amber-500/15 border border-amber-400/40 px-2.5 py-1 rounded-lg self-start sm:self-auto">
-                    Quick Open: Alt + /
+                    Quick Open: F1 / Alt + /
                   </span>
                 </div>
 
@@ -1796,7 +1883,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                     Reach Out Directly to Shahid Sohail Zafar
                   </h3>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    Have feedback, ideas for improvement, or a question about using SBraille on your phone or Braille display? Direct <strong>WhatsApp</strong> and <strong>Email</strong> buttons are always available in the top header on every page, or use the direct links below:
+                    Have feedback, ideas for improvement, or a question about using SBraille on your computer, phone, or Braille display? Direct <strong>WhatsApp</strong>, <strong>Email</strong>, and <strong>Official Website</strong> links are always available in the top header, inside the Windows <strong>Help menu</strong> (<kbd className="text-amber-400">F10</kbd>), and right below:
                   </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">

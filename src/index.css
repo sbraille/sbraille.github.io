@@ -3,9 +3,11 @@
 
 @layer base {
   :root {
-    --font-display: 'Plus Jakarta Sans', 'Atkinson Hyperlegible', system-ui, -apple-system, sans-serif;
-    --font-sans: 'Public Sans', 'Atkinson Hyperlegible', system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', 'Noto Sans Symbols 2', ui-monospace, monospace;
+    --font-display: 'Plus Jakarta Sans', 'Atkinson Hyperlegible', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Public Sans', 'Atkinson Hyperlegible', 'Segoe UI', 'Noto Naskh Arabic', 'Noto Sans Devanagari', 'Noto Sans Bengali', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Kannada', 'Noto Sans Malayalam', 'Noto Sans Gujarati', 'Noto Sans Gurmukhi', 'Noto Sans Oriya', 'Noto Sans Sinhala', 'Noto Sans Hebrew', 'Noto Sans Thai', 'Noto Sans Georgian', 'Noto Sans Armenian', 'Noto Sans Tibetan', 'Noto Sans Khmer', 'Noto Sans Myanmar', 'Noto Sans Lao', 'Nirmala UI', 'Microsoft Himalaya', 'Microsoft YaHei', 'Malgun Gothic', 'Meiryo', system-ui, -apple-system, sans-serif;
+    --font-urdu: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif;
+    --font-arabic: 'Noto Naskh Arabic', 'Segoe UI', Tahoma, 'Traditional Arabic', sans-serif;
+    --font-mono: 'JetBrains Mono', 'Noto Sans Symbols 2', 'Segoe UI Symbol', ui-monospace, monospace;
     --lv-focus-ring: #1D4ED8;
     --braille-pin-raised: #000000;
     --braille-pin-raised-stroke: #000000;
@@ -60,15 +62,47 @@ html[data-bold-outlines="true"] textarea {
   border-width: 2px;
 }
 
-/* Built-in offline Braille dot tactile typography (backed by bundled Noto Sans Symbols 2) */
+/* Built-in offline Braille dot tactile typography (backed by Noto Sans Symbols 2 + OS Braille glyphs) */
 .braille-font {
-  font-family: 'Noto Sans Symbols 2', 'Segoe UI Symbol', 'Apple Braille', 'JetBrains Mono', monospace;
+  font-family: 'Noto Sans Symbols 2', 'Segoe UI Symbol', 'Apple Braille', 'DejaVu Sans', 'JetBrains Mono', monospace;
   letter-spacing: 0.14em;
   font-feature-settings: "liga" 0;
   font-variant-ligatures: none;
   font-weight: 700;
   -webkit-font-smoothing: antialiased;
   text-rendering: geometricPrecision;
+}
+
+.sbraille-rtl-urdu {
+  font-family: var(--font-urdu);
+  line-height: 2.05;
+}
+
+.sbraille-rtl-arabic {
+  font-family: var(--font-arabic);
+  line-height: 1.8;
+}
+
+/* Keyboard-only Skip to Main Content / Typing Area link (visible on focus for NVDA/JAWS/Narrator/low vision) */
+.sbraille-skip-link {
+  position: fixed;
+  top: -120px;
+  left: 12px;
+  z-index: 9999;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background-color: #facc15;
+  color: #0f172a;
+  font-weight: 800;
+  font-size: 0.875rem;
+  border: 3px solid #0f172a;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+  transition: top 0.12s ease;
+}
+
+.sbraille-skip-link:focus,
+.sbraille-skip-link:focus-visible {
+  top: 12px;
 }
 
 /* Extra-clear single-cell Braille dot rendering on the Refreshable Braille Display */

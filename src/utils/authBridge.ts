@@ -1,6 +1,10 @@
 import type { User } from 'firebase/auth';
 import { ensureCloudUserProfile } from './cloudLibraryService';
 import { storeSignedLicensePass } from './licensePass';
+import {
+  clearPendingSignupProfile,
+  readPendingSignupProfile,
+} from '../data/profileOptions';
 import type { RegisteredSBrailleUser, UserDeviceAndIpInfo } from '../types/adminConfig';
 
 export interface SBrailleFirebaseExchangeResult {
@@ -29,6 +33,7 @@ export async function exchangeFirebaseUserForSBrailleSession(
     // Non-blocking: Cloud Library retries profile creation when opened
   }
 
+  const signupProfile = readPendingSignupProfile(firebaseUser.email);
   const idToken = await firebaseUser.getIdToken(true);
   const res = await fetch('/api/user/firebase-login', {
     method: 'POST',
@@ -38,6 +43,7 @@ export async function exchangeFirebaseUserForSBrailleSession(
     },
     body: JSON.stringify({
       deviceInfo: deviceInfo || {},
+      ...(signupProfile ? { signupProfile } : {}),
     }),
   });
 
@@ -48,6 +54,10 @@ export async function exchangeFirebaseUserForSBrailleSession(
       error: data.error || 'Could not complete sign-in. Please verify your email and try again.',
       requiresEmailVerification: Boolean(data.requiresEmailVerification || res.status === 403),
     };
+  }
+
+  if (signupProfile) {
+    clearPendingSignupProfile();
   }
 
   if (data.licensePass) {

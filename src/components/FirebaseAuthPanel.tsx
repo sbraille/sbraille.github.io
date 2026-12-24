@@ -26,6 +26,13 @@ import {
   signInWithGoogleForCloudSync,
   signUpWithEmailPassword,
 } from '../firebase';
+import {
+  ACCOUNT_TYPES,
+  COMMON_COUNTRIES,
+  COUNTRY_CODES,
+  GENDER_OPTIONS,
+  savePendingSignupProfile,
+} from '../data/profileOptions';
 import { screenReader } from '../utils/screenReaderAssistant';
 
 export type FirebaseAuthMode =
@@ -92,6 +99,22 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
   const [invalidField, setInvalidField] = useState<string>('');
 
   const [fullName, setFullName] = useState<string>('');
+  const [username, setUsername] = useState<string>('');
+  const [usernameCheck, setUsernameCheck] = useState<{
+    checked: boolean;
+    checking: boolean;
+    available: boolean;
+    message: string;
+    suggestions: string[];
+  }>({ checked: false, checking: false, available: true, message: '', suggestions: [] });
+  const [countryCode, setCountryCode] = useState<string>('+92');
+  const [whatsappNumber, setWhatsappNumber] = useState<string>('');
+  const [gender, setGender] = useState<string>('');
+  const [dateOfBirth, setDateOfBirth] = useState<string>('');
+  const [city, setCity] = useState<string>('');
+  const [country, setCountry] = useState<string>('Pakistan');
+  const [accountType, setAccountType] = useState<string>('Individual / Personal');
+  const [organizationName, setOrganizationName] = useState<string>('');
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [confirmPassword, setConfirmPassword] = useState<string>('');
@@ -115,11 +138,14 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
   const signinEmailRef = useRef<HTMLInputElement | null>(null);
   const signinPassRef = useRef<HTMLInputElement | null>(null);
   const signupNameRef = useRef<HTMLInputElement | null>(null);
+  const signupUsernameRef = useRef<HTMLInputElement | null>(null);
+  const signupWhatsappRef = useRef<HTMLInputElement | null>(null);
   const signupEmailRef = useRef<HTMLInputElement | null>(null);
   const signupPassRef = useRef<HTMLInputElement | null>(null);
   const signupConfirmRef = useRef<HTMLInputElement | null>(null);
   const signupCaptchaRef = useRef<HTMLInputElement | null>(null);
   const linkEmailRef = useRef<HTMLInputElement | null>(null);
+  const todayIso = new Date().toISOString().slice(0, 10);
 
   const errorId = `${googleButtonId}-error-msg`;
   const hasMinLen = password.length >= 6;
@@ -364,19 +390,63 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
     }
   };
 
+  const handleCheckUsernameAvailability = async (rawValue?: string) => {
+    const candidate = (rawValue !== undefined ? rawValue : username)
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_.-]/g, '');
+    if (candidate.length < 3) {
+      const msg = 'Username must be at least 3 characters (letters, numbers, dot, underscore, or dash).';
+      setUsernameCheck({ checked: true, checking: false, available: false, message: msg, suggestions: [] });
+      screenReader.announce(msg, 'assertive');
+      return false;
+    }
+    setUsernameCheck((prev) => ({ ...prev, checking: true }));
+    try {
+      const res = await fetch(`/api/user/check-username?username=${encodeURIComponent(candidate)}`, {
+        cache: 'no-store',
+      });
+      const data = await res.json().catch(() => ({}));
+      const available = Boolean(data.available);
+      const suggestions = Array.isArray(data.suggestions) ? data.suggestions.map(String) : [];
+      const msg = available
+        ? `Username "${candidate}" is available.`
+        : data.message || `Username "${candidate}" is already taken.`;
+      setUsernameCheck({ checked: true, checking: false, available, message: msg, suggestions });
+      screenReader.announce(msg, 'polite');
+      return available;
+    } catch {
+      const msg = 'Could not check availability right now — we will verify when you submit.';
+      setUsernameCheck({ checked: true, checking: false, available: true, message: msg, suggestions: [] });
+      return true;
+    }
+  };
+
   const handleEmailSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
     const cleanName = fullName.trim();
+    const cleanUser = username.trim().toLowerCase().replace(/[^a-z0-9_.-]/g, '');
+    const cleanWaDigits = whatsappNumber.replace(/[^\d]/g, '');
     const cleanEmail = email.trim().toLowerCase();
     if (cleanName.length < 2) {
       reportError('Please enter your full name.', 'signup-name');
       signupNameRef.current?.focus();
       return;
     }
+    if (cleanUser.length < 3) {
+      reportError('Please choose a username with at least 3 characters.', 'signup-username');
+      signupUsernameRef.current?.focus();
+      return;
+    }
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       reportError('Please enter a valid email address.', 'signup-email');
       signupEmailRef.current?.focus();
+      return;
+    }
+    if (cleanWaDigits.length < 6) {
+      reportError('Please enter a valid WhatsApp number (at least 6 digits).', 'signup-whatsapp');
+      signupWhatsappRef.current?.focus();
       return;
     }
     if (password.length < 6) {
@@ -396,6 +466,19 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
       if (!challengeOk) {
         return;
       }
+      savePendingSignupProfile({
+        email: cleanEmail,
+        fullName: cleanName,
+        username: cleanUser,
+        countryCode,
+        whatsappNumber: cleanWaDigits,
+        gender,
+        dateOfBirth,
+        city: city.trim(),
+        country: country.trim(),
+        accountType,
+        organizationName: organizationName.trim(),
+      });
       const { user, verificationSent } = await signUpWithEmailPassword(cleanEmail, password, cleanName);
       setPassword('');
       setConfirmPassword('');
@@ -713,153 +796,409 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
           noValidate
           className="space-y-3.5"
         >
-          <div>
-            <label
-              htmlFor={`${googleButtonId}-signup-name`}
-              className="block text-sm font-semibold text-slate-100 mb-1.5"
-            >
-              Full Name
-            </label>
-            <div className="relative">
-              <UserIcon
-                className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                ref={signupNameRef}
-                id={`${googleButtonId}-signup-name`}
-                type="text"
-                required
-                autoComplete="name"
-                aria-invalid={invalidField === 'signup-name'}
-                aria-describedby={invalidField === 'signup-name' && localError ? errorId : undefined}
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Your full name"
-                className={`${inputClass} pl-10 ${invalidField === 'signup-name' ? errorInputClass : ''}`}
-              />
-            </div>
-          </div>
+          <fieldset className="space-y-3 border-0 p-0 m-0">
+            <legend className="text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">
+              Account Details
+            </legend>
 
-          <div>
-            <label
-              htmlFor={`${googleButtonId}-signup-email`}
-              className="block text-sm font-semibold text-slate-100 mb-1.5"
-            >
-              Email Address
-            </label>
-            <div className="relative">
-              <Mail
-                className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                ref={signupEmailRef}
-                id={`${googleButtonId}-signup-email`}
-                type="email"
-                required
-                autoComplete="email"
-                aria-invalid={invalidField === 'signup-email'}
-                aria-describedby={invalidField === 'signup-email' && localError ? errorId : undefined}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.com"
-                className={`${inputClass} pl-10 ${invalidField === 'signup-email' ? errorInputClass : ''}`}
-              />
-            </div>
-          </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor={`${googleButtonId}-signup-name`}
+                  className="block text-sm font-semibold text-slate-100 mb-1.5"
+                >
+                  Full Name <span className="text-rose-400" aria-hidden="true">*</span>
+                </label>
+                <div className="relative">
+                  <UserIcon
+                    className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    ref={signupNameRef}
+                    id={`${googleButtonId}-signup-name`}
+                    type="text"
+                    required
+                    autoComplete="name"
+                    aria-invalid={invalidField === 'signup-name'}
+                    aria-describedby={invalidField === 'signup-name' && localError ? errorId : undefined}
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Your full name"
+                    className={`${inputClass} pl-10 ${invalidField === 'signup-name' ? errorInputClass : ''}`}
+                  />
+                </div>
+              </div>
 
-          <div>
-            <label
-              htmlFor={`${googleButtonId}-signup-pass`}
-              className="block text-sm font-semibold text-slate-100 mb-1.5"
-            >
-              Password
-            </label>
-            <div className="relative">
-              <Lock
-                className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                ref={signupPassRef}
-                id={`${googleButtonId}-signup-pass`}
-                type={showPassword ? 'text' : 'password'}
-                required
-                minLength={6}
-                autoComplete="new-password"
-                aria-invalid={invalidField === 'signup-password'}
-                aria-describedby={`${googleButtonId}-pw-rules`}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
-                className={`${inputClass} pl-10 pr-12 ${invalidField === 'signup-password' ? errorInputClass : ''}`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? 'Hide passwords' : 'Show passwords'}
-                aria-pressed={showPassword}
-                className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-lg text-slate-300 hover:text-white cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+              <div>
+                <label
+                  htmlFor={`${googleButtonId}-signup-username`}
+                  className="block text-sm font-semibold text-slate-100 mb-1.5"
+                >
+                  Username <span className="text-rose-400" aria-hidden="true">*</span>
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    ref={signupUsernameRef}
+                    id={`${googleButtonId}-signup-username`}
+                    type="text"
+                    required
+                    autoComplete="username"
+                    aria-invalid={invalidField === 'signup-username'}
+                    aria-describedby={`${googleButtonId}-username-status`}
+                    value={username}
+                    onChange={(e) => {
+                      const cleaned = e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, '');
+                      setUsername(cleaned);
+                      setUsernameCheck((prev) => ({ ...prev, checked: false, suggestions: [] }));
+                    }}
+                    placeholder="e.g. ahmad_braille"
+                    className={`${inputClass} font-mono ${invalidField === 'signup-username' ? errorInputClass : ''}`}
+                  />
+                  <button
+                    type="button"
+                    disabled={usernameCheck.checking || busy}
+                    onClick={() => void handleCheckUsernameAvailability()}
+                    className="min-h-[48px] px-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 font-bold text-xs shrink-0 cursor-pointer disabled:opacity-50"
+                  >
+                    {usernameCheck.checking ? '...' : 'Check'}
+                  </button>
+                </div>
+                <div id={`${googleButtonId}-username-status`} aria-live="polite">
+                  {usernameCheck.checked && (
+                    <p
+                      className={`mt-1 text-xs font-medium ${
+                        usernameCheck.available ? 'text-emerald-300' : 'text-amber-300'
+                      }`}
+                    >
+                      {usernameCheck.message}
+                    </p>
+                  )}
+                  {usernameCheck.checked && !usernameCheck.available && usernameCheck.suggestions.length > 0 && (
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-300">
+                      <span>Try:</span>
+                      {usernameCheck.suggestions.slice(0, 3).map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => {
+                            setUsername(s);
+                            setUsernameCheck({
+                              checked: true,
+                              checking: false,
+                              available: true,
+                              message: `Username "${s}" selected.`,
+                              suggestions: [],
+                            });
+                            screenReader.announce(`Selected username ${s}.`, 'polite');
+                          }}
+                          className="text-amber-300 hover:text-amber-200 underline underline-offset-2 font-mono cursor-pointer"
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor={`${googleButtonId}-signup-email`}
+                className="block text-sm font-semibold text-slate-100 mb-1.5"
               >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
+                Email Address <span className="text-rose-400" aria-hidden="true">*</span>
+              </label>
+              <div className="relative">
+                <Mail
+                  className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  ref={signupEmailRef}
+                  id={`${googleButtonId}-signup-email`}
+                  type="email"
+                  required
+                  autoComplete="email"
+                  aria-invalid={invalidField === 'signup-email'}
+                  aria-describedby={invalidField === 'signup-email' && localError ? errorId : undefined}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.com"
+                  className={`${inputClass} pl-10 ${invalidField === 'signup-email' ? errorInputClass : ''}`}
+                />
+              </div>
             </div>
-          </div>
 
-          <div>
-            <label
-              htmlFor={`${googleButtonId}-signup-confirm`}
-              className="block text-sm font-semibold text-slate-100 mb-1.5"
-            >
-              Confirm Password
-            </label>
-            <div className="relative">
-              <Lock
-                className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
-              <input
-                ref={signupConfirmRef}
-                id={`${googleButtonId}-signup-confirm`}
-                type={showPassword ? 'text' : 'password'}
-                required
-                minLength={6}
-                autoComplete="new-password"
-                aria-invalid={invalidField === 'signup-confirm'}
-                aria-describedby={`${googleButtonId}-pw-rules`}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter your password"
-                className={`${inputClass} pl-10 ${invalidField === 'signup-confirm' ? errorInputClass : ''}`}
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor={`${googleButtonId}-signup-pass`}
+                  className="block text-sm font-semibold text-slate-100 mb-1.5"
+                >
+                  Password <span className="text-rose-400" aria-hidden="true">*</span>
+                </label>
+                <div className="relative">
+                  <Lock
+                    className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    ref={signupPassRef}
+                    id={`${googleButtonId}-signup-pass`}
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                    aria-invalid={invalidField === 'signup-password'}
+                    aria-describedby={`${googleButtonId}-pw-rules`}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="At least 6 characters"
+                    className={`${inputClass} pl-10 pr-12 ${invalidField === 'signup-password' ? errorInputClass : ''}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide passwords' : 'Show passwords'}
+                    aria-pressed={showPassword}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-lg text-slate-300 hover:text-white cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor={`${googleButtonId}-signup-confirm`}
+                  className="block text-sm font-semibold text-slate-100 mb-1.5"
+                >
+                  Confirm Password <span className="text-rose-400" aria-hidden="true">*</span>
+                </label>
+                <div className="relative">
+                  <Lock
+                    className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    ref={signupConfirmRef}
+                    id={`${googleButtonId}-signup-confirm`}
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                    aria-invalid={invalidField === 'signup-confirm'}
+                    aria-describedby={`${googleButtonId}-pw-rules`}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter password"
+                    className={`${inputClass} pl-10 ${invalidField === 'signup-confirm' ? errorInputClass : ''}`}
+                  />
+                </div>
+              </div>
             </div>
-          </div>
 
-          <ul
-            id={`${googleButtonId}-pw-rules`}
-            aria-live="polite"
-            className="flex flex-wrap gap-x-4 gap-y-1 text-xs pt-0.5"
-          >
-            <li
-              className={`inline-flex items-center gap-1.5 ${
-                hasMinLen ? 'text-emerald-300 font-semibold' : 'text-slate-400'
-              }`}
+            <ul
+              id={`${googleButtonId}-pw-rules`}
+              aria-live="polite"
+              className="flex flex-wrap gap-x-4 gap-y-1 text-xs pt-0.5"
             >
-              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>6 or more characters</span>
-            </li>
-            <li
-              className={`inline-flex items-center gap-1.5 ${
-                passwordsMatch ? 'text-emerald-300 font-semibold' : 'text-slate-400'
-              }`}
-            >
-              <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Passwords match</span>
-            </li>
-          </ul>
+              <li
+                className={`inline-flex items-center gap-1.5 ${
+                  hasMinLen ? 'text-emerald-300 font-semibold' : 'text-slate-400'
+                }`}
+              >
+                <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>6 or more characters</span>
+              </li>
+              <li
+                className={`inline-flex items-center gap-1.5 ${
+                  passwordsMatch ? 'text-emerald-300 font-semibold' : 'text-slate-400'
+                }`}
+              >
+                <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Passwords match</span>
+              </li>
+            </ul>
+          </fieldset>
 
-          <div className="pt-3 border-t border-slate-800 space-y-1.5">
+          <fieldset className="pt-3.5 border-t border-slate-800 space-y-3 border-x-0 border-b-0 p-0 m-0">
+            <legend className="text-xs font-bold uppercase tracking-wider text-amber-300 pt-1">
+              Contact &amp; Personal Details
+            </legend>
+
+            <div>
+              <label
+                htmlFor={`${googleButtonId}-signup-whatsapp`}
+                className="block text-sm font-semibold text-slate-100 mb-1.5"
+              >
+                WhatsApp Number <span className="text-rose-400" aria-hidden="true">*</span>
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <select
+                  aria-label="Country Calling Code"
+                  value={countryCode}
+                  onChange={(e) => {
+                    const nextCode = e.target.value;
+                    setCountryCode(nextCode);
+                    const matched = COUNTRY_CODES.find((c) => c.code === nextCode);
+                    if (matched && (!country || COUNTRY_CODES.some((c) => c.country === country))) {
+                      setCountry(matched.country);
+                    }
+                  }}
+                  className="sm:w-44 min-h-[48px] px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm font-medium focus:outline-none focus:border-amber-400"
+                >
+                  {COUNTRY_CODES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  ref={signupWhatsappRef}
+                  id={`${googleButtonId}-signup-whatsapp`}
+                  type="tel"
+                  required
+                  autoComplete="tel-national"
+                  aria-invalid={invalidField === 'signup-whatsapp'}
+                  aria-describedby={invalidField === 'signup-whatsapp' && localError ? errorId : undefined}
+                  value={whatsappNumber}
+                  onChange={(e) => setWhatsappNumber(e.target.value)}
+                  placeholder="300 1234567"
+                  className={`${inputClass} flex-1 min-w-0 ${invalidField === 'signup-whatsapp' ? errorInputClass : ''}`}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor={`${googleButtonId}-signup-gender`}
+                  className="block text-sm font-semibold text-slate-100 mb-1.5"
+                >
+                  Gender <span className="text-xs font-normal text-slate-400">(optional)</span>
+                </label>
+                <select
+                  id={`${googleButtonId}-signup-gender`}
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value)}
+                  className={inputClass}
+                >
+                  {GENDER_OPTIONS.map((opt) => (
+                    <option key={opt.label} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor={`${googleButtonId}-signup-dob`}
+                  className="block text-sm font-semibold text-slate-100 mb-1.5"
+                >
+                  Date of Birth <span className="text-xs font-normal text-slate-400">(optional)</span>
+                </label>
+                <input
+                  id={`${googleButtonId}-signup-dob`}
+                  type="date"
+                  autoComplete="bday"
+                  max={todayIso}
+                  value={dateOfBirth}
+                  onChange={(e) => setDateOfBirth(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor={`${googleButtonId}-signup-city`}
+                  className="block text-sm font-semibold text-slate-100 mb-1.5"
+                >
+                  City <span className="text-xs font-normal text-slate-400">(optional)</span>
+                </label>
+                <input
+                  id={`${googleButtonId}-signup-city`}
+                  type="text"
+                  autoComplete="address-level2"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="e.g. Lahore"
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor={`${googleButtonId}-signup-country`}
+                  className="block text-sm font-semibold text-slate-100 mb-1.5"
+                >
+                  Country <span className="text-xs font-normal text-slate-400">(optional)</span>
+                </label>
+                <select
+                  id={`${googleButtonId}-signup-country`}
+                  autoComplete="country-name"
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="">Select country</option>
+                  {COMMON_COUNTRIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor={`${googleButtonId}-signup-role`}
+                  className="block text-sm font-semibold text-slate-100 mb-1.5"
+                >
+                  Account Role
+                </label>
+                <select
+                  id={`${googleButtonId}-signup-role`}
+                  value={accountType}
+                  onChange={(e) => setAccountType(e.target.value)}
+                  className={inputClass}
+                >
+                  {ACCOUNT_TYPES.map((role) => (
+                    <option key={role} value={role}>
+                      {role}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor={`${googleButtonId}-signup-org`}
+                  className="block text-sm font-semibold text-slate-100 mb-1.5"
+                >
+                  Organization / School <span className="text-xs font-normal text-slate-400">(optional)</span>
+                </label>
+                <input
+                  id={`${googleButtonId}-signup-org`}
+                  type="text"
+                  autoComplete="organization"
+                  value={organizationName}
+                  onChange={(e) => setOrganizationName(e.target.value)}
+                  placeholder="School, press, or institute"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+          </fieldset>
+
+          <div className="pt-3.5 border-t border-slate-800 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor={`${googleButtonId}-signup-captcha`}

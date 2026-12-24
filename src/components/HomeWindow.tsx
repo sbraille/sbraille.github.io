@@ -215,7 +215,7 @@ export const HomeWindow: React.FC<HomeWindowProps> = ({
             >
               <div className="flex items-baseline justify-between gap-2 border-b border-slate-800/80 pb-2">
                 <span className="text-slate-400">World Languages &amp; Tables</span>
-                <strong className="text-amber-300 font-extrabold text-sm">180+ · {tableCount}</strong>
+                <strong className="text-amber-300 font-extrabold text-sm">330+ · {tableCount}</strong>
               </div>
               <div className="flex items-baseline justify-between gap-2 border-b border-slate-800/80 pb-2">
                 <span className="text-slate-400">Direct Hardware Embossers</span>
@@ -223,7 +223,7 @@ export const HomeWindow: React.FC<HomeWindowProps> = ({
               </div>
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-slate-400">Refreshable Braille Displays</span>
-                <strong className="text-sky-300 font-extrabold text-sm">128 Models</strong>
+                <strong className="text-sky-300 font-extrabold text-sm">73 Models</strong>
               </div>
             </div>
           </div>

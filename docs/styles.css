@@ -887,6 +887,90 @@ select {
   cursor: not-allowed;
 }
 
+.auth-fieldset {
+  margin: 0;
+  padding: 12px 14px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-width: 0;
+}
+
+.auth-legend {
+  padding: 0 6px;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.auth-req {
+  color: #fb7185;
+  font-weight: 700;
+}
+
+.auth-whatsapp-row {
+  display: grid;
+  grid-template-columns: minmax(145px, 0.9fr) minmax(0, 1.3fr);
+  gap: 8px;
+}
+
+.auth-username-status {
+  margin: 2px 0 0;
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--text-subtle);
+  min-height: 1em;
+}
+
+.auth-username-status:empty {
+  display: none;
+}
+
+.auth-username-status.is-ok {
+  color: var(--ok);
+}
+
+.auth-username-status.is-warn {
+  color: var(--accent);
+}
+
+.auth-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.auth-suggestion-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-suggestion-btn:hover {
+  background: var(--surface-elevated);
+}
+
+@media (max-width: 540px) {
+  .auth-two-col,
+  .auth-whatsapp-row {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Introduction Split */
 .intro-grid {
   display: grid;

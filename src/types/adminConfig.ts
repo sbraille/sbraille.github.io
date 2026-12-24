@@ -115,6 +115,10 @@ export interface RegisteredSBrailleUser {
   email: string;
   accountType?: string;
   organizationName?: string;
+  gender?: string;
+  dateOfBirth?: string;
+  city?: string;
+  country?: string;
   cityCountry?: string;
   messageForShahid?: string;
   requestType: UserRequestType;

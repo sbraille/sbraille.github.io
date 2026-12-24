@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Starting SBraille v1.0...</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html, body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #0b1220;
+        color: #f8fafc;
+        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+        -webkit-app-region: drag;
+        user-select: none;
+      }
+      .shell {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 36px 40px;
+        border: 2px solid #facc15;
+        background:
+          radial-gradient(circle at 50% 0%, rgba(250, 204, 21, 0.16), transparent 55%),
+          linear-gradient(180deg, #0b1220 0%, #111c32 100%);
+        text-align: center;
+      }
+      .dots-badge {
+        display: grid;
+        grid-template-columns: repeat(2, 12px);
+        gap: 8px 10px;
+        padding: 18px 20px;
+        border-radius: 18px;
+        background: #0f172a;
+        border: 2px solid #facc15;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+        margin-bottom: 20px;
+      }
+      .dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 999px;
+        background: #1e293b;
+        border: 1.5px solid #475569;
+      }
+      .dot.on {
+        background: #facc15;
+        border-color: #fef08a;
+        box-shadow: 0 0 10px rgba(250, 204, 21, 0.55);
+      }
+      h1 {
+        font-size: 30px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: #ffffff;
+        line-height: 1.15;
+      }
+      .version {
+        margin-top: 6px;
+        font-size: 13px;
+        font-weight: 700;
+        color: #facc15;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .tagline {
+        margin-top: 10px;
+        font-size: 14px;
+        color: #cbd5e1;
+      }
+      .track {
+        margin-top: 26px;
+        width: 240px;
+        height: 5px;
+        border-radius: 999px;
+        background: #1e293b;
+        overflow: hidden;
+      }
+      .bar {
+        width: 45%;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #f59e0b, #facc15, #fef08a);
+        animation: slide 1.15s ease-in-out infinite;
+      }
+      @keyframes slide {
+        0% { transform: translateX(-110%); }
+        100% { transform: translateX(260%); }
+      }
+      .status {
+        margin-top: 14px;
+        font-size: 12.5px;
+        color: #94a3b8;
+      }
+      .credit {
+        margin-top: 18px;
+        font-size: 11px;
+        color: #64748b;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .bar {
+          width: 100%;
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell" role="status" aria-live="polite" aria-label="Starting SBraille Version 1.0">
+      <div class="dots-badge" aria-hidden="true">
+        <span class="dot on"></span>
+        <span class="dot on"></span>
+        <span class="dot on"></span>
+        <span class="dot"></span>
+        <span class="dot on"></span>
+        <span class="dot"></span>
+      </div>
+      <h1>SBraille</h1>
+      <div class="version">Version 1.0 · Windows Desktop</div>
+      <p class="tagline">Every Dot. Every Device. Everywhere.</p>
+      <div class="track" aria-hidden="true"><div class="bar"></div></div>
+      <p class="status">Preparing offline Braille tables, fonts &amp; workspace...</p>
+      <p class="credit">Made with love and care by Shahid Sohail Zafar · sbraille.github.io</p>
+    </main>
+  </body>
+</html>

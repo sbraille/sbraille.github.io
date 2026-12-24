@@ -371,6 +371,8 @@ try {
 const ADMIN_CONFIG_PERSISTENT_FILE = path.join(PERSISTENT_DATA_DIR, 'sbraille-admin-system-config.json');
 const ADMIN_CONFIG_TMP_FILE = path.join(os.tmpdir(), 'sbraille-admin-system-config.json');
 const PUBLIC_VERSION_JSON_FILE = path.resolve(__dirname, 'public', 'version.json');
+const DIST_VERSION_JSON_FILE = path.resolve(__dirname, 'dist', 'version.json');
+const DOCS_BUILD_INFO_FILE = path.resolve(__dirname, 'docs', 'build-info.json');
 
 interface ClaimedAdminCredential {
   username: string;
@@ -435,21 +437,54 @@ interface LoginAttemptRecord {
 }
 const loginAttemptsByIp = new Map<string, LoginAttemptRecord>();
 
+function parseTimestampMs(iso: unknown): number {
+  if (typeof iso !== 'string' || !iso.trim()) return 0;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+function getNewestReleaseInfo(current: AdminSystemConfig['releaseInfo']): AdminSystemConfig['releaseInfo'] {
+  let best = { ...current };
+  let bestMs = parseTimestampMs(best.updatedAt);
+
+  const candidates: Array<{ filePath: string; isBuildInfo?: boolean }> = [
+    { filePath: DIST_VERSION_JSON_FILE },
+    { filePath: PUBLIC_VERSION_JSON_FILE },
+    { filePath: DOCS_BUILD_INFO_FILE, isBuildInfo: true },
+  ];
+
+  for (const cand of candidates) {
+    try {
+      if (!fs.existsSync(cand.filePath)) continue;
+      const raw = JSON.parse(fs.readFileSync(cand.filePath, 'utf8'));
+      if (!raw || typeof raw !== 'object') continue;
+      const updatedIso = cand.isBuildInfo
+        ? (typeof raw.builtAtIso === 'string' ? raw.builtAtIso : '')
+        : (typeof raw.updatedAt === 'string' ? raw.updatedAt : '');
+      const candMs = parseTimestampMs(updatedIso);
+      if (candMs > bestMs) {
+        bestMs = candMs;
+        best = {
+          version: (typeof raw.version === 'string' && raw.version.trim()) || best.version,
+          buildId:
+            (typeof raw.buildId === 'string' && raw.buildId.trim()) ||
+            `${(typeof raw.version === 'string' && raw.version.trim()) || best.version}-${updatedIso.replace(/[^0-9]/g, '').slice(0, 14)}`,
+          updatedAt: updatedIso,
+          releaseNotes:
+            (typeof raw.releaseNotes === 'string' && raw.releaseNotes.trim()) || best.releaseNotes,
+        };
+      }
+    } catch {
+      // Ignore unreadable version candidate files
+    }
+  }
+
+  return best;
+}
+
 function loadInitialAdminConfig(): AdminSystemConfig {
   const base: AdminSystemConfig = JSON.parse(JSON.stringify(DEFAULT_ADMIN_SYSTEM_CONFIG));
-  try {
-    if (fs.existsSync(PUBLIC_VERSION_JSON_FILE)) {
-      const rawVer = JSON.parse(fs.readFileSync(PUBLIC_VERSION_JSON_FILE, 'utf8'));
-      if (rawVer && typeof rawVer === 'object') {
-        if (typeof rawVer.version === 'string') base.releaseInfo.version = rawVer.version;
-        if (typeof rawVer.buildId === 'string') base.releaseInfo.buildId = rawVer.buildId;
-        if (typeof rawVer.updatedAt === 'string') base.releaseInfo.updatedAt = rawVer.updatedAt;
-        if (typeof rawVer.releaseNotes === 'string') base.releaseInfo.releaseNotes = rawVer.releaseNotes;
-      }
-    }
-  } catch {
-    // Ignore version.json read errors
-  }
+  base.releaseInfo = getNewestReleaseInfo(base.releaseInfo);
   for (const filePath of [ADMIN_CONFIG_PERSISTENT_FILE, ADMIN_CONFIG_TMP_FILE]) {
     try {
       if (fs.existsSync(filePath)) {
@@ -458,6 +493,10 @@ function loadInitialAdminConfig(): AdminSystemConfig {
           const cleanedLicenses = Array.isArray(saved.licenses)
             ? saved.licenses.filter((l: { id?: string; code?: string }) => l?.id !== 'lic-akab-press-01' && l?.code !== 'SBR-PRO-AKAB-2026-PK01')
             : [];
+          const mergedRelease = getNewestReleaseInfo({
+            ...base.releaseInfo,
+            ...(saved.releaseInfo || {}),
+          });
           return {
             ...base,
             ...saved,
@@ -466,7 +505,7 @@ function loadInitialAdminConfig(): AdminSystemConfig {
             brailleDefaults: { ...base.brailleDefaults, ...(saved.brailleDefaults || {}) },
             hardwareDefaults: { ...base.hardwareDefaults, ...(saved.hardwareDefaults || {}) },
             audioAndBroadcast: { ...base.audioAndBroadcast, ...(saved.audioAndBroadcast || {}) },
-            releaseInfo: { ...base.releaseInfo, ...(saved.releaseInfo || {}) },
+            releaseInfo: mergedRelease,
             securityPolicy: { ...base.securityPolicy, ...(saved.securityPolicy || {}) },
             globalCustomRules: Array.isArray(saved.globalCustomRules)
               ? saved.globalCustomRules
@@ -1224,24 +1263,24 @@ function buildExecutiveHtmlEmail(
 </head>
 <body style="margin:0;padding:24px 12px;background-color:#0f172a;color:#f8fafc;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
   <div style="max-width:620px;margin:0 auto;background-color:#152036;border:1px solid #334155;border-radius:16px;overflow:hidden;">
-    <header style="background-color:#0f172a;padding:22px 26px;border-bottom:1px solid #334155;">
-      <div style="font-size:12px;font-weight:700;color:#fbbf24;letter-spacing:0.05em;">
-        SBraille · Version 1.0 · Every Dot. Every Device. Everywhere.
+    <header style="background-color:#0f172a;padding:24px 26px;border-bottom:1px solid #334155;">
+      <div style="font-size:12px;font-weight:700;color:#fbbf24;letter-spacing:0.06em;text-transform:uppercase;">
+        SBraille Team
       </div>
-      <h1 style="margin:8px 0 0 0;font-size:20px;color:#ffffff;font-weight:800;line-height:1.3;">
+      <h1 style="margin:8px 0 0 0;font-size:21px;color:#ffffff;font-weight:700;line-height:1.35;">
         ${safeSubject}
       </h1>
     </header>
     <main style="padding:26px;">
       ${codeBlock}
       <div>${paragraphsHtml}</div>
-      <div style="margin-top:22px;">
-        <a href="https://sbraille.ai.studio/" style="display:inline-block;padding:12px 20px;background-color:#f59e0b;color:#0f172a;font-size:14px;font-weight:800;text-decoration:none;border-radius:10px;">Open SBraille</a>
+      <div style="margin-top:24px;">
+        <a href="https://sbraille.ai.studio/" style="display:inline-block;padding:12px 22px;background-color:#f59e0b;color:#0f172a;font-size:14px;font-weight:800;text-decoration:none;border-radius:10px;">Open SBraille</a>
       </div>
     </main>
-    <footer style="background-color:#0f172a;padding:18px 26px;border-top:1px solid #334155;font-size:12px;color:#cbd5e1;text-align:center;line-height:1.65;">
-      <strong style="color:#f8fafc;">Shahid Sohail Zafar &amp; the SBraille Team</strong><br />
-      Email: <a href="mailto:rjssz@live.com" style="color:#fbbf24;text-decoration:underline;">rjssz@live.com</a> · WhatsApp: +92 300 5155202<br />
+    <footer style="background-color:#0f172a;padding:20px 26px;border-top:1px solid #334155;font-size:12px;color:#cbd5e1;text-align:center;line-height:1.7;">
+      <strong style="color:#f8fafc;">The SBraille Team</strong><br />
+      Need help? Reply anytime at <a href="mailto:rjssz@live.com" style="color:#fbbf24;text-decoration:underline;">rjssz@live.com</a> or WhatsApp +92 300 5155202<br />
       <a href="https://sbraille.ai.studio/" style="color:#38bdf8;text-decoration:underline;">sbraille.ai.studio</a>
     </footer>
   </div>
@@ -2181,6 +2220,10 @@ function coerceAndHydrateUserRecord(
     email: email || `${usernameRaw}@sbraille.local`,
     accountType: raw.accountType || existing?.accountType || 'Individual / Personal',
     organizationName: raw.organizationName ?? existing?.organizationName ?? '',
+    gender: raw.gender ?? existing?.gender ?? '',
+    dateOfBirth: raw.dateOfBirth ?? existing?.dateOfBirth ?? '',
+    city: raw.city ?? existing?.city ?? '',
+    country: raw.country ?? existing?.country ?? '',
     cityCountry: raw.cityCountry ?? existing?.cityCountry ?? '',
     messageForShahid: raw.messageForShahid ?? existing?.messageForShahid ?? '',
     requestType: raw.requestType || existing?.requestType || 'try-before-buy',
@@ -2384,35 +2427,37 @@ async function dispatchEmailAlertToAdmin(user: RegisteredSBrailleUser): Promise<
     user.requestType === 'ask-to-join'
       ? 'Requested Full SBraille Pro License'
       : 'Activated Free Forever Personal Edition';
-  const subject = `Welcome to SBraille — Your account is ready (@${user.username || 'user'})`;
+  const subject = `Welcome to SBraille — Your account is ready`;
   const deviceSummary = `${user.deviceInfo.platformOs} • ${user.deviceInfo.browserName} • Screen ${user.deviceInfo.screenResolution} • Lang ${user.deviceInfo.language}`;
 
   const bodyText = [
-    `Hi ${user.fullName},`,
-    `Assalam-o-Alaikum, and welcome to SBraille!`,
+    `Hello ${user.fullName},`,
     ``,
-    `Thanks for confirming your email address. Your free Personal Edition account is now active and ready to use across your phone, computer, or Braille display.`,
+    `Welcome to SBraille! Thank you for verifying your email address — your free Personal Edition account is now active and ready to use on your phone, computer, or Braille display.`,
     ``,
-    `Your account details:`,
+    `Your account summary:`,
     ``,
-    `• Username: @${user.username || user.email}`,
+    `• Username: ${user.username || user.email}`,
     `• Reference code: ${signCode}`,
-    `• Plan: ${planName}`,
-    `• Activated on (PKT): ${formatPktTimestampForEmail(user.createdAt)}`,
+    user.fullWhatsapp ? `• WhatsApp: ${user.fullWhatsapp}` : null,
+    user.cityCountry ? `• Location: ${user.cityCountry}` : null,
+    `• Current plan: ${planName}`,
+    `• Activated: ${formatPktTimestampForEmail(user.createdAt)}`,
     ``,
-    `Here is what you can enjoy right away:`,
+    `Whenever you are ready to explore, here is what is included right away:`,
     ``,
-    `• 331 Languages & 372 Braille Tables — including Pakistan Urdu Grade 1 & 2, English UEB, Arabic, Nemeth Math, and more.`,
-    `• Unlimited pages when typing directly with 6-key Perkins entry (F D S and J K L).`,
-    `• Single-page exports for imported Word, PDF, TXT, or BRF files as often as you need, with clean pages and no forced footers.`,
-    `• 260 embosser profiles and 73 refreshable Braille displays ready out of the box.`,
+    `• Access to 331 languages and 372 Braille tables, including Urdu Grade 1 and 2, English UEB, Arabic, and Nemeth Math.`,
+    `• Unlimited pages using direct 6-key Perkins entry.`,
+    `• Clean single-page exports whenever you need them, with support for 260 embossers and 73 refreshable Braille displays.`,
     ``,
-    `Want to try SBraille Pro first? Open the Plans tab inside SBraille anytime to activate your complimentary 1-day Full Pro trial and test multi-page book embossing, custom tables, and Proofreading PDFs.`,
+    `If you ever need help setting up your Braille display or choosing a Pro plan, simply reply to this email or reach us on WhatsApp at +92 300 5155202. We are always happy to help.`,
     ``,
-    `Warm regards,\nShahid Sohail Zafar & the SBraille Team`,
-  ].join('\n');
+    `Warm regards,\nThe SBraille Team`,
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n');
 
-  const bodyHtml = buildExecutiveHtmlEmail(subject, bodyText, signCode, planName, 'Account Reference Code');
+  const bodyHtml = buildExecutiveHtmlEmail(subject, bodyText, signCode, planName, 'Your Account Reference Code');
   const recipients = Array.from(new Set([toEmail, userEmail].filter(Boolean)));
 
   const deliveryResult = await deliverEmailThroughConfiguredProviders({
@@ -3621,11 +3666,13 @@ async function startServer() {
 
   app.get('/version.json', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    adminSystemConfig.releaseInfo = getNewestReleaseInfo(adminSystemConfig.releaseInfo);
     res.json(adminSystemConfig.releaseInfo);
   });
 
   app.get('/api/public-config', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    adminSystemConfig.releaseInfo = getNewestReleaseInfo(adminSystemConfig.releaseInfo);
     res.json({
       requireWelcomeScreenGate: adminSystemConfig.requireWelcomeScreenGate,
       alertRecipientEmail: adminSystemConfig.alertRecipientEmail,
@@ -3857,25 +3904,23 @@ async function startServer() {
 
     // Send 6-digit email confirmation code to user and copy to Shahid (rjssz@live.com)
     const adminEmail = adminSystemConfig.alertRecipientEmail || 'rjssz@live.com';
-    const subject = `Confirm your SBraille account: ${verificationCode}`;
+    const subject = `Confirm your email address for SBraille`;
     const bodyText = [
-      `Hi ${fullName},`,
-      `Assalam-o-Alaikum, and thanks for signing up for SBraille!`,
+      `Hello ${fullName},`,
       ``,
-      `Please enter the 6-digit code below on the Welcome screen to confirm your email and activate your free Personal Edition account:`,
+      `Thank you for joining SBraille! To finish setting up your free Personal Edition account, please enter the confirmation code below on the SBraille Welcome screen:`,
       ``,
-      `• Verification code: ${verificationCode}`,
-      `• Username: @${username}`,
+      `• Confirmation code: ${verificationCode}`,
+      `• Username: ${username}`,
       `• Account role: ${accountType}`,
       organizationName ? `• Organization: ${organizationName}` : null,
       cityCountry ? `• Location: ${cityCountry}` : null,
-      messageForShahid ? `• Your note: "${messageForShahid}"` : null,
       ``,
-      `Once confirmed, SBraille opens a short Setup Wizard so you can pick your preferred Braille table, display, and embosser in seconds.`,
+      `Once confirmed, a short Setup Wizard will guide you through choosing your preferred Braille table, display, and embosser.`,
       ``,
-      `If you did not create this account, you can safely ignore this message.`,
+      `If you did not create this account, you can safely ignore this email — no account will be activated without your confirmation.`,
       ``,
-      `Warm regards,\nShahid Sohail Zafar & the SBraille Team`,
+      `Warm regards,\nThe SBraille Team`,
     ]
       .filter((line): line is string => line !== null)
       .join('\n');
@@ -3884,8 +3929,8 @@ async function startServer() {
       subject,
       bodyText,
       verificationCode,
-      `Confirming @${username}`,
-      '6-Digit Email Verification Code'
+      'SBraille Personal Edition',
+      'Email Confirmation Code'
     );
     const recipients = Array.from(new Set([email, adminEmail].filter(Boolean)));
     const deliveryResult = await deliverEmailThroughConfiguredProviders({
@@ -4047,26 +4092,25 @@ async function startServer() {
     persistUsersStore();
 
     const adminEmail = adminSystemConfig.alertRecipientEmail || 'rjssz@live.com';
-    const subject = `Your new SBraille verification code: ${newCode}`;
+    const subject = `Your new SBraille confirmation code`;
     const bodyText = [
-      `Hi ${user.fullName},`,
-      `Assalam-o-Alaikum,`,
+      `Hello ${user.fullName},`,
       ``,
-      `Here is the fresh 6-digit code you asked for to verify your SBraille account:`,
+      `Here is the new confirmation code you requested to activate your SBraille account:`,
       ``,
-      `• Verification code: ${newCode}`,
-      `• Username: @${user.username}`,
+      `• Confirmation code: ${newCode}`,
+      `• Username: ${user.username}`,
       ``,
-      `Enter this code on the SBraille Welcome screen to finish setting up your free Personal Edition account.`,
+      `Please enter this code on the SBraille Welcome screen to finish setting up your account. If you did not request a new code, you can safely ignore this email.`,
       ``,
-      `Warm regards,\nShahid Sohail Zafar & the SBraille Team`,
+      `Warm regards,\nThe SBraille Team`,
     ].join('\n');
     const bodyHtml = buildExecutiveHtmlEmail(
       subject,
       bodyText,
       newCode,
-      `Confirming @${user.username}`,
-      '6-Digit Email Verification Code'
+      'SBraille Personal Edition',
+      'New Confirmation Code'
     );
     const recipients = Array.from(new Set([user.email, adminEmail].filter(Boolean)));
 
@@ -4353,18 +4397,17 @@ async function startServer() {
     try {
       const adminEmail = adminSystemConfig.alertRecipientEmail || 'rjssz@live.com';
       const nowPkt = formatPktTimestampForEmail(new Date().toISOString());
-      const changedSubject = `Your SBraille password was changed`;
+      const changedSubject = `Your SBraille password has been updated`;
       const changedText = [
-        `Hi ${matchedUser.fullName},`,
-        `Assalam-o-Alaikum,`,
+        `Hello ${matchedUser.fullName},`,
         ``,
-        `This is a quick note to let you know that the password for your SBraille account (@${matchedUser.username || matchedUser.email}) was successfully reset on ${nowPkt}.`,
+        `This is a quick note to let you know that the password for your SBraille account (${matchedUser.username || matchedUser.email}) was successfully updated on ${nowPkt}.`,
         ``,
-        `For your security, any older signed-in sessions were signed out. You can now sign in right away with your new password.`,
+        `To keep your account safe, any older signed-in sessions have been signed out. You can sign in right away with your new password.`,
         ``,
-        `If you did not make this change, please contact us immediately on WhatsApp (+92 300 5155202) or reply to this email.`,
+        `If you did not make this change, please contact the SBraille Team right away by replying to this email or messaging us on WhatsApp at +92 300 5155202.`,
         ``,
-        `Warm regards,\nShahid Sohail Zafar & the SBraille Team`,
+        `Warm regards,\nThe SBraille Team`,
       ].join('\n');
       const changedHtml = buildExecutiveHtmlEmail(changedSubject, changedText);
       await deliverEmailThroughConfiguredProviders({
@@ -4573,15 +4616,85 @@ async function startServer() {
       verifiedEmail.split('@')[0] ||
       'SBraille User';
 
+    const rawSignupProfile =
+      req.body?.signupProfile && typeof req.body.signupProfile === 'object'
+        ? (req.body.signupProfile as Record<string, unknown>)
+        : null;
+    const sanitizeGender = (v: unknown): string => {
+      const s = typeof v === 'string' ? v.trim() : '';
+      return ['Male', 'Female', 'Non-binary'].includes(s) ? s : '';
+    };
+    const sanitizeDob = (v: unknown): string => {
+      const s = typeof v === 'string' ? v.trim() : '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+      const dt = new Date(`${s}T00:00:00Z`);
+      if (Number.isNaN(dt.getTime())) return '';
+      const year = dt.getUTCFullYear();
+      const nowYear = new Date().getUTCFullYear();
+      if (year < 1900 || year > nowYear) return '';
+      if (dt.getTime() > Date.now()) return '';
+      return s;
+    };
+    const profileFullName =
+      rawSignupProfile && typeof rawSignupProfile.fullName === 'string' && rawSignupProfile.fullName.trim().length >= 2
+        ? rawSignupProfile.fullName.trim().slice(0, 120)
+        : displayName.slice(0, 120);
+    const profileCountryCode =
+      rawSignupProfile && typeof rawSignupProfile.countryCode === 'string' && rawSignupProfile.countryCode.trim()
+        ? rawSignupProfile.countryCode.trim().slice(0, 10)
+        : '+92';
+    const profileWaDigits =
+      rawSignupProfile && typeof rawSignupProfile.whatsappNumber === 'string'
+        ? rawSignupProfile.whatsappNumber.replace(/[^\d+]/g, '').slice(0, 24)
+        : '';
+    const profileFullWhatsapp =
+      profileWaDigits.length >= 6
+        ? profileWaDigits.startsWith('+')
+          ? profileWaDigits
+          : `${profileCountryCode.replace(/[^\d+]/g, '')}${profileWaDigits.replace(/^0+/, '')}`
+        : '';
+    const profileGender = rawSignupProfile ? sanitizeGender(rawSignupProfile.gender) : '';
+    const profileDob = rawSignupProfile ? sanitizeDob(rawSignupProfile.dateOfBirth) : '';
+    const profileCity =
+      rawSignupProfile && typeof rawSignupProfile.city === 'string'
+        ? rawSignupProfile.city.trim().slice(0, 80)
+        : '';
+    const profileCountry =
+      rawSignupProfile && typeof rawSignupProfile.country === 'string'
+        ? rawSignupProfile.country.trim().slice(0, 80)
+        : '';
+    const profileCityCountry =
+      [profileCity, profileCountry].filter(Boolean).join(', ') ||
+      (rawSignupProfile && typeof rawSignupProfile.cityCountry === 'string'
+        ? rawSignupProfile.cityCountry.trim().slice(0, 120)
+        : '');
+    const profileAccountType =
+      rawSignupProfile && typeof rawSignupProfile.accountType === 'string' && rawSignupProfile.accountType.trim()
+        ? rawSignupProfile.accountType.trim().slice(0, 80)
+        : 'Individual / Personal';
+    const profileOrgName =
+      rawSignupProfile && typeof rawSignupProfile.organizationName === 'string'
+        ? rawSignupProfile.organizationName.trim().slice(0, 140)
+        : '';
+
+    let isNewFirebaseUser = false;
     let matchedUser = registeredUsers.find(
       (u) => u.email.toLowerCase() === verifiedEmail
     );
 
     if (!matchedUser) {
+      isNewFirebaseUser = true;
       const trialTemplate =
         adminSystemConfig.profileTemplates['personal-trial'] ||
         DEFAULT_USER_PROFILE_TEMPLATES['personal-trial'];
-      const baseUsername = normalizeUsername(verifiedEmail.split('@')[0] || displayName || 'user') || 'user';
+      const preferredUsername =
+        rawSignupProfile && typeof rawSignupProfile.username === 'string' && rawSignupProfile.username.trim().length >= 3
+          ? normalizeUsername(rawSignupProfile.username)
+          : '';
+      const baseUsername =
+        preferredUsername ||
+        normalizeUsername(verifiedEmail.split('@')[0] || profileFullName || 'user') ||
+        'user';
       let uniqueUsername = baseUsername;
       if (isUsernameTaken(uniqueUsername, undefined, registeredUsers)) {
         const suggested = suggestAvailableUsernames(uniqueUsername, undefined, registeredUsers)[0];
@@ -4597,14 +4710,18 @@ async function startServer() {
         passwordSalt: randomSalt,
         passwordHash: randomSecretHash,
         emailVerified: true,
-        fullName: displayName.slice(0, 120),
-        countryCode: '+92',
-        whatsappNumber: '',
-        fullWhatsapp: '',
+        fullName: profileFullName,
+        countryCode: profileCountryCode,
+        whatsappNumber: profileWaDigits.length >= 6 ? profileWaDigits : '',
+        fullWhatsapp: profileFullWhatsapp,
         email: verifiedEmail,
-        accountType: 'Individual / Personal',
-        organizationName: '',
-        cityCountry: '',
+        accountType: profileAccountType,
+        organizationName: profileOrgName,
+        gender: profileGender,
+        dateOfBirth: profileDob,
+        city: profileCity,
+        country: profileCountry,
+        cityCountry: profileCityCountry,
         messageForShahid: '',
         requestType: 'try-before-buy',
         status: 'active',
@@ -4640,8 +4757,22 @@ async function startServer() {
       if (!matchedUser.userToken || matchedUser.userToken.length < 20) {
         matchedUser.userToken = generateSecureUserToken();
       }
-      if (!matchedUser.fullName && displayName) {
-        matchedUser.fullName = displayName.slice(0, 120);
+      if (!matchedUser.fullName && profileFullName) {
+        matchedUser.fullName = profileFullName;
+      }
+      // Fill any missing profile fields if the user just finished a signup form
+      if (rawSignupProfile) {
+        if (!matchedUser.whatsappNumber && profileWaDigits.length >= 6) {
+          matchedUser.countryCode = profileCountryCode;
+          matchedUser.whatsappNumber = profileWaDigits;
+          matchedUser.fullWhatsapp = profileFullWhatsapp;
+        }
+        if (!matchedUser.gender && profileGender) matchedUser.gender = profileGender;
+        if (!matchedUser.dateOfBirth && profileDob) matchedUser.dateOfBirth = profileDob;
+        if (!matchedUser.city && profileCity) matchedUser.city = profileCity;
+        if (!matchedUser.country && profileCountry) matchedUser.country = profileCountry;
+        if (!matchedUser.cityCountry && profileCityCountry) matchedUser.cityCountry = profileCityCountry;
+        if (!matchedUser.organizationName && profileOrgName) matchedUser.organizationName = profileOrgName;
       }
     }
 
@@ -4655,6 +4786,10 @@ async function startServer() {
     }
 
     persistUsersStore();
+
+    if (isNewFirebaseUser) {
+      void dispatchEmailAlertToAdmin(matchedUser).catch(() => {});
+    }
 
     appendAdminAudit(
       matchedUser.username || verifiedEmail,
@@ -4972,7 +5107,30 @@ async function startServer() {
     if (typeof req.body?.organizationName === 'string') {
       user.organizationName = req.body.organizationName.trim().slice(0, 140);
     }
-    if (typeof req.body?.cityCountry === 'string') {
+    if (typeof req.body?.gender === 'string') {
+      const g = req.body.gender.trim();
+      user.gender = ['Male', 'Female', 'Non-binary'].includes(g) ? g : '';
+    }
+    if (typeof req.body?.dateOfBirth === 'string') {
+      const dob = req.body.dateOfBirth.trim();
+      if (!dob) {
+        user.dateOfBirth = '';
+      } else if (/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+        const dt = new Date(`${dob}T00:00:00Z`);
+        if (!Number.isNaN(dt.getTime()) && dt.getUTCFullYear() >= 1900 && dt.getTime() <= Date.now()) {
+          user.dateOfBirth = dob;
+        }
+      }
+    }
+    if (typeof req.body?.city === 'string') {
+      user.city = req.body.city.trim().slice(0, 80);
+    }
+    if (typeof req.body?.country === 'string') {
+      user.country = req.body.country.trim().slice(0, 80);
+    }
+    if (typeof req.body?.city === 'string' || typeof req.body?.country === 'string') {
+      user.cityCountry = [user.city || '', user.country || ''].filter(Boolean).join(', ');
+    } else if (typeof req.body?.cityCountry === 'string') {
       user.cityCountry = req.body.cityCountry.trim().slice(0, 120);
     }
 
@@ -4981,23 +5139,26 @@ async function startServer() {
     persistUsersStore();
 
     const adminEmail = adminSystemConfig.alertRecipientEmail || 'rjssz@live.com';
-    const subject = `Your SBraille Profile Details Were Updated (@${user.username})`;
+    const subject = `Your SBraille profile has been updated`;
     const bodyText = [
-      `Dear ${user.fullName},`,
-      `Assalam-o-Alaikum!`,
+      `Hello ${user.fullName},`,
       ``,
-      `This is a quick confirmation that your SBraille v1.0 account profile details were just updated from your Account Settings panel:`,
+      `We are writing to confirm that your SBraille account profile was updated successfully. Here is a summary of your current details:`,
       ``,
-      `• Full Name: ${user.fullName}`,
-      `• Username: @${user.username}`,
-      `• E-Mail Address: ${user.email}`,
-      `• WhatsApp Number: ${user.fullWhatsapp}`,
-      `• Account Role: ${user.accountType || 'Individual / Personal'}`,
-      user.organizationName ? `• Organization / Institute: ${user.organizationName}` : null,
-      user.cityCountry ? `• City & Country: ${user.cityCountry}` : null,
-      `• Updated On (PKT): ${formatPktTimestampForEmail(user.lastActiveAt)}`,
+      `• Full name: ${user.fullName}`,
+      `• Username: ${user.username}`,
+      `• Email address: ${user.email}`,
+      user.fullWhatsapp ? `• WhatsApp number: ${user.fullWhatsapp}` : null,
+      user.gender ? `• Gender: ${user.gender}` : null,
+      user.dateOfBirth ? `• Date of birth: ${user.dateOfBirth}` : null,
+      `• Account role: ${user.accountType || 'Individual / Personal'}`,
+      user.organizationName ? `• Organization: ${user.organizationName}` : null,
+      user.cityCountry ? `• Location: ${user.cityCountry}` : null,
+      `• Updated: ${formatPktTimestampForEmail(user.lastActiveAt)}`,
       ``,
-      `Warm regards,\nShahid Sohail Zafar\nCreator of SBraille v1.0 · rjssz@live.com · WhatsApp: +92 300 5155202`,
+      `If you did not make these changes, please reply to this email or contact us on WhatsApp at +92 300 5155202 right away.`,
+      ``,
+      `Warm regards,\nThe SBraille Team`,
     ]
       .filter((line): line is string => line !== null)
       .join('\n');

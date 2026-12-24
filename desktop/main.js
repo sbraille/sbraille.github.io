@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, session, Menu } = require('electron');
+const { app, BrowserWindow, shell, session, Menu, ipcMain, dialog, screen } = require('electron');
 const http = require('http');
 const https = require('https');
 const fs = require('fs');
@@ -6,6 +6,16 @@ const path = require('path');
 
 const CLOUD_API_ORIGIN = 'https://sbraille.ai.studio';
 const WWW_DIR = path.join(__dirname, 'www');
+const SPLASH_FILE = path.join(__dirname, 'splash.html');
+const APP_ICON_ICO = path.join(__dirname, 'build', 'icon.ico');
+const APP_ICON_PNG = path.join(__dirname, 'build', 'icon.png');
+const PREFERRED_PORT = 43821;
+const PORT_FALLBACK_COUNT = 20;
+const WINDOW_STATE_FILE = path.join(app.getPath('userData'), 'sbraille-window-state.json');
+const MAX_OPEN_FILE_BYTES = 10 * 1024 * 1024; // 10 MB safety cap
+const SUPPORTED_OPEN_EXTS = new Set([
+  '.brf', '.brl', '.btf', '.bse', '.txt', '.md', '.csv', '.html', '.htm', '.xml', '.rtf'
+]);
 
 // Ensure NVDA, JAWS, Narrator, Orca, and VoiceOver always receive the full accessibility tree
 app.commandLine.appendSwitch('force-renderer-accessibility');
@@ -34,11 +44,194 @@ const MIME_TYPES = {
   '.ttf': 'font/ttf',
   '.wasm': 'application/wasm',
   '.txt': 'text/plain; charset=utf-8',
-  '.brf': 'text/plain; charset=utf-8'
+  '.brf': 'text/plain; charset=utf-8',
+  '.brl': 'text/plain; charset=utf-8',
+  '.btf': 'text/plain; charset=utf-8'
 };
 
 let mainWindow = null;
+let splashWindow = null;
 let localServer = null;
+let localOrigin = 'http://localhost:43821';
+let pendingOpenFilePayload = null;
+let hasUnsavedChanges = false;
+let forceCloseConfirmed = false;
+
+function getWindowIconPath() {
+  if (process.platform === 'win32' && fs.existsSync(APP_ICON_ICO)) return APP_ICON_ICO;
+  if (fs.existsSync(APP_ICON_PNG)) return APP_ICON_PNG;
+  return undefined;
+}
+
+function isLocalAppUrl(url) {
+  return (
+    url.startsWith(localOrigin) ||
+    url.startsWith('http://localhost:') ||
+    url.startsWith('http://127.0.0.1:')
+  );
+}
+
+function isFirebaseAuthPopupUrl(url) {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === 'accounts.google.com' ||
+      host === 'accounts.youtube.com' ||
+      host === 'appleid.apple.com' ||
+      host.endsWith('.firebaseapp.com') ||
+      host.endsWith('.web.app') ||
+      (host.endsWith('.google.com') && parsed.pathname.includes('/oauth'))
+    );
+  } catch {
+    return false;
+  }
+}
+
+function createSplashWindow() {
+  if (!fs.existsSync(SPLASH_FILE)) return null;
+  splashWindow = new BrowserWindow({
+    width: 460,
+    height: 360,
+    frame: false,
+    resizable: false,
+    movable: true,
+    minimizable: false,
+    maximizable: false,
+    alwaysOnTop: true,
+    center: true,
+    show: false,
+    title: 'Starting SBraille v1.0...',
+    backgroundColor: '#0b1220',
+    icon: getWindowIconPath(),
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+  splashWindow.loadFile(SPLASH_FILE).catch(() => {});
+  splashWindow.once('ready-to-show', () => {
+    if (splashWindow && !splashWindow.isDestroyed()) {
+      splashWindow.show();
+    }
+  });
+  splashWindow.on('closed', () => {
+    splashWindow = null;
+  });
+  return splashWindow;
+}
+
+function closeSplashWindow() {
+  if (splashWindow && !splashWindow.isDestroyed()) {
+    splashWindow.close();
+  }
+  splashWindow = null;
+}
+
+function readWindowState() {
+  const defaults = { width: 1320, height: 860, isMaximized: false };
+  try {
+    if (!fs.existsSync(WINDOW_STATE_FILE)) return defaults;
+    const raw = JSON.parse(fs.readFileSync(WINDOW_STATE_FILE, 'utf8'));
+    if (!raw || typeof raw !== 'object') return defaults;
+    const width = Number.isFinite(raw.width) ? Math.max(760, Math.min(3840, Math.round(raw.width))) : defaults.width;
+    const height = Number.isFinite(raw.height) ? Math.max(540, Math.min(2160, Math.round(raw.height))) : defaults.height;
+    const state = { width, height, isMaximized: Boolean(raw.isMaximized) };
+    if (Number.isFinite(raw.x) && Number.isFinite(raw.y)) {
+      const displays = screen.getAllDisplays();
+      const visible = displays.some((d) => {
+        const b = d.workArea;
+        return raw.x + width > b.x + 80 && raw.x < b.x + b.width - 80 && raw.y + 40 > b.y && raw.y < b.y + b.height - 60;
+      });
+      if (visible) {
+        state.x = Math.round(raw.x);
+        state.y = Math.round(raw.y);
+      }
+    }
+    return state;
+  } catch {
+    return defaults;
+  }
+}
+
+function saveWindowState(win) {
+  if (!win || win.isDestroyed()) return;
+  try {
+    const isMaximized = win.isMaximized();
+    const bounds = isMaximized ? win.getNormalBounds() : win.getBounds();
+    fs.mkdirSync(path.dirname(WINDOW_STATE_FILE), { recursive: true });
+    fs.writeFileSync(
+      WINDOW_STATE_FILE,
+      JSON.stringify({
+        x: bounds.x,
+        y: bounds.y,
+        width: bounds.width,
+        height: bounds.height,
+        isMaximized
+      }),
+      'utf8'
+    );
+  } catch {
+    // Non-fatal
+  }
+}
+
+function extractSupportedFileFromArgv(argv) {
+  if (!Array.isArray(argv)) return null;
+  for (const arg of argv.slice(1)) {
+    if (!arg || typeof arg !== 'string' || arg.startsWith('-')) continue;
+    const clean = arg.replace(/^"|"$/g, '').trim();
+    if (!clean) continue;
+    const ext = path.extname(clean).toLowerCase();
+    if (!SUPPORTED_OPEN_EXTS.has(ext)) continue;
+    if (fs.existsSync(clean)) {
+      try {
+        if (fs.statSync(clean).isFile()) return clean;
+      } catch {
+        // Ignore unreadable paths
+      }
+    }
+  }
+  return null;
+}
+
+function loadFilePayload(filePath) {
+  try {
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile() || stat.size > MAX_OPEN_FILE_BYTES) {
+      return {
+        ok: false,
+        error: stat.size > MAX_OPEN_FILE_BYTES
+          ? 'This file is larger than 10 MB. Please use the in-app File Open dialog for very large books.'
+          : 'The selected path is not a readable file.'
+      };
+    }
+    const content = fs.readFileSync(filePath, 'utf8');
+    return {
+      ok: true,
+      name: path.basename(filePath),
+      ext: path.extname(filePath).toLowerCase(),
+      sizeBytes: stat.size,
+      content
+    };
+  } catch {
+    return {
+      ok: false,
+      error: 'Could not read the selected file. Please check file permissions and try again.'
+    };
+  }
+}
+
+function deliverOpenFile(filePath) {
+  const payload = loadFilePayload(filePath);
+  if (!payload.ok) return;
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading()) {
+    mainWindow.webContents.send('sbraille:open-file', payload);
+  } else {
+    pendingOpenFilePayload = payload;
+  }
+}
 
 function proxyApiToCloud(req, res) {
   const targetUrl = new URL(req.url, CLOUD_API_ORIGIN);
@@ -53,7 +246,7 @@ function proxyApiToCloud(req, res) {
     {
       method: req.method,
       headers: forwardedHeaders,
-      timeout: 15000
+      timeout: 20000
     },
     (proxyRes) => {
       res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
@@ -83,60 +276,135 @@ function proxyApiToCloud(req, res) {
   req.pipe(proxyReq, { end: true });
 }
 
-function startLocalOfflineServer() {
+function tryListen(server, port) {
   return new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => {
-      const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
-
-      if (reqUrl.pathname.startsWith('/api/')) {
-        proxyApiToCloud(req, res);
-        return;
-      }
-
-      let safeRelPath = decodeURIComponent(reqUrl.pathname);
-      if (safeRelPath === '/' || safeRelPath === '') {
-        safeRelPath = '/index.html';
-      }
-
-      const fullPath = path.normalize(path.join(WWW_DIR, safeRelPath));
-      if (!fullPath.startsWith(WWW_DIR)) {
-        res.writeHead(403);
-        res.end('Forbidden');
-        return;
-      }
-
-      fs.stat(fullPath, (err, stats) => {
-        const fileToServe =
-          !err && stats.isFile() ? fullPath : path.join(WWW_DIR, 'index.html');
-        const ext = path.extname(fileToServe).toLowerCase();
-        const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-
-        res.writeHead(200, { 'Content-Type': contentType });
-        fs.createReadStream(fileToServe).pipe(res);
-      });
-    });
-
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const addr = server.address();
-      resolve({ server, url: `http://127.0.0.1:${addr.port}/` });
-    });
+    const onError = (err) => {
+      server.removeListener('listening', onListening);
+      reject(err);
+    };
+    const onListening = () => {
+      server.removeListener('error', onError);
+      resolve(server.address().port);
+    };
+    server.once('error', onError);
+    server.once('listening', onListening);
+    server.listen(port, '127.0.0.1');
   });
 }
 
+async function startLocalOfflineServer() {
+  const server = http.createServer((req, res) => {
+    const reqUrl = new URL(req.url || '/', localOrigin);
+
+    if (reqUrl.pathname.startsWith('/api/')) {
+      proxyApiToCloud(req, res);
+      return;
+    }
+
+    let safeRelPath = decodeURIComponent(reqUrl.pathname);
+    if (safeRelPath === '/' || safeRelPath === '') {
+      safeRelPath = '/index.html';
+    }
+
+    const fullPath = path.normalize(path.join(WWW_DIR, safeRelPath));
+    if (!fullPath.startsWith(WWW_DIR)) {
+      res.writeHead(403);
+      res.end('Forbidden');
+      return;
+    }
+
+    fs.stat(fullPath, (err, stats) => {
+      const fileToServe =
+        !err && stats.isFile() ? fullPath : path.join(WWW_DIR, 'index.html');
+      const ext = path.extname(fileToServe).toLowerCase();
+      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+
+      res.writeHead(200, { 'Content-Type': contentType });
+      fs.createReadStream(fileToServe).pipe(res);
+    });
+  });
+
+  // Use a stable localhost port so localStorage, drafts, settings, and signed offline license passes persist across restarts.
+  // Load via http://localhost:<port>/ so Firebase Auth recognizes localhost as an authorized domain automatically.
+  let boundPort = null;
+  for (let i = 0; i < PORT_FALLBACK_COUNT; i++) {
+    try {
+      boundPort = await tryListen(server, PREFERRED_PORT + i);
+      break;
+    } catch (err) {
+      if (err && err.code !== 'EADDRINUSE') throw err;
+    }
+  }
+  if (boundPort === null) {
+    boundPort = await tryListen(server, 0);
+  }
+  localOrigin = `http://localhost:${boundPort}`;
+  return { server, url: `${localOrigin}/` };
+}
+
+function registerIpcHandlers() {
+  ipcMain.handle('sbraille:consume-pending-open-file', () => {
+    const payload = pendingOpenFilePayload;
+    pendingOpenFilePayload = null;
+    return payload;
+  });
+
+  ipcMain.on('sbraille:set-window-title', (_event, title) => {
+    if (mainWindow && !mainWindow.isDestroyed() && typeof title === 'string' && title.trim()) {
+      mainWindow.setTitle(title.trim());
+    }
+  });
+
+  ipcMain.on('sbraille:set-dirty-state', (_event, isDirty) => {
+    hasUnsavedChanges = Boolean(isDirty);
+  });
+
+  ipcMain.handle('sbraille:toggle-fullscreen', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    const next = !mainWindow.isFullScreen();
+    mainWindow.setFullScreen(next);
+    return next;
+  });
+
+  ipcMain.handle('sbraille:adjust-zoom', (_event, delta) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return 100;
+    const current = mainWindow.webContents.getZoomLevel();
+    const next = Math.max(-1.5, Math.min(3, current + (Number(delta) || 0)));
+    mainWindow.webContents.setZoomLevel(next);
+    return Math.round(Math.pow(1.2, next) * 100);
+  });
+
+  ipcMain.handle('sbraille:reset-zoom', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return 100;
+    mainWindow.webContents.setZoomLevel(0);
+    return 100;
+  });
+
+  ipcMain.handle('sbraille:get-zoom-percent', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return 100;
+    return Math.round(Math.pow(1.2, mainWindow.webContents.getZoomLevel()) * 100);
+  });
+
+  ipcMain.handle('sbraille:get-app-version', () => app.getVersion());
+}
+
 function createWindow(startUrl) {
-  // Keep menu bar hidden so Alt+M, Alt+T, Alt+U, Alt+V, Alt+F, Alt+S go directly to SBraille
+  // Keep native Electron menu hidden so Alt+M, Alt+T, Alt+U, Alt+V, Alt+F, Alt+S go directly to SBraille
+  // Users access the full accessible desktop Menu Bar inside SBraille via F10 or mouse.
   Menu.setApplicationMenu(null);
 
+  const savedBounds = readWindowState();
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 820,
+    ...savedBounds,
     minWidth: 640,
     minHeight: 520,
     title: 'SBraille — Version 1.0',
-    backgroundColor: '#0f172a',
+    backgroundColor: '#0b1220',
+    icon: getWindowIconPath(),
     autoHideMenuBar: true,
+    show: false,
     webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -144,6 +412,24 @@ function createWindow(startUrl) {
       devTools: !app.isPackaged
     }
   });
+
+  let revealed = false;
+  const revealMainWindow = () => {
+    if (revealed || !mainWindow || mainWindow.isDestroyed()) return;
+    revealed = true;
+    closeSplashWindow();
+    if (savedBounds.isMaximized) {
+      mainWindow.maximize();
+    }
+    mainWindow.show();
+    mainWindow.focus();
+  };
+
+  mainWindow.once('ready-to-show', () => {
+    setTimeout(revealMainWindow, 260);
+  });
+  // Safety net so splash never blocks indefinitely
+  setTimeout(revealMainWindow, 9000);
 
   // Enable WebHID, WebSerial, and WebBluetooth access inside standalone desktop app
   const ses = session.defaultSession;
@@ -164,17 +450,36 @@ function createWindow(startUrl) {
     callback(deviceList && deviceList.length > 0 ? deviceList[0].deviceId : '');
   });
 
-  // Open external links (WhatsApp, Email, GitHub) in default system browser
+  // Allow Firebase Auth / Google Sign-In popups in a clean accessible window;
+  // send WhatsApp, Email, GitHub, and other external websites to the default system browser.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('http://127.0.0.1')) {
+    if (isLocalAppUrl(url)) {
       return { action: 'allow' };
+    }
+    if (isFirebaseAuthPopupUrl(url)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 520,
+          height: 680,
+          title: 'Sign In — SBraille Account',
+          autoHideMenuBar: true,
+          backgroundColor: '#ffffff',
+          icon: getWindowIconPath(),
+          webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true
+          }
+        }
+      };
     }
     shell.openExternal(url).catch(() => {});
     return { action: 'deny' };
   });
 
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith('http://127.0.0.1')) {
+    if (!isLocalAppUrl(url) && !isFirebaseAuthPopupUrl(url)) {
       event.preventDefault();
       shell.openExternal(url).catch(() => {});
     }
@@ -210,30 +515,104 @@ function createWindow(startUrl) {
     }
   });
 
+  // Native Windows context menu (right-click or Apps/Shift+F10 key) for seamless editor editing
+  mainWindow.webContents.on('context-menu', (_event, params) => {
+    const template = [];
+    if (params.isEditable) {
+      template.push(
+        { role: 'undo', enabled: Boolean(params.editFlags && params.editFlags.canUndo) },
+        { role: 'redo', enabled: Boolean(params.editFlags && params.editFlags.canRedo) },
+        { type: 'separator' },
+        { role: 'cut', enabled: Boolean(params.editFlags && params.editFlags.canCut) },
+        { role: 'copy', enabled: Boolean(params.editFlags && params.editFlags.canCopy) },
+        { role: 'paste', enabled: Boolean(params.editFlags && params.editFlags.canPaste) },
+        { role: 'delete', enabled: Boolean(params.editFlags && params.editFlags.canDelete) },
+        { type: 'separator' },
+        { role: 'selectAll', enabled: Boolean(params.editFlags && params.editFlags.canSelectAll) }
+      );
+    } else if (params.selectionText && params.selectionText.trim().length > 0) {
+      template.push({ role: 'copy' });
+    }
+    if (template.length > 0) {
+      const ctxMenu = Menu.buildFromTemplate(template);
+      ctxMenu.popup({ window: mainWindow });
+    }
+  });
+
   mainWindow.webContents.on('did-finish-load', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.focus();
+      if (pendingOpenFilePayload) {
+        const toSend = pendingOpenFilePayload;
+        pendingOpenFilePayload = null;
+        mainWindow.webContents.send('sbraille:open-file', toSend);
+      }
+    }
+  });
+
+  mainWindow.on('close', (event) => {
+    saveWindowState(mainWindow);
+    if (hasUnsavedChanges && !forceCloseConfirmed) {
+      event.preventDefault();
+      dialog
+        .showMessageBox(mainWindow, {
+          type: 'question',
+          title: 'Unsaved Changes — SBraille',
+          message: 'You have unsaved changes in your current document.',
+          detail: 'Would you like to return to SBraille to save your work, or close anyway?',
+          buttons: ['Return to SBraille', 'Close Without Saving'],
+          defaultId: 0,
+          cancelId: 0
+        })
+        .then(({ response }) => {
+          if (response === 1 && mainWindow && !mainWindow.isDestroyed()) {
+            forceCloseConfirmed = true;
+            mainWindow.close();
+          }
+        })
+        .catch(() => {});
     }
   });
 
   mainWindow.loadURL(startUrl);
   mainWindow.on('closed', () => {
+    closeSplashWindow();
     mainWindow = null;
+    forceCloseConfirmed = false;
   });
+}
+
+const initialFileArg = extractSupportedFileFromArgv(process.argv);
+if (initialFileArg) {
+  const loaded = loadFilePayload(initialFileArg);
+  if (loaded.ok) pendingOpenFilePayload = loaded;
 }
 
 const gotSingleLock = app.requestSingleInstanceLock();
 if (!gotSingleLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, commandLine) => {
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
     }
+    const openedPath = extractSupportedFileFromArgv(commandLine);
+    if (openedPath) {
+      deliverOpenFile(openedPath);
+    }
+  });
+
+  app.on('open-file', (event, filePath) => {
+    event.preventDefault();
+    if (filePath && SUPPORTED_OPEN_EXTS.has(path.extname(filePath).toLowerCase())) {
+      deliverOpenFile(filePath);
+    }
   });
 
   app.whenReady().then(async () => {
+    registerIpcHandlers();
+    createSplashWindow();
     const started = await startLocalOfflineServer();
     localServer = started.server;
     createWindow(started.url);

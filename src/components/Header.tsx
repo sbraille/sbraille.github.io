@@ -102,6 +102,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [lowVisionOpen, setLowVisionOpen] = useState(false);
   const lowVisionContainerRef = useRef<HTMLDivElement>(null);
+  const lowVisionTriggerRef = useRef<HTMLButtonElement>(null);
 
   const currentTable = getTableMetaById(currentTableId);
   const speechMeta = SPEECH_MODE_LABELS[speechMode];
@@ -122,6 +123,7 @@ export const Header: React.FC<HeaderProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setLowVisionOpen(false);
+        window.setTimeout(() => lowVisionTriggerRef.current?.focus(), 0);
       }
     };
     document.addEventListener('mousedown', handlePointerDown);
@@ -211,6 +213,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* UNIFIED LOW-VISION OPTIONS MENU (Colors, Text Size, Braille Size & Bold Borders in One Place) */}
           <div ref={lowVisionContainerRef} className="relative">
             <button
+              ref={lowVisionTriggerRef}
               type="button"
               onClick={() => setLowVisionOpen(prev => !prev)}
               aria-expanded={lowVisionOpen}

@@ -39,6 +39,7 @@ const FIREBASE_CONFIG = {
 };
 
 const PENDING_EMAIL_LINK_KEY = "sbraille_pending_email_link_v1";
+const PENDING_SIGNUP_PROFILE_KEY = "sbraille_pending_signup_profile_v1";
 const API_BASE = "https://sbraille.ai.studio";
 
 const app = initializeApp(FIREBASE_CONFIG);
@@ -85,6 +86,40 @@ function readPendingLinkEmail() {
 function clearPendingLinkEmail() {
   try { sessionStorage.removeItem(PENDING_EMAIL_LINK_KEY); } catch {}
   try { localStorage.removeItem(PENDING_EMAIL_LINK_KEY); } catch {}
+}
+
+function savePendingSignupProfile(profile) {
+  try {
+    const serialized = JSON.stringify(profile);
+    sessionStorage.setItem(PENDING_SIGNUP_PROFILE_KEY, serialized);
+    localStorage.setItem(PENDING_SIGNUP_PROFILE_KEY, serialized);
+  } catch {}
+}
+
+function readPendingSignupProfile(email) {
+  try {
+    const raw =
+      sessionStorage.getItem(PENDING_SIGNUP_PROFILE_KEY) ||
+      localStorage.getItem(PENDING_SIGNUP_PROFILE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    if (
+      email &&
+      parsed.email &&
+      String(parsed.email).trim().toLowerCase() !== String(email).trim().toLowerCase()
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function clearPendingSignupProfile() {
+  try { sessionStorage.removeItem(PENDING_SIGNUP_PROFILE_KEY); } catch {}
+  try { localStorage.removeItem(PENDING_SIGNUP_PROFILE_KEY); } catch {}
 }
 
 function friendlyError(err) {
@@ -175,9 +210,27 @@ function initAuthPanel() {
   const signinEmail = document.getElementById("signin-email");
   const signinPass = document.getElementById("signin-password");
   const signupName = document.getElementById("signup-name");
+  const signupUsername = document.getElementById("signup-username");
+  const checkUsernameBtn = document.getElementById("check-username-btn");
+  const usernameStatusEl = document.getElementById("signup-username-status");
+  const usernameSuggestionsEl = document.getElementById("signup-username-suggestions");
+  const signupCountryCode = document.getElementById("signup-country-code");
+  const signupWhatsapp = document.getElementById("signup-whatsapp");
+  const signupGender = document.getElementById("signup-gender");
+  const signupDob = document.getElementById("signup-dob");
+  const signupCity = document.getElementById("signup-city");
+  const signupCountry = document.getElementById("signup-country");
+  const signupRole = document.getElementById("signup-role");
+  const signupOrg = document.getElementById("signup-org");
   const signupEmail = document.getElementById("signup-email");
   const signupPass = document.getElementById("signup-password");
   const signupConfirm = document.getElementById("signup-confirm");
+
+  if (signupDob) {
+    try {
+      signupDob.max = new Date().toISOString().split("T")[0];
+    } catch {}
+  }
   const linkEmail = document.getElementById("link-email");
   const resetEmail = document.getElementById("reset-email");
   const completeLinkEmail = document.getElementById("complete-link-email");
@@ -393,14 +446,23 @@ function initAuthPanel() {
     // Warm up session/profile check with the live server in background (non-blocking)
     try {
       const idToken = await user.getIdToken();
+      const pendingProfile = readPendingSignupProfile(user.email || "");
+      const bodyPayload = { deviceInfo: { deviceName: "sbraille.github.io" } };
+      if (pendingProfile) {
+        bodyPayload.signupProfile = pendingProfile;
+      }
       fetch(`${API_BASE}/api/user/firebase-login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${idToken}`,
         },
-        body: JSON.stringify({ deviceInfo: { deviceName: "sbraille.github.io" } }),
-      }).catch(() => {});
+        body: JSON.stringify(bodyPayload),
+      })
+        .then((res) => {
+          if (res.ok && pendingProfile) clearPendingSignupProfile();
+        })
+        .catch(() => {});
     } catch {}
     renderSignedIn(user);
   }
@@ -447,6 +509,90 @@ function initAuthPanel() {
   if (refreshCaptchaBtn) {
     refreshCaptchaBtn.addEventListener("click", () => {
       loadMathChallenge(true);
+    });
+  }
+
+  function setUsernameStatus(msg, tone) {
+    if (!usernameStatusEl) return;
+    usernameStatusEl.textContent = msg || "";
+    usernameStatusEl.className = "auth-username-status" + (tone === "ok" ? " is-ok" : tone === "warn" ? " is-warn" : "");
+    if (msg) announce(msg);
+  }
+
+  function renderUsernameSuggestions(list) {
+    if (!usernameSuggestionsEl) return;
+    usernameSuggestionsEl.innerHTML = "";
+    if (!Array.isArray(list) || list.length === 0) {
+      usernameSuggestionsEl.hidden = true;
+      return;
+    }
+    list.slice(0, 4).forEach((cand) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "auth-suggestion-btn";
+      btn.textContent = String(cand);
+      btn.addEventListener("click", () => {
+        if (signupUsername) {
+          signupUsername.value = String(cand);
+          setInvalid(signupUsername, false);
+        }
+        usernameSuggestionsEl.hidden = true;
+        setUsernameStatus(`Selected username: ${cand}`, "ok");
+      });
+      usernameSuggestionsEl.appendChild(btn);
+    });
+    usernameSuggestionsEl.hidden = false;
+  }
+
+  if (signupUsername) {
+    signupUsername.addEventListener("input", () => {
+      const cleaned = signupUsername.value.toLowerCase().replace(/[^a-z0-9_.-]/g, "");
+      if (signupUsername.value !== cleaned) signupUsername.value = cleaned;
+      setUsernameStatus("", "");
+      renderUsernameSuggestions([]);
+    });
+  }
+
+  if (checkUsernameBtn) {
+    checkUsernameBtn.addEventListener("click", async () => {
+      const clean = ((signupUsername && signupUsername.value) || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_.-]/g, "");
+      if (signupUsername) signupUsername.value = clean;
+      if (clean.length < 3) {
+        setInvalid(signupUsername, true);
+        setUsernameStatus("Username must be at least 3 characters.", "warn");
+        if (signupUsername) signupUsername.focus();
+        return;
+      }
+      checkUsernameBtn.disabled = true;
+      checkUsernameBtn.textContent = "...";
+      renderUsernameSuggestions([]);
+      try {
+        const res = await fetch(
+          `${API_BASE}/api/user/check-username?username=${encodeURIComponent(clean)}`,
+          { cache: "no-store" }
+        );
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setUsernameStatus(data.error || "Could not check username right now.", "warn");
+          return;
+        }
+        if (data.available) {
+          setInvalid(signupUsername, false);
+          setUsernameStatus(`"${clean}" is available!`, "ok");
+        } else {
+          setInvalid(signupUsername, true);
+          setUsernameStatus(data.message || `"${clean}" is already taken.`, "warn");
+          renderUsernameSuggestions(data.suggestions || []);
+        }
+      } catch {
+        setUsernameStatus("Could not reach server to check username right now.", "warn");
+      } finally {
+        checkUsernameBtn.disabled = false;
+        checkUsernameBtn.textContent = "Check";
+      }
     });
   }
 
@@ -552,6 +698,19 @@ function initAuthPanel() {
       if (busy) return;
       clearAllInvalid();
       const nameVal = (signupName.value || "").trim();
+      const usernameVal = ((signupUsername && signupUsername.value) || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_.-]/g, "");
+      const countryCodeVal = (signupCountryCode && signupCountryCode.value) || "+92";
+      const whatsappVal = ((signupWhatsapp && signupWhatsapp.value) || "").trim();
+      const whatsappDigits = whatsappVal.replace(/\D/g, "");
+      const genderVal = (signupGender && signupGender.value) || "";
+      const dobVal = (signupDob && signupDob.value) || "";
+      const cityVal = ((signupCity && signupCity.value) || "").trim();
+      const countryVal = (signupCountry && signupCountry.value) || "";
+      const roleVal = (signupRole && signupRole.value) || "Individual / Personal";
+      const orgVal = ((signupOrg && signupOrg.value) || "").trim();
       const emailVal = (signupEmail.value || "").trim().toLowerCase();
       const passVal = signupPass.value || "";
       const confirmVal = signupConfirm.value || "";
@@ -562,10 +721,22 @@ function initAuthPanel() {
         signupName.focus();
         return;
       }
+      if (usernameVal.length < 3) {
+        setInvalid(signupUsername, true);
+        setFeedback("Please choose a username with at least 3 characters (letters, numbers, _, ., or -).", "err");
+        if (signupUsername) signupUsername.focus();
+        return;
+      }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
         setInvalid(signupEmail, true);
         setFeedback("Please enter a valid email address.", "err");
         signupEmail.focus();
+        return;
+      }
+      if (whatsappDigits.length < 6) {
+        setInvalid(signupWhatsapp, true);
+        setFeedback("Please enter a valid WhatsApp number (at least 6 digits).", "err");
+        if (signupWhatsapp) signupWhatsapp.focus();
         return;
       }
       if (passVal.length < 6) {
@@ -588,6 +759,20 @@ function initAuthPanel() {
         if (!challengeOk) {
           return;
         }
+        // Save profile details (never passwords) so they attach cleanly after email verification
+        savePendingSignupProfile({
+          email: emailVal,
+          fullName: nameVal.slice(0, 120),
+          username: usernameVal,
+          countryCode: countryCodeVal,
+          whatsappNumber: whatsappVal,
+          gender: genderVal,
+          dateOfBirth: dobVal,
+          city: cityVal,
+          country: countryVal,
+          accountType: roleVal,
+          organizationName: orgVal,
+        });
         const cred = await createUserWithEmailAndPassword(auth, emailVal, passVal);
         try {
           await updateProfile(cred.user, { displayName: nameVal.slice(0, 120) });

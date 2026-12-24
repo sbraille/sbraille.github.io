@@ -76,6 +76,15 @@ import {
 } from '../firebase';
 import { exchangeFirebaseUserForSBrailleSession } from '../utils/authBridge';
 import { FirebaseAuthPanel } from './FirebaseAuthPanel';
+import {
+  COUNTRY_CODES,
+  COMMON_COUNTRIES,
+  GENDER_OPTIONS,
+  ACCOUNT_TYPES,
+  splitCityCountry,
+  formatDateOfBirthDisplay,
+  getInitials,
+} from '../data/profileOptions';
 
 export type SignedInAccountTab =
   | 'overview'
@@ -114,32 +123,6 @@ interface WelcomeAccessModalProps {
   onRefreshStatus: () => Promise<void>;
   onOpenAdminPanel?: () => void;
 }
-
-const COUNTRY_CODES = [
-  { code: '+92', label: '🇵🇰 Pakistan (+92)' },
-  { code: '+966', label: '🇸🇦 Saudi Arabia (+966)' },
-  { code: '+971', label: '🇦🇪 UAE (+971)' },
-  { code: '+44', label: '🇬🇧 UK (+44)' },
-  { code: '+1', label: '🇺🇸 USA / Canada (+1)' },
-  { code: '+91', label: '🇮🇳 India (+91)' },
-  { code: '+880', label: '🇧🇩 Bangladesh (+880)' },
-  { code: '+90', label: '🇹🇷 Türkiye (+90)' },
-  { code: '+60', label: '🇲🇾 Malaysia (+60)' },
-  { code: '+20', label: '🇪🇬 Egypt (+20)' },
-  { code: '+27', label: '🇿🇦 South Africa (+27)' },
-  { code: '+61', label: '🇦🇺 Australia (+61)' },
-  { code: '+49', label: '🇩🇪 Germany (+49)' },
-  { code: '+33', label: '🇫🇷 France (+33)' },
-];
-
-const ACCOUNT_TYPES = [
-  'Individual / Personal',
-  'Student / Reader',
-  'Braille Teacher / Educator',
-  'School / Educational Institute',
-  'Braille Press / Organization',
-  'NGO / Rehabilitation Center',
-];
 
 const SHAHID_WHATSAPP_NUMBER = '923005155202';
 const SHAHID_WHATSAPP_DISPLAY = '+92 300 5155202';
@@ -395,7 +378,16 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
   const [editOrganizationName, setEditOrganizationName] = useState<string>(
     existingUser?.organizationName || ''
   );
-  const [editCityCountry, setEditCityCountry] = useState<string>(existingUser?.cityCountry || '');
+  const [editGender, setEditGender] = useState<string>(existingUser?.gender || '');
+  const [editDateOfBirth, setEditDateOfBirth] = useState<string>(existingUser?.dateOfBirth || '');
+  const [editCity, setEditCity] = useState<string>(() => {
+    if (existingUser?.city) return existingUser.city;
+    return splitCityCountry(existingUser?.cityCountry).city;
+  });
+  const [editCountry, setEditCountry] = useState<string>(() => {
+    if (existingUser?.country) return existingUser.country;
+    return splitCityCountry(existingUser?.cityCountry).country;
+  });
   const [editUsernameCheck, setEditUsernameCheck] = useState<{
     checked: boolean;
     checking: boolean;
@@ -454,22 +446,37 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
   const forgotIdentifierRef = useRef<HTMLInputElement>(null);
   const forgotCodeRef = useRef<HTMLInputElement>(null);
 
+  const lastSyncedProfileUserIdRef = useRef<string | null>(null);
+
+  const syncEditProfileFieldsFromUser = useCallback((user: RegisteredSBrailleUser) => {
+    setEditFullName(
+      (user.fullName || '').replace(/\s*\(Master User\)\s*/gi, '').trim() || user.fullName
+    );
+    setEditUsername(user.username || '');
+    setEditCountryCode(user.countryCode || '+92');
+    setEditWhatsappNumber(user.whatsappNumber || '');
+    setEditAccountType(user.accountType || 'Individual / Personal');
+    setEditOrganizationName(user.organizationName || '');
+    setEditGender(user.gender || '');
+    setEditDateOfBirth(user.dateOfBirth || '');
+    const parsedLocation = splitCityCountry(user.cityCountry);
+    setEditCity(user.city || parsedLocation.city);
+    setEditCountry(user.country || parsedLocation.country);
+    setProUpgradeMessage(user.proUpgradeMessage || '');
+    setProUpgradeOrgName(user.organizationName || '');
+    setProUpgradeAccountType(user.accountType || 'Individual / Personal');
+  }, []);
+
   useEffect(() => {
-    if (existingUser) {
-      setEditFullName(
-        (existingUser.fullName || '').replace(/\s*\(Master User\)\s*/gi, '').trim() || existingUser.fullName
-      );
-      setEditUsername(existingUser.username || '');
-      setEditCountryCode(existingUser.countryCode || '+92');
-      setEditWhatsappNumber(existingUser.whatsappNumber || '');
-      setEditAccountType(existingUser.accountType || 'Individual / Personal');
-      setEditOrganizationName(existingUser.organizationName || '');
-      setEditCityCountry(existingUser.cityCountry || '');
-      setProUpgradeMessage(existingUser.proUpgradeMessage || '');
-      setProUpgradeOrgName(existingUser.organizationName || '');
-      setProUpgradeAccountType(existingUser.accountType || 'Individual / Personal');
+    if (!existingUser) {
+      lastSyncedProfileUserIdRef.current = null;
+      return;
     }
-  }, [existingUser]);
+    if (lastSyncedProfileUserIdRef.current !== existingUser.id) {
+      lastSyncedProfileUserIdRef.current = existingUser.id;
+      syncEditProfileFieldsFromUser(existingUser);
+    }
+  }, [existingUser, syncEditProfileFieldsFromUser]);
 
   const applyServerChallenge = useCallback(
     (payload: { challengeToken?: string; questionText?: string; question?: string; expiresAt?: number } | null | undefined, announce = false) => {
@@ -1245,7 +1252,11 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
           whatsappNumber: editWhatsappNumber.trim(),
           accountType: editAccountType,
           organizationName: editOrganizationName.trim(),
-          cityCountry: editCityCountry.trim(),
+          gender: editGender,
+          dateOfBirth: editDateOfBirth,
+          city: editCity.trim(),
+          country: editCountry.trim(),
+          cityCountry: [editCity.trim(), editCountry.trim()].filter(Boolean).join(', '),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -1256,7 +1267,9 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
         return;
       }
 
-      onUserUpdated?.(data.user as RegisteredSBrailleUser);
+      const savedUser = data.user as RegisteredSBrailleUser;
+      syncEditProfileFieldsFromUser(savedUser);
+      onUserUpdated?.(savedUser);
       await onRefreshStatus();
       const msg = 'Your account profile details have been updated and saved.';
       setStatusMessage(msg);
@@ -2219,62 +2232,124 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                   </div>
 
                   <div className="lg:col-span-5 p-5 rounded-2xl bg-slate-950 border border-slate-800 space-y-4">
-                    <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                      <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
-                        <User className="w-4 h-4 text-amber-400" />
-                        <span>Account Profile Summary</span>
-                      </h3>
+                    <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          aria-hidden="true"
+                          className="w-11 h-11 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 font-extrabold text-sm flex items-center justify-center shrink-0"
+                        >
+                          {getInitials(cleanActiveUserFullName)}
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-extrabold text-white truncate">
+                            {cleanActiveUserFullName}
+                          </h3>
+                          <p className="text-xs text-amber-300 font-mono font-semibold truncate">
+                            @{activeUser.username || 'user'}
+                          </p>
+                        </div>
+                      </div>
                       <button
                         type="button"
                         onClick={() => setAccountTab('edit-profile')}
-                        className="text-xs font-bold text-amber-300 hover:text-amber-200 underline cursor-pointer"
+                        className="text-xs font-bold text-amber-300 hover:text-amber-200 underline cursor-pointer shrink-0 pt-1"
                       >
                         Edit Profile →
                       </button>
                     </div>
 
-                    <div className="space-y-2.5 text-xs">
-                      <div className="flex justify-between gap-2 py-1.5 border-b border-slate-800/60">
-                        <span className="text-slate-400">Full Name</span>
-                        <span className="text-white font-bold">{cleanActiveUserFullName}</span>
-                      </div>
-                      <div className="flex justify-between gap-2 py-1.5 border-b border-slate-800/60">
-                        <span className="text-slate-400">Username</span>
-                        <span className="text-amber-300 font-mono font-bold">
-                          @{activeUser.username || 'user'}
-                        </span>
-                      </div>
-                      <div className="flex justify-between gap-2 py-1.5 border-b border-slate-800/60">
-                        <span className="text-slate-400">E-Mail Address</span>
-                        <span className="text-white font-semibold">{activeUser.email}</span>
-                      </div>
-                      <div className="flex justify-between gap-2 py-1.5 border-b border-slate-800/60">
-                        <span className="text-slate-400">WhatsApp Number</span>
-                        <span className="text-white font-semibold tabular-nums">
-                          {activeUser.fullWhatsapp}
-                        </span>
-                      </div>
-                      <div className="flex justify-between gap-2 py-1.5 border-b border-slate-800/60">
-                        <span className="text-slate-400">Role &amp; Organization</span>
-                        <span className="text-white font-semibold text-right">
-                          {activeUser.organizationName || activeUser.accountType || 'Personal'}
-                        </span>
-                      </div>
-                      <div className="flex justify-between gap-2 py-1.5 border-b border-slate-800/60">
-                        <span className="text-slate-400">Assigned Plan / Tier</span>
-                        <span className="text-emerald-300 font-semibold text-right">
-                          {activeUser.organizationPlan
-                            ? `${activeUser.organizationPlan}${
-                                activeUser.organizationMaxSeats && activeUser.organizationMaxSeats > 1
-                                  ? ` · ${activeUser.organizationMaxSeats} seats`
-                                  : ''
-                              }`
-                            : activeUser.profileId === 'full-access'
-                            ? 'Full Pro License'
-                            : 'Personal Edition (Free Forever)'}
-                        </span>
-                      </div>
-                    </div>
+                    {(() => {
+                      const parsedLoc = splitCityCountry(activeUser.cityCountry);
+                      const displayLocation =
+                        [activeUser.city || parsedLoc.city, activeUser.country || parsedLoc.country]
+                          .filter(Boolean)
+                          .join(', ') || '';
+                      const displayDob = formatDateOfBirthDisplay(activeUser.dateOfBirth);
+                      const hasWhatsapp = Boolean((activeUser.whatsappNumber || '').trim() || (activeUser.fullWhatsapp || '').trim());
+                      const profileMissingCount = [
+                        hasWhatsapp,
+                        Boolean(activeUser.dateOfBirth),
+                        Boolean(displayLocation),
+                      ].filter((ok) => !ok).length;
+
+                      return (
+                        <>
+                          <dl className="space-y-2.5 text-xs">
+                            <div className="flex justify-between gap-2 py-1.5 border-b border-slate-800/60">
+                              <dt className="text-slate-400 shrink-0">E-Mail Address</dt>
+                              <dd className="text-white font-semibold text-right break-all">{activeUser.email}</dd>
+                            </div>
+                            <div className="flex justify-between gap-2 py-1.5 border-b border-slate-800/60">
+                              <dt className="text-slate-400 shrink-0">WhatsApp Number</dt>
+                              <dd className="text-white font-semibold tabular-nums text-right">
+                                {activeUser.fullWhatsapp || (activeUser.whatsappNumber ? `${activeUser.countryCode || '+92'} ${activeUser.whatsappNumber}` : 'Not added')}
+                              </dd>
+                            </div>
+                            <div className="flex justify-between gap-2 py-1.5 border-b border-slate-800/60">
+                              <dt className="text-slate-400 shrink-0">Gender</dt>
+                              <dd className="text-white font-semibold text-right">
+                                {activeUser.gender || 'Not specified'}
+                              </dd>
+                            </div>
+                            <div className="flex justify-between gap-2 py-1.5 border-b border-slate-800/60">
+                              <dt className="text-slate-400 shrink-0">Date of Birth</dt>
+                              <dd className="text-white font-semibold tabular-nums text-right">
+                                {displayDob || 'Not added'}
+                              </dd>
+                            </div>
+                            <div className="flex justify-between gap-2 py-1.5 border-b border-slate-800/60">
+                              <dt className="text-slate-400 shrink-0">Location</dt>
+                              <dd className="text-white font-semibold text-right">
+                                {displayLocation || 'Not added'}
+                              </dd>
+                            </div>
+                            <div className="flex justify-between gap-2 py-1.5 border-b border-slate-800/60">
+                              <dt className="text-slate-400 shrink-0">Account Role</dt>
+                              <dd className="text-white font-semibold text-right">
+                                {activeUser.accountType || 'Individual / Personal'}
+                              </dd>
+                            </div>
+                            {activeUser.organizationName && (
+                              <div className="flex justify-between gap-2 py-1.5 border-b border-slate-800/60">
+                                <dt className="text-slate-400 shrink-0">Organization</dt>
+                                <dd className="text-white font-semibold text-right">
+                                  {activeUser.organizationName}
+                                </dd>
+                              </div>
+                            )}
+                            <div className="flex justify-between gap-2 py-1.5 border-b border-slate-800/60">
+                              <dt className="text-slate-400 shrink-0">Assigned Plan / Tier</dt>
+                              <dd className="text-emerald-300 font-semibold text-right">
+                                {activeUser.organizationPlan
+                                  ? `${activeUser.organizationPlan}${
+                                      activeUser.organizationMaxSeats && activeUser.organizationMaxSeats > 1
+                                        ? ` · ${activeUser.organizationMaxSeats} seats`
+                                        : ''
+                                    }`
+                                  : activeUser.profileId === 'full-access'
+                                  ? 'Full Pro License'
+                                  : 'Personal Edition (Free Forever)'}
+                              </dd>
+                            </div>
+                          </dl>
+
+                          {profileMissingCount > 0 && (
+                            <div className="rounded-xl bg-amber-500/10 border border-amber-400/30 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                              <span className="text-xs text-amber-100">
+                                Your profile is missing a few basic details.
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setAccountTab('edit-profile')}
+                                className="text-xs font-bold text-amber-300 hover:text-amber-200 underline cursor-pointer shrink-0"
+                              >
+                                Complete your profile →
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
 
                     <div className="pt-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {onOpenStartupWizard && (
@@ -2315,173 +2390,280 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
               {accountTab === 'edit-profile' && (
                 <form
                   onSubmit={handleSaveProfileUpdate}
-                  className="p-5 sm:p-6 rounded-2xl bg-slate-950 border border-slate-800 space-y-4"
+                  className="p-5 sm:p-6 rounded-2xl bg-slate-950 border border-slate-800 space-y-5"
                 >
-                  <div className="border-b border-slate-800 pb-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-base font-extrabold text-white flex items-center gap-2">
-                        <UserCog className="w-4 h-4 text-amber-400" />
-                        <span>Edit Your SBraille Profile</span>
-                      </h3>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        Update your name, username, WhatsApp contact, or organization details anytime.
-                      </p>
+                  <div className="border-b border-slate-800 pb-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div
+                        aria-hidden="true"
+                        className="w-10 h-10 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 font-extrabold text-xs flex items-center justify-center shrink-0"
+                      >
+                        {getInitials(editFullName || cleanActiveUserFullName)}
+                      </div>
+                      <div>
+                        <h3 className="text-base font-extrabold text-white flex items-center gap-2">
+                          <UserCog className="w-4 h-4 text-amber-400" />
+                          <span>Edit Your SBraille Profile</span>
+                        </h3>
+                        <p className="text-xs text-slate-400 mt-0.5">
+                          Keep your account, contact, and personal details up to date.
+                        </p>
+                      </div>
                     </div>
-                    <span className="text-xs text-slate-400 font-mono">
+                    <span className="text-xs text-slate-400 font-mono break-all">
                       Registered E-Mail: <strong className="text-white">{activeUser.email}</strong>
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label
-                        htmlFor="edit-profile-fullname"
-                        className="block text-xs font-bold text-slate-200 mb-1"
-                      >
-                        Full Name <span className="text-rose-400">*</span>
-                      </label>
-                      <input
-                        id="edit-profile-fullname"
-                        type="text"
-                        required
-                        value={editFullName}
-                        onChange={(e) => setEditFullName(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400"
-                      />
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="edit-profile-username"
-                        className="block text-xs font-bold text-slate-200 mb-1"
-                      >
-                        Username <span className="text-rose-400">*</span>
-                      </label>
-                      <div className="flex gap-2">
+                  {/* Section 1: Identity & Account */}
+                  <fieldset className="space-y-3 border border-slate-800/80 rounded-xl p-4 bg-slate-900/40">
+                    <legend className="px-2 text-xs font-extrabold uppercase tracking-wider text-amber-300">
+                      Identity &amp; Account
+                    </legend>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label
+                          htmlFor="edit-profile-fullname"
+                          className="block text-xs font-bold text-slate-200 mb-1"
+                        >
+                          Full Name <span className="text-rose-400">*</span>
+                        </label>
                         <input
-                          id="edit-profile-username"
+                          id="edit-profile-fullname"
                           type="text"
                           required
-                          value={editUsername}
-                          onChange={(e) => {
-                            const cleaned = e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, '');
-                            setEditUsername(cleaned);
-                            setEditUsernameCheck((prev) => ({ ...prev, checked: false }));
-                          }}
-                          className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-xs sm:text-sm focus:outline-none focus:border-amber-400"
+                          autoComplete="name"
+                          value={editFullName}
+                          onChange={(e) => setEditFullName(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400"
                         />
-                        <button
-                          type="button"
-                          onClick={() => void handleCheckUsername(editUsername, true)}
-                          disabled={editUsernameCheck.checking}
-                          className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
-                        >
-                          <Search className="w-3.5 h-3.5" />
-                          <span>{editUsernameCheck.checking ? '...' : 'Check'}</span>
-                        </button>
                       </div>
-                      {editUsernameCheck.checked && (
-                        <div
-                          className={`mt-1.5 text-xs font-semibold ${
-                            editUsernameCheck.available ? 'text-emerald-300' : 'text-amber-300'
-                          }`}
-                        >
-                          {editUsernameCheck.message}
-                        </div>
-                      )}
-                    </div>
 
-                    <div>
-                      <label
-                        htmlFor="edit-profile-whatsapp"
-                        className="block text-xs font-bold text-slate-200 mb-1"
-                      >
-                        WhatsApp Number <span className="text-rose-400">*</span>
-                      </label>
-                      <div className="flex gap-2">
-                        <select
-                          aria-label="Country Calling Code"
-                          value={editCountryCode}
-                          onChange={(e) => setEditCountryCode(e.target.value)}
-                          className="w-32 px-2.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-amber-400"
+                      <div>
+                        <label
+                          htmlFor="edit-profile-username"
+                          className="block text-xs font-bold text-slate-200 mb-1"
                         >
-                          {COUNTRY_CODES.map((c) => (
-                            <option key={c.code} value={c.code}>
-                              {c.label}
+                          Username <span className="text-rose-400">*</span>
+                        </label>
+                        <div className="flex gap-2">
+                          <input
+                            id="edit-profile-username"
+                            type="text"
+                            required
+                            autoComplete="username"
+                            value={editUsername}
+                            onChange={(e) => {
+                              const cleaned = e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, '');
+                              setEditUsername(cleaned);
+                              setEditUsernameCheck((prev) => ({ ...prev, checked: false }));
+                            }}
+                            className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-xs sm:text-sm focus:outline-none focus:border-amber-400"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void handleCheckUsername(editUsername, true)}
+                            disabled={editUsernameCheck.checking}
+                            className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
+                          >
+                            <Search className="w-3.5 h-3.5" />
+                            <span>{editUsernameCheck.checking ? '...' : 'Check'}</span>
+                          </button>
+                        </div>
+                        {editUsernameCheck.checked && (
+                          <div
+                            aria-live="polite"
+                            className={`mt-1.5 text-xs font-semibold ${
+                              editUsernameCheck.available ? 'text-emerald-300' : 'text-amber-300'
+                            }`}
+                          >
+                            {editUsernameCheck.message}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </fieldset>
+
+                  {/* Section 2: Contact & Personal Details */}
+                  <fieldset className="space-y-3 border border-slate-800/80 rounded-xl p-4 bg-slate-900/40">
+                    <legend className="px-2 text-xs font-extrabold uppercase tracking-wider text-amber-300">
+                      Contact &amp; Personal Details
+                    </legend>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor="edit-profile-whatsapp"
+                          className="block text-xs font-bold text-slate-200 mb-1"
+                        >
+                          WhatsApp Number
+                        </label>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <select
+                            aria-label="Country Calling Code"
+                            value={editCountryCode}
+                            onChange={(e) => setEditCountryCode(e.target.value)}
+                            className="sm:w-48 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-semibold focus:outline-none focus:border-amber-400"
+                          >
+                            {COUNTRY_CODES.map((c) => (
+                              <option key={c.code} value={c.code}>
+                                {c.label}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            id="edit-profile-whatsapp"
+                            type="tel"
+                            inputMode="tel"
+                            autoComplete="tel-national"
+                            value={editWhatsappNumber}
+                            onChange={(e) => setEditWhatsappNumber(e.target.value)}
+                            placeholder="Optional phone or WhatsApp number"
+                            className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="edit-profile-gender"
+                          className="block text-xs font-bold text-slate-200 mb-1"
+                        >
+                          Gender
+                        </label>
+                        <select
+                          id="edit-profile-gender"
+                          value={editGender}
+                          onChange={(e) => setEditGender(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400"
+                        >
+                          {GENDER_OPTIONS.map((g) => (
+                            <option key={g.label} value={g.value}>
+                              {g.label}
                             </option>
                           ))}
                         </select>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="edit-profile-dob"
+                          className="block text-xs font-bold text-slate-200 mb-1"
+                        >
+                          Date of Birth
+                        </label>
                         <input
-                          id="edit-profile-whatsapp"
-                          type="tel"
-                          required
-                          value={editWhatsappNumber}
-                          onChange={(e) => setEditWhatsappNumber(e.target.value)}
-                          className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400"
+                          id="edit-profile-dob"
+                          type="date"
+                          autoComplete="bday"
+                          min="1900-01-01"
+                          max={new Date().toISOString().split('T')[0]}
+                          value={editDateOfBirth}
+                          onChange={(e) => setEditDateOfBirth(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400"
                         />
                       </div>
                     </div>
+                  </fieldset>
 
-                    <div>
-                      <label
-                        htmlFor="edit-profile-role"
-                        className="block text-xs font-bold text-slate-200 mb-1"
-                      >
-                        Account Role
-                      </label>
-                      <select
-                        id="edit-profile-role"
-                        value={editAccountType}
-                        onChange={(e) => setEditAccountType(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400"
-                      >
-                        {ACCOUNT_TYPES.map((t) => (
-                          <option key={t} value={t}>
-                            {t}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                  {/* Section 3: Location & Role */}
+                  <fieldset className="space-y-3 border border-slate-800/80 rounded-xl p-4 bg-slate-900/40">
+                    <legend className="px-2 text-xs font-extrabold uppercase tracking-wider text-amber-300">
+                      Location &amp; Role
+                    </legend>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label
+                          htmlFor="edit-profile-city"
+                          className="block text-xs font-bold text-slate-200 mb-1"
+                        >
+                          City
+                        </label>
+                        <input
+                          id="edit-profile-city"
+                          type="text"
+                          autoComplete="address-level2"
+                          value={editCity}
+                          onChange={(e) => setEditCity(e.target.value)}
+                          placeholder="e.g. Lahore"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400"
+                        />
+                      </div>
 
-                    <div>
-                      <label
-                        htmlFor="edit-profile-org"
-                        className="block text-xs font-bold text-slate-200 mb-1"
-                      >
-                        Organization / School / Institute
-                      </label>
-                      <input
-                        id="edit-profile-org"
-                        type="text"
-                        value={editOrganizationName}
-                        onChange={(e) => setEditOrganizationName(e.target.value)}
-                        placeholder="Optional school, university, or Braille press..."
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400"
-                      />
-                    </div>
+                      <div>
+                        <label
+                          htmlFor="edit-profile-country"
+                          className="block text-xs font-bold text-slate-200 mb-1"
+                        >
+                          Country
+                        </label>
+                        <select
+                          id="edit-profile-country"
+                          autoComplete="country-name"
+                          value={editCountry}
+                          onChange={(e) => setEditCountry(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400"
+                        >
+                          <option value="">Select country</option>
+                          {COMMON_COUNTRIES.map((countryName) => (
+                            <option key={countryName} value={countryName}>
+                              {countryName}
+                            </option>
+                          ))}
+                          {editCountry && !COMMON_COUNTRIES.includes(editCountry) && (
+                            <option value={editCountry}>{editCountry}</option>
+                          )}
+                        </select>
+                      </div>
 
-                    <div>
-                      <label
-                        htmlFor="edit-profile-city"
-                        className="block text-xs font-bold text-slate-200 mb-1"
-                      >
-                        City &amp; Country
-                      </label>
-                      <input
-                        id="edit-profile-city"
-                        type="text"
-                        value={editCityCountry}
-                        onChange={(e) => setEditCityCountry(e.target.value)}
-                        placeholder="e.g. Lahore, Pakistan"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400"
-                      />
+                      <div>
+                        <label
+                          htmlFor="edit-profile-role"
+                          className="block text-xs font-bold text-slate-200 mb-1"
+                        >
+                          Account Role
+                        </label>
+                        <select
+                          id="edit-profile-role"
+                          value={editAccountType}
+                          onChange={(e) => setEditAccountType(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400"
+                        >
+                          {ACCOUNT_TYPES.map((t) => (
+                            <option key={t} value={t}>
+                              {t}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="edit-profile-org"
+                          className="block text-xs font-bold text-slate-200 mb-1"
+                        >
+                          Organization / School / Institute
+                        </label>
+                        <input
+                          id="edit-profile-org"
+                          type="text"
+                          autoComplete="organization"
+                          value={editOrganizationName}
+                          onChange={(e) => setEditOrganizationName(e.target.value)}
+                          placeholder="Optional school, university, or Braille press..."
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-400"
+                        />
+                      </div>
                     </div>
-                  </div>
+                  </fieldset>
 
                   <div className="pt-2 flex flex-wrap items-center justify-end gap-2.5">
                     <button
                       type="button"
-                      onClick={() => setAccountTab('overview')}
+                      onClick={() => {
+                        if (existingUser) syncEditProfileFieldsFromUser(existingUser);
+                        setEditUsernameCheck({ checked: false, checking: false, available: true, message: '' });
+                        setAccountTab('overview');
+                      }}
                       className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-bold text-xs cursor-pointer"
                     >
                       Cancel
