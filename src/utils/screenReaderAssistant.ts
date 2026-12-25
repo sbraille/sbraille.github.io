@@ -412,15 +412,16 @@ class ScreenReaderManager {
   }
 
   /**
-   * Announces typing of a braille cell or Perkins chord
+   * Announces typing of a braille cell or Perkins chord concisely without overlapping OS screen readers
    */
   public announceKey(keyName: string, dotDescription?: string) {
     this.vibrate(18);
-    const label = dotDescription ? `${keyName}. ${dotDescription}` : keyName;
-    // In 'screen-reader' mode, speak cell details via polite ARIA live (no overlapping Web Speech)
-    if (this.speechMode !== 'silent') {
-      this.announce(label, 'polite', true);
-    }
+    if (this.speechMode === 'silent') return;
+    const label =
+      this.speechMode === 'self-voicing' && dotDescription
+        ? `${keyName}, ${dotDescription}`
+        : keyName;
+    this.announce(label, 'polite', true);
   }
 
   /**

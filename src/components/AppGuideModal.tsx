@@ -155,9 +155,21 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
         title: 'Windows Desktop & Power Navigation',
         accentClass: 'text-sky-300',
         items: [
-          { command: 'Focus Application Menu Bar (File, Edit, View, Braille, Insert, Tools, Help)', keys: 'F10', scope: 'Desktop & Wide Screens' },
+          { command: 'Focus or Leave Application Menu Bar (File, Edit, View, Braille, Insert, Tools, Help)', keys: 'Alt  (tap)  or  F10', scope: 'Desktop & Wide Screens' },
+          { command: 'Jump Directly to a Menu (when Menu Bar is focused)', keys: 'F, E, V, B, I, T, or H', scope: 'Menu Bar' },
           { command: 'Open Quick Command Palette (Search & Run Any Command)', keys: 'Ctrl + K  or  Ctrl + Shift + P', scope: 'Everywhere' },
-          { command: 'Open Keyboard Shortcuts Reference', keys: 'F1  or  Alt + /', scope: 'Everywhere' },
+          { command: 'Open Keyboard Shortcuts Reference', keys: 'F1  or  Ctrl + /  or  Alt + /', scope: 'Everywhere' },
+          { command: 'New Blank Document (Word / Duxbury standard)', keys: 'Ctrl + N  or  Alt + N', scope: 'Everywhere' },
+          { command: 'Open File / Open Cloud Document Library', keys: 'Ctrl + O  /  Ctrl + Shift + O', scope: 'Everywhere' },
+          { command: 'Save & Export / Save As (.BRF, DOCX, PDF)', keys: 'Ctrl + S  or  F12', scope: 'Active Document' },
+          { command: 'Print / Direct Braille Emboss Center', keys: 'Ctrl + P  or  Alt + X', scope: 'Active Document' },
+          { command: 'Rename Active Document', keys: 'F2', scope: 'Typing Workspace' },
+          { command: 'Close Current Document (Keep Draft)', keys: 'Ctrl + W  or  Ctrl + F4', scope: 'Active Document' },
+          { command: 'Translate Print to Braille / Refresh Braille View', keys: 'Ctrl + T  /  F5', scope: 'Typing Workspace' },
+          { command: 'Open Languages & 372 Braille Tables', keys: 'F7  or  Alt + T', scope: 'Everywhere' },
+          { command: 'Open Reading Mode (Auto-Scroll)', keys: 'F9  or  Alt + 7', scope: 'Active Document' },
+          { command: 'Previous / Next Braille Page', keys: 'Ctrl + PageUp / Ctrl + PageDown', scope: 'Typing Workspace' },
+          { command: 'Announce Full Document Status (Title, Table, Page, Words, Saved)', keys: 'Alt + Shift + S', scope: 'Everywhere' },
           { command: 'Cycle Focus: Menu Bar / Document Header / Typing Area', keys: 'F6', scope: 'Everywhere' },
           { command: 'Go to Editor Line or Braille Page', keys: 'Ctrl + G', scope: 'Typing Workspace' },
           { command: 'Undo / Redo Last Edit', keys: 'Ctrl + Z  /  Ctrl + Y (or Ctrl + Shift + Z)', scope: 'Typing Workspace' },
@@ -1084,74 +1096,79 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                   </div>
 
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-2">
-                    <h3 className="font-bold text-emerald-300 text-sm">Desktop Menu Bar, Command Palette &amp; Screen-Reader Tips</h3>
+                    <h3 className="font-bold text-emerald-300 text-sm">Desktop Menu Bar, Recent Files &amp; JAWS / NVDA Tips</h3>
                     <ul className="list-disc pl-5 space-y-1.5 leading-relaxed">
-                      <li><strong>Classic Desktop Menu Bar (<kbd className="text-amber-400">F10</kbd>):</strong> Press <kbd className="text-amber-400">F10</kbd> anytime to open the full desktop menu bar (File, Edit, View, Tools, Document, Settings, and Help). Move with arrow keys, press <kbd className="text-amber-400">Enter</kbd> to activate, or <kbd className="text-amber-400">Esc</kbd> to return directly to your document.</li>
-                      <li><strong>Expanded Help Menu:</strong> Open <em>Help</em> from the menu bar to reach the User Guide (<kbd className="text-amber-400">Alt + G</kbd>), this Windows Accessibility Guide, Keyboard Shortcuts (<kbd className="text-amber-400">F1</kbd>), Search All Commands (<kbd className="text-amber-400">Ctrl + K</kbd>), Guided Audio Tour, Welcome Audio (<kbd className="text-amber-400">Alt + W</kbd>), Account &amp; Subscription, What&rsquo;s New, Updates &amp; Downloads (<kbd className="text-amber-400">Alt + I</kbd>), WhatsApp support, Email support, the official website (<code>sbraille.github.io</code>), and About SBraille v1.0.</li>
-                      <li><strong>Switching into Typing Smoothly:</strong> Press <kbd className="text-amber-400">E</kbd> (Next Edit Field) in NVDA Browse Mode or JAWS Virtual PC Cursor mode—or press <kbd className="text-amber-400">F6</kbd> to cycle between workspace areas—to jump straight into Focus/Forms Mode inside the editor.</li>
+                      <li><strong>Classic Desktop Menu Bar (<kbd className="text-amber-400">Alt</kbd> tap or <kbd className="text-amber-400">F10</kbd>):</strong> Just like Microsoft Word, Notepad, and Duxbury, tap <kbd className="text-amber-400">Alt</kbd> alone or press <kbd className="text-amber-400">F10</kbd> to jump straight to the menu bar. Press <kbd className="text-amber-400">F</kbd>, <kbd className="text-amber-400">E</kbd>, <kbd className="text-amber-400">V</kbd>, <kbd className="text-amber-400">B</kbd>, <kbd className="text-amber-400">I</kbd>, <kbd className="text-amber-400">T</kbd>, or <kbd className="text-amber-400">H</kbd> to open File, Edit, View, Braille, Insert, Tools, or Help immediately. Use <kbd className="text-amber-400">Up</kbd>/<kbd className="text-amber-400">Down</kbd> arrows to step through every item, and <kbd className="text-amber-400">Esc</kbd> (or tap <kbd className="text-amber-400">Alt</kbd> again) to return to your document.</li>
+                      <li><strong>JAWS Menu Tip:</strong> Every menu item is focusable (unavailable items announce as unavailable) with exact item counts and smooth scrolling. If your JAWS stays in Virtual PC Cursor mode while browsing menus, press <kbd className="text-amber-400">Insert + Z</kbd> to turn it off temporarily—or press <kbd className="text-amber-400">Ctrl + K</kbd> anytime to search and run any command from one simple list.</li>
+                      <li><strong>Recent Files &amp; Drag-and-Drop:</strong> SBraille remembers your last opened Windows files inside the <strong>File</strong> menu and lets you drag and drop <code>.brf</code>, <code>.brl</code>, <code>.btf</code>, <code>.txt</code>, and other supported documents right onto the window.</li>
+                      <li><strong>Expanded Help Menu:</strong> Open <em>Help</em> (<kbd className="text-amber-400">Alt</kbd> then <kbd className="text-amber-400">H</kbd>) to reach the User Guide (<kbd className="text-amber-400">Alt + G</kbd>), this Windows Guide, Keyboard Shortcuts (<kbd className="text-amber-400">F1</kbd>), Search All Commands (<kbd className="text-amber-400">Ctrl + K</kbd>), Guided Audio Tour, Welcome Audio (<kbd className="text-amber-400">Alt + W</kbd>), Account &amp; Subscription, What&rsquo;s New, Updates &amp; Downloads (<kbd className="text-amber-400">Alt + I</kbd>), WhatsApp support, Email support, the official website (<code>sbraille.github.io</code>), and About SBraille v1.0.</li>
                       <li><strong>Keep One Clear Voice:</strong> Leave SBraille on its default <em>App Speech: Off</em> mode so NVDA, JAWS, or Narrator speaks cleanly without duplicate announcements.</li>
-                      <li><strong>Perkins FDS-JKL Chording on Windows:</strong> While in Focus Mode, press <kbd className="text-amber-400">Alt + E</kbd> to type 6-dot or 8-dot chords on your standard PC keyboard. Press <kbd className="text-amber-400">Alt + E</kbd> again anytime to switch back to regular QWERTY typing.</li>
+                      <li><strong>Quiet 6-Key Perkins Chording on Windows (<kbd className="text-amber-400">Alt + E</kbd>):</strong> Press <kbd className="text-amber-400">Alt + E</kbd> to switch to Direct Braille with SBraille&rsquo;s <strong>Quiet 6-Key Pad</strong> so JAWS, NVDA, and Narrator stop announcing raw <code>F, D, S, J, K, L</code> letters and Quick Nav shortcuts while you chord. Use physical key positions even with Urdu, Arabic, or Indic keyboard layouts active. Press <kbd className="text-amber-400">Esc</kbd> anytime to return to the standard textbox, or <kbd className="text-amber-400">Alt + E</kbd> again to turn 6-key entry off. (Tip: in the standard textbox, press <kbd className="text-amber-400">Insert + 2</kbd> in JAWS to cycle typing echo to None.)</li>
                     </ul>
                   </div>
 
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-2">
-                    <h3 className="font-bold text-sky-300 text-sm">Essential Windows Desktop Shortcuts</h3>
+                    <h3 className="font-bold text-sky-300 text-sm">Standard Windows, Word &amp; Duxbury Shortcuts</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Desktop Menu Bar:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">F10</kbd>
+                        <span>Desktop Menu Bar (Access Keys):</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Alt / F10 (F,E,V,B,I,T,H)</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
                         <span>Command Palette (Search All):</span>
                         <kbd className="font-mono text-amber-400 font-bold">Ctrl + K / Ctrl + Shift + P</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Keyboard Shortcuts Guide:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">F1 / Alt + /</kbd>
+                        <span>New / Open / Cloud Library:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + N / O / Shift + O</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Switch Workspace Areas:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">F6 / Shift + F6</kbd>
+                        <span>Save &amp; Export / Save As .BRF:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + S / F12</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Open / Save &amp; Export .BRF:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + O / Ctrl + S</kbd>
+                        <span>Print / Direct Braille Emboss:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + P</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Rename / Close Document:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">F2 / Ctrl + W</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Translate / Refresh Braille:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + T / F5</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Tables / Reading Mode:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">F7 / F9</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
                         <span>Undo / Redo Edit:</span>
                         <kbd className="font-mono text-amber-400 font-bold">Ctrl + Z / Ctrl + Y</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Find, Next / Previous, Replace:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + F / F3 / Ctrl + H</kbd>
+                        <span>Find / Next / Replace / Go To:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + F / F3 / H / G</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Go to Line or Braille Page:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + G</kbd>
+                        <span>Previous / Next Braille Page:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + PgUp / PgDn</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Speak Current Line:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Alt + Shift + L</kbd>
+                        <span>Announce Document Status:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Alt + Shift + S</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Speak Cursor Cell Dots:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Alt + Shift + D</kbd>
+                        <span>Speak Line / Cursor Cell Dots:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Alt + Shift + L / D</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Word Wrap / Expanded Editor:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + Shift + W / E</kbd>
+                        <span>Switch Areas / Shortcuts Help:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">F6 / F1</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Toggle Direct Braille / Translate:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + Shift + D</kbd>
-                      </div>
-                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Full Screen Workspace:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">F11</kbd>
-                      </div>
-                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Zoom In / Out / Reset:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + = / - / 0</kbd>
+                        <span>Full Screen / Zoom:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">F11 / Ctrl + = - 0</kbd>
                       </div>
                     </div>
                   </div>

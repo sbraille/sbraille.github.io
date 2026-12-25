@@ -23,4 +23,12 @@ contextBridge.exposeInMainWorld('sbrailleDesktop', {
   resetZoom: () => ipcRenderer.invoke('sbraille:reset-zoom'),
   getZoomPercent: () => ipcRenderer.invoke('sbraille:get-zoom-percent'),
   getAppVersion: () => ipcRenderer.invoke('sbraille:get-app-version'),
+  getRecentFiles: () => ipcRenderer.invoke('sbraille:get-recent-files'),
+  openRecentFile: (filePath) =>
+    typeof filePath === 'string'
+      ? ipcRenderer.invoke('sbraille:open-recent-file', filePath)
+      : Promise.resolve({ ok: false, error: 'Invalid path' }),
+  clearRecentFiles: () => ipcRenderer.invoke('sbraille:clear-recent-files'),
+  minimizeWindow: () => ipcRenderer.invoke('sbraille:minimize-window'),
+  toggleMaximizeWindow: () => ipcRenderer.invoke('sbraille:toggle-maximize-window'),
 });

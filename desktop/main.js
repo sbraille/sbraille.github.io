@@ -12,6 +12,8 @@ const APP_ICON_PNG = path.join(__dirname, 'build', 'icon.png');
 const PREFERRED_PORT = 43821;
 const PORT_FALLBACK_COUNT = 20;
 const WINDOW_STATE_FILE = path.join(app.getPath('userData'), 'sbraille-window-state.json');
+const RECENT_FILES_FILE = path.join(app.getPath('userData'), 'sbraille-recent-files.json');
+const MAX_RECENT_FILES = 8;
 const MAX_OPEN_FILE_BYTES = 10 * 1024 * 1024; // 10 MB safety cap
 const SUPPORTED_OPEN_EXTS = new Set([
   '.brf', '.brl', '.btf', '.bse', '.txt', '.md', '.csv', '.html', '.htm', '.xml', '.rtf'
@@ -223,9 +225,49 @@ function loadFilePayload(filePath) {
   }
 }
 
+function readRecentFiles() {
+  try {
+    if (!fs.existsSync(RECENT_FILES_FILE)) return [];
+    const parsed = JSON.parse(fs.readFileSync(RECENT_FILES_FILE, 'utf8'));
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((entry) => entry && typeof entry.path === 'string' && typeof entry.name === 'string')
+      .slice(0, MAX_RECENT_FILES);
+  } catch {
+    return [];
+  }
+}
+
+function recordRecentFile(filePath) {
+  if (!filePath || typeof filePath !== 'string') return;
+  try {
+    const resolved = path.resolve(filePath);
+    const entry = {
+      path: resolved,
+      name: path.basename(resolved),
+      ext: path.extname(resolved).toLowerCase(),
+      openedAt: new Date().toISOString()
+    };
+    const next = [entry, ...readRecentFiles().filter((r) => path.resolve(r.path) !== resolved)].slice(0, MAX_RECENT_FILES);
+    fs.mkdirSync(path.dirname(RECENT_FILES_FILE), { recursive: true });
+    fs.writeFileSync(RECENT_FILES_FILE, JSON.stringify(next, null, 2), 'utf8');
+  } catch {
+    // Non-fatal
+  }
+}
+
+function clearRecentFiles() {
+  try {
+    if (fs.existsSync(RECENT_FILES_FILE)) fs.unlinkSync(RECENT_FILES_FILE);
+  } catch {
+    // Non-fatal
+  }
+}
+
 function deliverOpenFile(filePath) {
   const payload = loadFilePayload(filePath);
   if (!payload.ok) return;
+  recordRecentFile(filePath);
   if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading()) {
     mainWindow.webContents.send('sbraille:open-file', payload);
   } else {
@@ -386,6 +428,42 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('sbraille:get-app-version', () => app.getVersion());
+
+  ipcMain.handle('sbraille:get-recent-files', () => readRecentFiles());
+
+  ipcMain.handle('sbraille:open-recent-file', (_event, filePath) => {
+    if (typeof filePath !== 'string' || !filePath.trim()) {
+      return { ok: false, error: 'Invalid recent file path.' };
+    }
+    const clean = path.resolve(filePath);
+    const ext = path.extname(clean).toLowerCase();
+    if (!SUPPORTED_OPEN_EXTS.has(ext) || !fs.existsSync(clean)) {
+      return { ok: false, error: 'This file was moved or deleted from your computer.' };
+    }
+    const payload = loadFilePayload(clean);
+    if (payload.ok) recordRecentFile(clean);
+    return payload;
+  });
+
+  ipcMain.handle('sbraille:clear-recent-files', () => {
+    clearRecentFiles();
+    return true;
+  });
+
+  ipcMain.handle('sbraille:minimize-window', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
+    return true;
+  });
+
+  ipcMain.handle('sbraille:toggle-maximize-window', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    if (mainWindow.isMaximized()) {
+      mainWindow.unmaximize();
+      return false;
+    }
+    mainWindow.maximize();
+    return true;
+  });
 }
 
 function createWindow(startUrl) {
@@ -490,10 +568,8 @@ function createWindow(startUrl) {
     if (input.type !== 'keyDown') return;
     if (app.isPackaged) {
       const keyUpper = (input.key || '').toUpperCase();
-      if (
-        keyUpper === 'F12' ||
-        ((input.control || input.meta) && input.shift && (keyUpper === 'I' || keyUpper === 'J' || keyUpper === 'C'))
-      ) {
+      // Keep F12 available inside SBraille for Save As / Export (Microsoft Word standard).
+      if ((input.control || input.meta) && input.shift && (keyUpper === 'I' || keyUpper === 'J' || keyUpper === 'C')) {
         event.preventDefault();
         return;
       }
@@ -585,7 +661,10 @@ function createWindow(startUrl) {
 const initialFileArg = extractSupportedFileFromArgv(process.argv);
 if (initialFileArg) {
   const loaded = loadFilePayload(initialFileArg);
-  if (loaded.ok) pendingOpenFilePayload = loaded;
+  if (loaded.ok) {
+    recordRecentFile(initialFileArg);
+    pendingOpenFilePayload = loaded;
+  }
 }
 
 const gotSingleLock = app.requestSingleInstanceLock();

@@ -60,9 +60,10 @@ import { BrailleDisplay } from './components/BrailleDisplay';
 import { AppGuideModal } from './components/AppGuideModal';
 import { ReadingModeModal } from './components/ReadingModeModal';
 import { WorkspaceOptionsMenu } from './components/WorkspaceOptionsMenu';
-import { DesktopMenuBar } from './components/DesktopMenuBar';
+import { DesktopMenuBar, type RecentDesktopFile } from './components/DesktopMenuBar';
 import { CommandPaletteModal, type CommandPaletteAction } from './components/CommandPaletteModal';
 import { GoToLinePageModal } from './components/GoToLinePageModal';
+import { RenameDocumentModal } from './components/RenameDocumentModal';
 import { AppFooter } from './components/AppFooter';
 import { ExitFlowOverlay, ExitFlowState } from './components/ExitFlowOverlay';
 import { AdminPortalWindow } from './components/AdminPortalWindow';
@@ -196,6 +197,11 @@ declare global {
       resetZoom: () => Promise<number>;
       getZoomPercent: () => Promise<number>;
       getAppVersion: () => Promise<string>;
+      getRecentFiles?: () => Promise<Array<{ path: string; name: string; ext: string; openedAt?: string }>>;
+      openRecentFile?: (filePath: string) => Promise<{ ok: boolean; name?: string; ext?: string; content?: string; error?: string }>;
+      clearRecentFiles?: () => Promise<boolean>;
+      minimizeWindow?: () => Promise<boolean>;
+      toggleMaximizeWindow?: () => Promise<boolean>;
     };
   }
 }
@@ -460,6 +466,10 @@ export default function App() {
   const [canRedo, setCanRedo] = useState<boolean>(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState<boolean>(false);
   const [goToModalOpen, setGoToModalOpen] = useState<boolean>(false);
+  const [renameModalOpen, setRenameModalOpen] = useState<boolean>(false);
+  const [recentDesktopFiles, setRecentDesktopFiles] = useState<RecentDesktopFile[]>([]);
+  const altSoloPendingRef = useRef<boolean>(false);
+  const preMenuFocusRef = useRef<HTMLElement | null>(null);
   const [confirmModal, setConfirmModal] = useState<{
     title: string;
     message: string;
@@ -528,6 +538,20 @@ export default function App() {
   // External Hardware Perkins Keyboard (F-D-S J-K-L) — disabled by default so touch/virtual keyboards work cleanly
   const [extConfig, setExtConfig] = useState<ExternalKeyboardConfig>(DEFAULT_EXTERNAL_KEYBOARD_CONFIG);
   const extHandlerRef = useRef<ExternalKeyboardHandler | null>(null);
+  const [quietPerkinsPad, setQuietPerkinsPad] = useState<boolean>(false);
+  const [activeChordDots, setActiveChordDots] = useState<number[]>([]);
+  const [padNavAnnouncement, setPadNavAnnouncement] = useState<string>('');
+  const quietPadRef = useRef<HTMLDivElement>(null);
+  const directInputTextRef = useRef<string>('');
+  const rawAsciiRef = useRef<string>('');
+  directInputTextRef.current = directInputText;
+  rawAsciiRef.current = rawAscii;
+  const isDesktopClient = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    if (window.sbrailleDesktop?.isDesktop) return true;
+    const ua = navigator.userAgent || '';
+    return /Windows|Win32|Win64|Macintosh|Linux/i.test(ua) && !/Android|iPhone|iPad|iPod/i.test(ua);
+  }, []);
 
   // DOM Refs
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1492,38 +1516,51 @@ export default function App() {
     const charForEditor = isDirectUnicode ? asciiToUnicodeEditable(asciiChar) : asciiChar;
 
     if (activeWindow === 'workspace' && editorMode === 'braille') {
-      const start = el && el.selectionStart !== null ? el.selectionStart : savedCursorIndexRef.current;
-      const end = el && el.selectionEnd !== null ? el.selectionEnd : start;
-      setDirectInputText(prev => {
-        const clampedStart = Math.max(0, Math.min(prev.length, start));
-        const clampedEnd = Math.max(clampedStart, Math.min(prev.length, end));
-        const nextText = prev.slice(0, clampedStart) + charForEditor + prev.slice(clampedEnd);
-        const nextPos = clampedStart + charForEditor.length;
-        if (asciiChar !== '\n') {
-          const prevLineLen = Array.from(prev.slice(0, clampedStart).split('\n').pop() || '').length;
-          const nextLineLen = Array.from(nextText.slice(0, nextPos).split('\n').pop() || '').length;
-          checkAndRingMarginBell(prevLineLen, nextLineLen);
-        }
-        setRawAscii(unicodeToAscii(nextText));
-        updateCursorLineColFromText(nextText, nextPos);
+      const prev = directInputTextRef.current;
+      const useTextareaSelection = el && document.activeElement === el && el.selectionStart !== null;
+      const start = useTextareaSelection ? el.selectionStart : savedCursorIndexRef.current;
+      const end = useTextareaSelection && el.selectionEnd !== null ? el.selectionEnd : start;
+      const clampedStart = Math.max(0, Math.min(prev.length, start));
+      const clampedEnd = Math.max(clampedStart, Math.min(prev.length, end));
+      const nextText = prev.slice(0, clampedStart) + charForEditor + prev.slice(clampedEnd);
+      const nextPos = clampedStart + charForEditor.length;
+
+      directInputTextRef.current = nextText;
+      savedCursorIndexRef.current = nextPos;
+
+      if (asciiChar !== '\n') {
+        const prevLineLen = Array.from(prev.slice(0, clampedStart).split('\n').pop() || '').length;
+        const nextLineLen = Array.from(nextText.slice(0, nextPos).split('\n').pop() || '').length;
+        checkAndRingMarginBell(prevLineLen, nextLineLen);
+      }
+
+      const nextAscii = unicodeToAscii(nextText);
+      rawAsciiRef.current = nextAscii;
+      setDirectInputText(nextText);
+      setRawAscii(nextAscii);
+      updateCursorLineColFromText(nextText, nextPos);
+      if (useTextareaSelection) {
         requestAnimationFrame(() => {
           if (editorTextareaRef.current && document.activeElement === editorTextareaRef.current) {
             editorTextareaRef.current.setSelectionRange(nextPos, nextPos);
           }
         });
-        return nextText;
-      });
+      }
     } else {
-      setRawAscii(prev => {
-        const next = prev + asciiChar;
-        if (asciiChar !== '\n') {
-          const prevLineLen = Array.from(prev.split('\n').pop() || '').length;
-          const nextLineLen = Array.from(next.split('\n').pop() || '').length;
-          checkAndRingMarginBell(prevLineLen, nextLineLen);
-        }
-        setDirectInputText(directBrailleFormat === 'ascii' ? next : asciiToUnicodeEditable(next));
-        return next;
-      });
+      const prev = rawAsciiRef.current;
+      const next = prev + asciiChar;
+      rawAsciiRef.current = next;
+      const nextDirect = directBrailleFormat === 'ascii' ? next : asciiToUnicodeEditable(next);
+      directInputTextRef.current = nextDirect;
+      savedCursorIndexRef.current = nextDirect.length;
+
+      if (asciiChar !== '\n') {
+        const prevLineLen = Array.from(prev.split('\n').pop() || '').length;
+        const nextLineLen = Array.from(next.split('\n').pop() || '').length;
+        checkAndRingMarginBell(prevLineLen, nextLineLen);
+      }
+      setRawAscii(next);
+      setDirectInputText(nextDirect);
     }
     setInspectedCellAtCursor({ char: asciiToUnicode(asciiChar), desc: describeCellForTable(asciiChar, tableId) });
   }, [activeWindow, editorMode, directBrailleFormat, tableId, updateCursorLineColFromText, checkAndRingMarginBell]);
@@ -1531,52 +1568,60 @@ export default function App() {
   const backspaceAtCursor = useCallback(() => {
     const el = editorTextareaRef.current;
     if (activeWindow === 'workspace' && editorMode === 'braille') {
-      const start = el && el.selectionStart !== null ? el.selectionStart : savedCursorIndexRef.current;
-      const end = el && el.selectionEnd !== null ? el.selectionEnd : start;
-      setDirectInputText(prev => {
-        const clampedStart = Math.max(0, Math.min(prev.length, start));
-        const clampedEnd = Math.max(clampedStart, Math.min(prev.length, end));
-        if (clampedStart !== clampedEnd) {
-          const nextText = prev.slice(0, clampedStart) + prev.slice(clampedEnd);
-          setRawAscii(unicodeToAscii(nextText));
-          updateCursorLineColFromText(nextText, clampedStart);
-          requestAnimationFrame(() => {
-            if (editorTextareaRef.current && document.activeElement === editorTextareaRef.current) {
-              editorTextareaRef.current.setSelectionRange(clampedStart, clampedStart);
-            }
-          });
-          return nextText;
-        }
-        if (clampedStart > 0) {
-          const nextPos = clampedStart - 1;
-          const nextText = prev.slice(0, nextPos) + prev.slice(clampedStart);
-          setRawAscii(unicodeToAscii(nextText));
-          updateCursorLineColFromText(nextText, nextPos);
-          requestAnimationFrame(() => {
-            if (editorTextareaRef.current && document.activeElement === editorTextareaRef.current) {
-              editorTextareaRef.current.setSelectionRange(nextPos, nextPos);
-            }
-          });
-          return nextText;
-        }
-        return prev;
-      });
+      const prev = directInputTextRef.current;
+      const useTextareaSelection = el && document.activeElement === el && el.selectionStart !== null;
+      const start = useTextareaSelection ? el.selectionStart : savedCursorIndexRef.current;
+      const end = useTextareaSelection && el.selectionEnd !== null ? el.selectionEnd : start;
+      const clampedStart = Math.max(0, Math.min(prev.length, start));
+      const clampedEnd = Math.max(clampedStart, Math.min(prev.length, end));
+      let nextText = prev;
+      let nextPos = clampedStart;
+
+      if (clampedStart !== clampedEnd) {
+        nextText = prev.slice(0, clampedStart) + prev.slice(clampedEnd);
+        nextPos = clampedStart;
+      } else if (clampedStart > 0) {
+        nextPos = clampedStart - 1;
+        nextText = prev.slice(0, nextPos) + prev.slice(clampedStart);
+      } else {
+        return;
+      }
+
+      directInputTextRef.current = nextText;
+      savedCursorIndexRef.current = nextPos;
+      const nextAscii = unicodeToAscii(nextText);
+      rawAsciiRef.current = nextAscii;
+      setDirectInputText(nextText);
+      setRawAscii(nextAscii);
+      updateCursorLineColFromText(nextText, nextPos);
+      if (useTextareaSelection) {
+        requestAnimationFrame(() => {
+          if (editorTextareaRef.current && document.activeElement === editorTextareaRef.current) {
+            editorTextareaRef.current.setSelectionRange(nextPos, nextPos);
+          }
+        });
+      }
     } else {
-      setRawAscii(prev => {
-        const next = prev.slice(0, -1);
-        setDirectInputText(directBrailleFormat === 'ascii' ? next : asciiToUnicodeEditable(next));
-        return next;
-      });
+      const prev = rawAsciiRef.current;
+      if (prev.length === 0) return;
+      const next = prev.slice(0, -1);
+      rawAsciiRef.current = next;
+      const nextDirect = directBrailleFormat === 'ascii' ? next : asciiToUnicodeEditable(next);
+      directInputTextRef.current = nextDirect;
+      savedCursorIndexRef.current = nextDirect.length;
+      setRawAscii(next);
+      setDirectInputText(nextDirect);
     }
   }, [activeWindow, editorMode, directBrailleFormat, updateCursorLineColFromText]);
 
   const moveCursorBy = useCallback((delta: number) => {
     const el = editorTextareaRef.current;
     const currentText = editorMode === 'braille' ? directInputText : printText;
-    const basePos = el && el.selectionStart !== null ? el.selectionStart : savedCursorIndexRef.current;
+    const basePos = el && document.activeElement === el && el.selectionStart !== null ? el.selectionStart : savedCursorIndexRef.current;
     const nextPos = Math.max(0, Math.min(currentText.length, basePos + delta));
+    savedCursorIndexRef.current = nextPos;
     updateCursorLineColFromText(currentText, nextPos);
-    if (el) {
+    if (el && !quietPerkinsPad) {
       el.focus();
       requestAnimationFrame(() => {
         el.setSelectionRange(nextPos, nextPos);
@@ -1586,11 +1631,15 @@ export default function App() {
     if (editorMode === 'braille') {
       const desc = describeCellForTable(ch, tableId);
       setInspectedCellAtCursor({ char: ch, desc });
-      screenReader.announce(`Cursor at ${desc}`, 'polite');
+      if (quietPerkinsPad) {
+        setPadNavAnnouncement(desc);
+      } else {
+        screenReader.announce(`Cursor at ${desc}`, 'polite');
+      }
     } else {
       screenReader.announce(ch === ' ' ? 'Space' : ch === '\n' ? 'New line' : `Character ${ch}`, 'polite');
     }
-  }, [editorMode, directInputText, printText, tableId, updateCursorLineColFromText]);
+  }, [editorMode, directInputText, printText, tableId, quietPerkinsPad, updateCursorLineColFromText]);
 
   // Initialize hardware Perkins handler
   useEffect(() => {
@@ -1598,7 +1647,8 @@ export default function App() {
       extConfig,
       (asciiChar) => insertAtCursor(asciiChar),
       () => backspaceAtCursor(),
-      () => insertAtCursor('\n')
+      () => insertAtCursor('\n'),
+      (dots) => setActiveChordDots(dots)
     );
   }, [extConfig, insertAtCursor, backspaceAtCursor]);
 
@@ -1774,10 +1824,8 @@ export default function App() {
     desk.setWindowTitle(titleLabel);
   }, [hasActiveDocument, documentTitle, saveStatus]);
 
-  useEffect(() => {
-    const desk = typeof window !== 'undefined' ? window.sbrailleDesktop : undefined;
-    if (!desk?.isDesktop) return;
-    const applyOpenedFile = (payload: { ok: boolean; name?: string; ext?: string; content?: string } | null) => {
+  const applyDesktopOpenedFile = useCallback(
+    (payload: { ok: boolean; name?: string; ext?: string; content?: string } | null, sourceLabel = 'Windows Explorer') => {
       if (!payload?.ok || typeof payload.content !== 'string') return;
       const baseName = (payload.name || 'Imported_Document').replace(/\.[^.]+$/, '');
       const ext = (payload.ext || '').toLowerCase();
@@ -1805,11 +1853,64 @@ export default function App() {
       }
       setHasActiveDocument(true);
       setActiveWindow('workspace');
-      screenReader.announce(`Opened ${payload.name || baseName} from Windows Explorer`, 'assertive');
+      screenReader.announce(`Opened ${payload.name || baseName} from ${sourceLabel}`, 'assertive');
+    },
+    [tableId]
+  );
+
+  const refreshRecentDesktopFiles = useCallback(async () => {
+    const desk = typeof window !== 'undefined' ? window.sbrailleDesktop : undefined;
+    if (!desk?.isDesktop || typeof desk.getRecentFiles !== 'function') return;
+    try {
+      const list = await desk.getRecentFiles();
+      if (Array.isArray(list)) setRecentDesktopFiles(list);
+    } catch {
+      // Non-fatal
+    }
+  }, []);
+
+  useEffect(() => {
+    const desk = typeof window !== 'undefined' ? window.sbrailleDesktop : undefined;
+    if (!desk?.isDesktop) return;
+    const handlePayload = (payload: { ok: boolean; name?: string; ext?: string; content?: string } | null) => {
+      applyDesktopOpenedFile(payload, 'Windows Explorer');
+      void refreshRecentDesktopFiles();
     };
-    void desk.consumePendingOpenFile().then(applyOpenedFile);
-    return desk.onOpenFile(applyOpenedFile);
-  }, [tableId]);
+    void desk.consumePendingOpenFile().then(handlePayload);
+    void refreshRecentDesktopFiles();
+    return desk.onOpenFile(handlePayload);
+  }, [applyDesktopOpenedFile, refreshRecentDesktopFiles]);
+
+  const handleOpenRecentDesktopFile = useCallback(async (filePath: string) => {
+    const desk = typeof window !== 'undefined' ? window.sbrailleDesktop : undefined;
+    if (!desk?.openRecentFile) return;
+    const res = await desk.openRecentFile(filePath);
+    if (res?.ok) {
+      applyDesktopOpenedFile(res, 'Recent Files');
+      void refreshRecentDesktopFiles();
+    } else {
+      screenReader.announce(res?.error || 'Could not open this recent file.', 'assertive');
+    }
+  }, [applyDesktopOpenedFile, refreshRecentDesktopFiles]);
+
+  const handleClearRecentDesktopFiles = useCallback(async () => {
+    const desk = typeof window !== 'undefined' ? window.sbrailleDesktop : undefined;
+    if (!desk?.clearRecentFiles) return;
+    await desk.clearRecentFiles();
+    setRecentDesktopFiles([]);
+    screenReader.announce('Recent files list cleared.', 'polite');
+  }, []);
+
+  const handleRestorePreviousFocus = useCallback(() => {
+    const target = preMenuFocusRef.current;
+    if (target && document.body.contains(target)) {
+      target.focus();
+      screenReader.announce('Returned to workspace', 'polite');
+    } else if (activeWindow === 'workspace' && editorTextareaRef.current) {
+      editorTextareaRef.current.focus();
+      screenReader.announce('Returned to typing area', 'polite');
+    }
+  }, [activeWindow]);
 
   const executeNewBlankDocument = useCallback(() => {
     undoStackRef.current = [];
@@ -2899,6 +3000,38 @@ export default function App() {
     [tableId, directBrailleFormat, rawAscii, printText, syncFromAscii]
   );
 
+  // Unified Hardware 6-Key Perkins toggle (auto-switches to Direct Braille + Quiet 6-Key Pad on desktop)
+  const handleToggleExternalKeyboard = useCallback(() => {
+    const nextEnabled = !extConfig.enabled;
+    extHandlerRef.current?.resetChordState();
+    setActiveChordDots([]);
+    setExtConfig(prev => ({ ...prev, enabled: nextEnabled }));
+
+    if (nextEnabled) {
+      if (activeWindow === 'workspace' && editorMode !== 'braille') {
+        const nextDirect = directBrailleFormat === 'ascii' ? rawAscii : asciiToUnicodeEditable(rawAscii);
+        setDirectInputText(nextDirect);
+        directInputTextRef.current = nextDirect;
+        setEditorMode('braille');
+      }
+      if (isDesktopClient && activeWindow === 'workspace') {
+        setQuietPerkinsPad(true);
+        window.setTimeout(() => quietPadRef.current?.focus(), 40);
+      }
+      screenReader.announce(
+        isDesktopClient
+          ? '6-key Perkins on, quiet mode. FDS and JKL type dots 1 to 6.'
+          : '6-key Perkins on. FDS and JKL type dots 1 to 6.',
+        'assertive'
+      );
+    } else {
+      setQuietPerkinsPad(false);
+      setPadNavAnnouncement('');
+      window.setTimeout(() => editorTextareaRef.current?.focus(), 40);
+      screenReader.announce('6-key Perkins off. Standard typing restored.', 'assertive');
+    }
+  }, [extConfig.enabled, activeWindow, editorMode, directBrailleFormat, rawAscii, isDesktopClient]);
+
   // Switch Liblouis table (shows real-time progress for large documents > 2,500 chars)
   const handleTableChange = (newTableId: LiblouisTableId) => {
     setTableId(newTableId);
@@ -3498,18 +3631,23 @@ export default function App() {
   };
 
   const handleActivateTypingArea = () => {
+    if (editorMode === 'braille' && extConfig.enabled && quietPerkinsPad && quietPadRef.current) {
+      quietPadRef.current.focus();
+      quietPadRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
     const el = editorTextareaRef.current;
     if (!el) return;
     el.focus();
     el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    // Avoid speaking over TalkBack when it reads the focused input field and raises Android's keyboard
+    // Avoid speaking over TalkBack / JAWS when it reads the focused input field
     if (speechMode === 'self-voicing') {
       const modeDesc =
         editorMode === 'braille'
-          ? 'Direct Braille without translation'
-          : `Print text with ${getTableMetaById(tableId).name}`;
+          ? 'Direct Braille'
+          : `Print text, ${getTableMetaById(tableId).language}`;
       screenReader.announce(
-        `Typing area focused. ${modeDesc}. Line ${cursorPos.line}, Column ${cursorPos.col}.`,
+        `${modeDesc}. Line ${cursorPos.line}, Column ${cursorPos.col}.`,
         'polite'
       );
     }
@@ -3624,6 +3762,71 @@ export default function App() {
     setSpeechMode(mode);
   };
 
+  // Allow drag-and-drop of Braille or text files anywhere onto the SBraille window
+  useEffect(() => {
+    const onDragOver = (e: DragEvent) => {
+      if (e.dataTransfer?.types?.includes('Files')) {
+        e.preventDefault();
+      }
+    };
+    const onDrop = (e: DragEvent) => {
+      const files = e.dataTransfer?.files;
+      if (!files || files.length === 0) return;
+      e.preventDefault();
+      const file = files[0];
+      const ext = `.${(file.name.split('.').pop() || '').toLowerCase()}`;
+      const supportedText = new Set(['.brf', '.brl', '.btf', '.bse', '.txt', '.md', '.csv', '.html', '.htm', '.xml', '.rtf']);
+      if (supportedText.has(ext) && file.size <= 10 * 1024 * 1024) {
+        void file.text().then((content) => {
+          applyDesktopOpenedFile({ ok: true, name: file.name, ext, content }, 'drag and drop');
+        });
+      } else {
+        void triggerOpenFilePicker();
+      }
+    };
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, [applyDesktopOpenedFile, triggerOpenFilePicker]);
+
+  const handleAnnounceDocumentStatus = useCallback(() => {
+    if (!hasActiveDocument) {
+      screenReader.announce('No document open. Press Ctrl+N for a new blank document or Ctrl+O to open a file.', 'assertive');
+      return;
+    }
+    const meta = getTableMetaById(tableId);
+    const activeText = editorMode === 'braille' ? directInputText : printText;
+    const words = activeText.trim() ? activeText.trim().split(/\s+/).length : 0;
+    const modeLabel = editorMode === 'braille' ? 'Direct Braille' : 'Translate Print';
+    const saveLabel = saveStatus === 'saving' ? 'Saving' : 'Saved';
+    screenReader.announce(
+      `${documentTitle || 'Untitled Braille Book'}, ${modeLabel} mode, table ${meta?.name || tableId}, line ${cursorPos.line} column ${cursorPos.col}, page ${currentPage} of ${formattedBook.totalPages}, ${words} words, ${saveLabel}.`,
+      'assertive'
+    );
+  }, [hasActiveDocument, tableId, editorMode, directInputText, printText, saveStatus, documentTitle, cursorPos, currentPage, formattedBook.totalPages]);
+
+  const handleRefreshBrailleTranslation = useCallback(() => {
+    if (!hasActiveDocument || activeWindow !== 'workspace') return;
+    if (editorMode === 'print') {
+      const ascii = translateTextToAsciiBraille(printText, tableId);
+      setRawAscii(ascii);
+      setDirectInputText(asciiToUnicodeEditable(ascii));
+      screenReader.announce(
+        `Braille translation refreshed. ${ascii.length} cells, ${formattedBook.totalPages} pages.`,
+        'assertive'
+      );
+    } else {
+      setPrintText(backTranslateBrailleToText(rawAscii, tableId));
+      screenReader.announce(
+        `Braille display refreshed. ${rawAscii.length} cells, ${formattedBook.totalPages} pages.`,
+        'assertive'
+      );
+    }
+  }, [hasActiveDocument, activeWindow, editorMode, printText, rawAscii, tableId, formattedBook.totalPages]);
+
   // Global Keyboard shortcuts & Hardware Perkins Keyboard Handler
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -3680,12 +3883,55 @@ export default function App() {
         return;
       }
 
+      // Track solo Alt tap so pressing and releasing Alt toggles the Desktop Menu Bar (Word / Notepad / Duxbury standard)
+      if (e.key === 'Alt' && !e.ctrlKey && !e.shiftKey && !e.metaKey && !e.repeat) {
+        altSoloPendingRef.current = true;
+        return;
+      }
+      if (altSoloPendingRef.current) {
+        altSoloPendingRef.current = false;
+      }
+
+      if (e.key === 'F2' && activeWindow === 'workspace' && hasActiveDocument && exitState.stage === 'idle') {
+        e.preventDefault();
+        setRenameModalOpen(true);
+        return;
+      }
+
+      if (e.key === 'F5' && activeWindow === 'workspace' && hasActiveDocument && exitState.stage === 'idle') {
+        e.preventDefault();
+        handleRefreshBrailleTranslation();
+        return;
+      }
+
+      if (e.key === 'F7' && exitState.stage === 'idle') {
+        e.preventDefault();
+        navigateToWindow('tables', 'Opened Languages and 372 Braille Tables window');
+        return;
+      }
+
+      if (e.key === 'F9' && hasActiveDocument && exitState.stage === 'idle') {
+        e.preventDefault();
+        navigateToWindow('reader', 'Opened Reading Mode with Auto-Scroll');
+        return;
+      }
+
+      if (e.key === 'F12' && hasActiveDocument && exitState.stage === 'idle') {
+        e.preventDefault();
+        navigateToWindow('export', 'Opened Save As and Export BRF window');
+        return;
+      }
+
       if (e.key === 'F10' && !e.shiftKey && exitState.stage === 'idle') {
         const menuBarFirst = document.querySelector<HTMLElement>('#sbraille-desktop-menubar button[role="menuitem"]');
         if (menuBarFirst) {
           e.preventDefault();
+          const activeEl = document.activeElement as HTMLElement | null;
+          if (activeEl && !activeEl.closest('#sbraille-desktop-menubar')) {
+            preMenuFocusRef.current = activeEl;
+          }
           menuBarFirst.focus();
-          screenReader.announce('Application menu bar focused. Use Left and Right arrows, then Down to open a menu.', 'polite');
+          screenReader.announce('Application menu bar focused. Press Left or Right arrow, or F E V B I T H, then Down or Enter.', 'polite');
           return;
         }
       }
@@ -3695,6 +3941,64 @@ export default function App() {
         if (ck === 'k' || (ck === 'p' && e.shiftKey)) {
           e.preventDefault();
           setCommandPaletteOpen(prev => !prev);
+          return;
+        } else if (ck === 'n' && !e.shiftKey) {
+          e.preventDefault();
+          handleNewBlankDocument(false);
+          return;
+        } else if (ck === 'p' && !e.shiftKey && hasActiveDocument) {
+          e.preventDefault();
+          navigateToWindow('emboss', 'Opened Direct Braille Embossing Center');
+          return;
+        } else if (ck === 't' && !e.shiftKey && activeWindow === 'workspace' && hasActiveDocument) {
+          e.preventDefault();
+          if (editorMode === 'print') {
+            handleManualTranslate();
+          } else {
+            handleSwitchEditorMode('print');
+          }
+          return;
+        } else if ((ck === 'w' && !e.shiftKey) || e.key === 'F4') {
+          if (hasActiveDocument) {
+            e.preventDefault();
+            handleCloseDocumentKeepDraft();
+            return;
+          }
+        } else if (ck === 'o' && e.shiftKey) {
+          e.preventDefault();
+          setCloudLibraryOpen(true);
+          screenReader.announce('Opened Cloud Document Library', 'polite');
+          return;
+        } else if (e.key === '/') {
+          e.preventDefault();
+          setGuideChapter('shortcuts-reference');
+          navigateToWindow('guide', 'Opened keyboard shortcuts reference');
+          return;
+        } else if (e.key === 'PageUp' && activeWindow === 'workspace' && hasActiveDocument) {
+          e.preventDefault();
+          if (currentPage > 1) {
+            const p = currentPage - 1;
+            setCurrentPage(p);
+            audioFeedback.playPageTurn();
+            screenReader.announce(`Page ${p} of ${formattedBook.totalPages}`, 'polite');
+          }
+          return;
+        } else if (e.key === 'PageDown' && activeWindow === 'workspace' && hasActiveDocument) {
+          e.preventDefault();
+          if (isFreePersonalPlanUser && showPagePreview && formattedBook.totalPages > 1) {
+            audioFeedback.playBoundaryBump();
+            openProFeaturePrompt(
+              'Full Multi-Page Embossing Display',
+              'In the Free Personal Edition, Embossing Display Mode previews Page 1 only. To browse every page of multi-page books in Embossing Display Mode, choose an SBraille Pro plan that suits your work.'
+            );
+            return;
+          }
+          if (currentPage < formattedBook.totalPages) {
+            const p = currentPage + 1;
+            setCurrentPage(p);
+            audioFeedback.playPageTurn();
+            screenReader.announce(`Page ${p} of ${formattedBook.totalPages}`, 'polite');
+          }
           return;
         } else if (ck === 'g' && activeWindow === 'workspace' && hasActiveDocument) {
           e.preventDefault();
@@ -3758,6 +4062,11 @@ export default function App() {
 
       if (e.altKey) {
         const key = e.key.toLowerCase();
+        if (key === 's' && e.shiftKey) {
+          e.preventDefault();
+          handleAnnounceDocumentStatus();
+          return;
+        }
         if (key === 'd' && e.shiftKey && activeWindow === 'workspace' && hasActiveDocument) {
           e.preventDefault();
           handleSpeakCursorCellDots();
@@ -3776,16 +4085,7 @@ export default function App() {
           return;
         } else if (key === 'e') {
           e.preventDefault();
-          setExtConfig(prev => {
-            const next = !prev.enabled;
-            screenReader.announce(
-              next
-                ? 'Hardware Perkins keyboard enabled. Keys F D S and J K L are now Braille Dots 1 to 6.'
-                : 'Hardware Perkins keyboard disabled. Standard typing restored.',
-              'assertive'
-            );
-            return { ...prev, enabled: next };
-          });
+          handleToggleExternalKeyboard();
           return;
         } else if (key === 'n') {
           e.preventDefault();
@@ -4012,50 +4312,54 @@ export default function App() {
         }
       }
 
-      // Physical Perkins Hardware Keyboard Chording ONLY inside workspace, never interfering with IME/virtual keyboard or <input> fields
-      const activeEl = document.activeElement;
-      const isSingleLineInput = activeEl instanceof HTMLInputElement || activeEl instanceof HTMLSelectElement;
-      const isVirtualImeKey = e.isComposing || e.key === 'Unidentified' || e.keyCode === 229;
-
-      if (
-        extHandlerRef.current &&
-        extConfig.enabled &&
-        activeWindow === 'workspace' &&
-        !menuOpen &&
-        !workspaceMenuOpen &&
-        !bookmarksModalOpen &&
-        !cloudLibraryOpen &&
-        !tactileImageModalOpen &&
-        !isSingleLineInput &&
-        !isVirtualImeKey
-      ) {
-        const handled = extHandlerRef.current.handleKeyDown(e);
-        if (handled) return;
-      }
+      // Hardware Perkins chording is handled in the dedicated capture-phase effect below
+      // so raw F/D/S/J/K/L letters are blocked before reaching <textarea> or screen-reader echo.
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      const isVirtualImeKey = e.isComposing || e.key === 'Unidentified' || e.keyCode === 229;
-      if (
-        extHandlerRef.current &&
-        extConfig.enabled &&
-        activeWindow === 'workspace' &&
-        !menuOpen &&
-        !workspaceMenuOpen &&
-        !bookmarksModalOpen &&
-        !cloudLibraryOpen &&
-        !tactileImageModalOpen &&
-        !isVirtualImeKey
-      ) {
-        extHandlerRef.current.handleKeyUp(e);
+      // Complete solo Alt tap -> toggle focus onto / off the Desktop Menu Bar
+      if (e.key === 'Alt' && altSoloPendingRef.current) {
+        altSoloPendingRef.current = false;
+        const canToggleMenuBar =
+          exitState.stage === 'idle' &&
+          !menuOpen &&
+          !confirmModal &&
+          !renameModalOpen &&
+          !goToModalOpen &&
+          !commandPaletteOpen;
+        if (canToggleMenuBar) {
+          const menuBarEl = document.getElementById('sbraille-desktop-menubar');
+          const menuBarFirst = menuBarEl?.querySelector<HTMLElement>('button[role="menuitem"]');
+          if (menuBarEl && menuBarFirst) {
+            e.preventDefault();
+            const activeEl = document.activeElement as HTMLElement | null;
+            if (activeEl && menuBarEl.contains(activeEl)) {
+              handleRestorePreviousFocus();
+            } else {
+              if (activeEl) preMenuFocusRef.current = activeEl;
+              menuBarFirst.focus();
+              screenReader.announce(
+                'Application menu bar focused. Press Left or Right arrow, or F E V B I T H, then Down or Enter.',
+                'polite'
+              );
+            }
+          }
+        }
       }
+    };
+
+    const handleWindowBlur = () => {
+      altSoloPendingRef.current = false;
+      extHandlerRef.current?.resetChordState();
     };
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', handleWindowBlur);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', handleWindowBlur);
     };
   }, [
     menuOpen,
@@ -4063,6 +4367,9 @@ export default function App() {
     bookmarksModalOpen,
     cloudLibraryOpen,
     tactileImageModalOpen,
+    renameModalOpen,
+    goToModalOpen,
+    commandPaletteOpen,
     confirmModal,
     activeWindow,
     hasActiveDocument,
@@ -4085,8 +4392,96 @@ export default function App() {
     editorMode,
     handleSpeakCursorCellDots,
     handleSpeakCurrentLine,
+    handleCloseDocumentKeepDraft,
+    handleManualTranslate,
+    handleAnnounceDocumentStatus,
+    handleRefreshBrailleTranslation,
+    handleRestorePreviousFocus,
+    handleToggleExternalKeyboard,
+    isFreePersonalPlanUser,
+    showPagePreview,
+    openProFeaturePrompt,
     exitState.stage,
     handleRequestExitApp
+  ]);
+
+  // Dedicated CAPTURE-PHASE Perkins 6/8-key interceptor:
+  // Blocks keydown, keypress, keyup, and beforeinput BEFORE the <textarea> sees raw F/D/S/J/K/L letters,
+  // eliminating spurious letter insertions and minimizing JAWS/NVDA/Narrator typing echo.
+  useEffect(() => {
+    const canCapturePerkins =
+      extConfig.enabled &&
+      editorMode === 'braille' &&
+      activeWindow === 'workspace' &&
+      !menuOpen &&
+      !workspaceMenuOpen &&
+      !bookmarksModalOpen &&
+      !cloudLibraryOpen &&
+      !tactileImageModalOpen &&
+      !renameModalOpen &&
+      !goToModalOpen &&
+      !commandPaletteOpen &&
+      !confirmModal &&
+      exitState.stage === 'idle';
+
+    if (!canCapturePerkins) {
+      extHandlerRef.current?.resetChordState();
+      return;
+    }
+
+    const onCaptureKeyDown = (e: KeyboardEvent) => {
+      if (!extHandlerRef.current) return;
+      const activeEl = document.activeElement;
+      if (activeEl instanceof HTMLInputElement || activeEl instanceof HTMLSelectElement) return;
+      if (e.isComposing || e.key === 'Unidentified' || e.keyCode === 229) return;
+      extHandlerRef.current.handleKeyDown(e);
+    };
+
+    const onCaptureKeyPress = (e: KeyboardEvent) => {
+      if (!extHandlerRef.current) return;
+      const activeEl = document.activeElement;
+      if (activeEl instanceof HTMLInputElement || activeEl instanceof HTMLSelectElement) return;
+      if (e.isComposing || e.key === 'Unidentified' || e.keyCode === 229) return;
+      extHandlerRef.current.handleKeyPress(e);
+    };
+
+    const onCaptureBeforeInput = (e: Event) => {
+      if (!extHandlerRef.current) return;
+      const activeEl = document.activeElement;
+      if (activeEl instanceof HTMLInputElement || activeEl instanceof HTMLSelectElement) return;
+      extHandlerRef.current.handleBeforeInput(e as InputEvent);
+    };
+
+    const onCaptureKeyUp = (e: KeyboardEvent) => {
+      if (!extHandlerRef.current) return;
+      if (e.isComposing || e.key === 'Unidentified' || e.keyCode === 229) return;
+      extHandlerRef.current.handleKeyUp(e);
+    };
+
+    window.addEventListener('keydown', onCaptureKeyDown, true);
+    window.addEventListener('keypress', onCaptureKeyPress, true);
+    window.addEventListener('beforeinput', onCaptureBeforeInput, true);
+    window.addEventListener('keyup', onCaptureKeyUp, true);
+    return () => {
+      window.removeEventListener('keydown', onCaptureKeyDown, true);
+      window.removeEventListener('keypress', onCaptureKeyPress, true);
+      window.removeEventListener('beforeinput', onCaptureBeforeInput, true);
+      window.removeEventListener('keyup', onCaptureKeyUp, true);
+    };
+  }, [
+    extConfig.enabled,
+    editorMode,
+    activeWindow,
+    menuOpen,
+    workspaceMenuOpen,
+    bookmarksModalOpen,
+    cloudLibraryOpen,
+    tactileImageModalOpen,
+    renameModalOpen,
+    goToModalOpen,
+    commandPaletteOpen,
+    confirmModal,
+    exitState.stage
   ]);
 
   const allAvailableTables = useMemo(() => {
@@ -5071,16 +5466,7 @@ export default function App() {
         onConvertDirectTextToDots={handleConvertDirectTextToDots}
         onBackTranslateToPrint={handleManualBackTranslate}
         onTogglePerkins={() => setPerkinsOpen(prev => !prev)}
-        onToggleExternalKeyboard={() => {
-          setExtConfig(prev => {
-            const next = !prev.enabled;
-            screenReader.announce(
-              next ? 'Hardware FDS-JKL keys enabled' : 'Hardware keys disabled for standard typing',
-              'assertive'
-            );
-            return { ...prev, enabled: next };
-          });
-        }}
+        onToggleExternalKeyboard={handleToggleExternalKeyboard}
         onLoadSample={handleLoadSample}
         onOpenBookmarks={() => {
           setBookmarksModalOpen(true);
@@ -5140,6 +5526,13 @@ export default function App() {
           setSettingsTab('app');
           navigateToWindow('settings', 'Opened Release Notes and Updates');
         }}
+        recentFiles={recentDesktopFiles}
+        onOpenRecentFile={(fp) => { void handleOpenRecentDesktopFile(fp); }}
+        onClearRecentFiles={() => { void handleClearRecentDesktopFiles(); }}
+        onRenameDocument={() => setRenameModalOpen(true)}
+        onAnnounceStatus={handleAnnounceDocumentStatus}
+        onRefreshTranslate={handleRefreshBrailleTranslation}
+        onRestorePreviousFocus={handleRestorePreviousFocus}
       />
 
       {/* Active User License / Account Status Bar (Hidden when Subscription is turned OFF in Admin Panel) */}
@@ -6020,12 +6413,12 @@ export default function App() {
                     </button>
                   </div>
 
-                  {/* Call-to-Activate Typing Area Button for TalkBack & Touch Users */}
+                  {/* Call-to-Activate Typing Area Button for Touch & Screen-Reader Users */}
                   <button
                     type="button"
                     onClick={handleActivateTypingArea}
                     className="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/70 font-bold text-sm transition flex items-center gap-1.5 min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer"
-                    aria-label="Activate Typing Area. Moves focus into the text box below the Braille Display for TalkBack Braille Keyboard or touch keyboard."
+                    aria-label="Focus typing area"
                   >
                     <Edit3 className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Type Here</span>
@@ -6482,7 +6875,7 @@ export default function App() {
             >
               {/* Slim Editor Toolbar (Undo, Copy, Paste, Find, Wrap, Text Size, Expand Height) */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-800/90 text-xs">
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
                   <span
                     className={`w-2 h-2 rounded-full shrink-0 ${
                       editorMode === 'braille' ? 'bg-emerald-400' : 'bg-sky-400'
@@ -6494,6 +6887,35 @@ export default function App() {
                       ? `Direct Braille Editor (${directBrailleFormat === 'unicode' ? 'Unicode Dots' : 'ASCII BRF'})`
                       : `Translate Editor · ${activeTableMeta.language}`}
                   </span>
+                  {editorMode === 'braille' && extConfig.enabled && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuietPerkinsPad(prev => {
+                          const next = !prev;
+                          setPadNavAnnouncement('');
+                          window.setTimeout(() => {
+                            if (next) quietPadRef.current?.focus();
+                            else editorTextareaRef.current?.focus();
+                          }, 30);
+                          screenReader.announce(
+                            next ? 'Quiet 6-key pad active' : 'Standard textbox active',
+                            'polite'
+                          );
+                          return next;
+                        });
+                      }}
+                      aria-pressed={quietPerkinsPad}
+                      className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold min-h-[28px] cursor-pointer whitespace-nowrap ${
+                        quietPerkinsPad
+                          ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                          : 'bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700'
+                      }`}
+                      title="Quiet 6-Key Pad stops JAWS from echoing F, D, S, J, K, L letters while typing"
+                    >
+                      {quietPerkinsPad ? 'Quiet 6-Key Pad' : 'Use Quiet 6-Key Pad'}
+                    </button>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1" role="toolbar" aria-label="Editor quick controls">
@@ -6640,61 +7062,225 @@ export default function App() {
               </div>
 
               {editorMode === 'braille' ? (
-                <textarea
-                  ref={editorTextareaRef}
-                  rows={editorExpanded ? 10 : showPagePreview ? 5 : 7}
-                  wrap={editorWordWrap ? 'soft' : 'off'}
-                  inputMode="text"
-                  value={directInputText}
-                  onChange={handleDirectBrailleChange}
-                  onSelect={handleTextareaCursor}
-                  onClick={handleTextareaCursor}
-                  onKeyUp={handleTextareaCursor}
-                  autoComplete="off"
-                  autoCorrect="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  enterKeyHint="enter"
-                  placeholder={
-                    directBrailleFormat === 'unicode'
-                      ? 'Type here using TalkBack Braille Keyboard (⠁⠃⠉), touch keyboard, or Perkins Keypad (Alt + K)...'
-                      : 'Type Braille ASCII directly without translation...'
-                  }
-                  className={`w-full ${
-                    showPagePreview
-                      ? editorExpanded
-                        ? 'h-56 sm:h-64 md:h-72 lg:h-[340px]'
-                        : 'h-32 sm:h-40 md:h-48 lg:h-52'
-                      : 'flex-1 min-h-[180px] md:min-h-[260px]'
-                  } bg-slate-950 border border-slate-800 focus:border-amber-400/80 rounded-xl p-3.5 font-mono focus:outline-none resize-none md:resize-y leading-relaxed select-text ${
-                    editorWordWrap ? '' : 'overflow-x-auto whitespace-pre'
-                  } ${
-                    directBrailleFormat === 'unicode'
-                      ? `braille-font text-amber-300 tracking-widest ${
-                          editorFontStep === -1
-                            ? 'text-xl sm:text-2xl'
-                            : editorFontStep === 1
-                            ? 'text-3xl sm:text-4xl'
-                            : editorFontStep === 2
-                            ? 'text-4xl sm:text-5xl'
-                            : editorFontStep === 3
-                            ? 'text-5xl'
-                            : 'text-2xl sm:text-3xl'
-                        }`
-                      : `text-emerald-300 tracking-wider ${
-                          editorFontStep === -1
-                            ? 'text-sm sm:text-base'
-                            : editorFontStep === 1
-                            ? 'text-lg sm:text-xl'
-                            : editorFontStep === 2
-                            ? 'text-xl sm:text-2xl'
-                            : editorFontStep === 3
-                            ? 'text-2xl sm:text-3xl'
-                            : 'text-base sm:text-lg'
-                        }`
-                  }`}
-                  aria-label="Direct Braille typing area. Saves all Braille dots and ASCII characters exactly as typed."
-                />
+                extConfig.enabled && quietPerkinsPad ? (
+                  <div
+                    ref={quietPadRef}
+                    role="application"
+                    tabIndex={0}
+                    aria-label="6-key Perkins typing pad"
+                    onKeyDown={(e) => {
+                      if (e.ctrlKey || e.metaKey || e.altKey) return;
+                      const text = directInputTextRef.current;
+                      const pos = Math.max(0, Math.min(text.length, savedCursorIndexRef.current));
+                      const lines = text.split('\n');
+                      const beforeLines = text.slice(0, pos).split('\n');
+                      const lineIdx = beforeLines.length - 1;
+                      const colIdx = beforeLines[lineIdx].length;
+
+                      const commitNav = (nextPos: number, announceCell: boolean) => {
+                        const clamped = Math.max(0, Math.min(text.length, nextPos));
+                        savedCursorIndexRef.current = clamped;
+                        updateCursorLineColFromText(text, clamped);
+                        const ch = text[clamped];
+                        if (announceCell) {
+                          if (!ch) setPadNavAnnouncement('End of document');
+                          else if (ch === '\n') setPadNavAnnouncement('New line');
+                          else setPadNavAnnouncement(describeCellForTable(ch, tableId));
+                        } else {
+                          const newLineIdx = text.slice(0, clamped).split('\n').length - 1;
+                          const rawLine = lines[newLineIdx] || '';
+                          const printable = rawLine.trim()
+                            ? backTranslateBrailleToText(unicodeToAscii(rawLine), tableId) || rawLine
+                            : 'blank line';
+                          setPadNavAnnouncement(`Line ${newLineIdx + 1}: ${printable}`);
+                        }
+                      };
+
+                      if (e.key === 'ArrowLeft') {
+                        e.preventDefault();
+                        commitNav(pos - 1, true);
+                      } else if (e.key === 'ArrowRight') {
+                        e.preventDefault();
+                        commitNav(pos + 1, true);
+                      } else if (e.key === 'Home') {
+                        e.preventDefault();
+                        commitNav(pos - colIdx, true);
+                      } else if (e.key === 'End') {
+                        e.preventDefault();
+                        commitNav(pos + ((lines[lineIdx] || '').length - colIdx), true);
+                      } else if (e.key === 'ArrowUp' && lineIdx > 0) {
+                        e.preventDefault();
+                        const prevLineLen = lines[lineIdx - 1].length;
+                        const targetCol = Math.min(colIdx, prevLineLen);
+                        const lineStart = pos - colIdx - prevLineLen - 1;
+                        commitNav(lineStart + targetCol, false);
+                      } else if (e.key === 'ArrowDown' && lineIdx < lines.length - 1) {
+                        e.preventDefault();
+                        const curLineLen = lines[lineIdx].length;
+                        const nextLineLen = lines[lineIdx + 1].length;
+                        const targetCol = Math.min(colIdx, nextLineLen);
+                        const nextLineStart = pos + (curLineLen - colIdx) + 1;
+                        commitNav(nextLineStart + targetCol, false);
+                      } else if (e.key === 'Delete') {
+                        e.preventDefault();
+                        if (pos < text.length) {
+                          const nextText = text.slice(0, pos) + text.slice(pos + 1);
+                          directInputTextRef.current = nextText;
+                          const nextAscii = unicodeToAscii(nextText);
+                          rawAsciiRef.current = nextAscii;
+                          setDirectInputText(nextText);
+                          setRawAscii(nextAscii);
+                          updateCursorLineColFromText(nextText, pos);
+                          audioFeedback.playBackspace();
+                        }
+                      } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        setQuietPerkinsPad(false);
+                        setPadNavAnnouncement('');
+                        window.setTimeout(() => editorTextareaRef.current?.focus(), 30);
+                        screenReader.announce('Standard textbox active', 'polite');
+                      }
+                    }}
+                    className={`w-full ${
+                      showPagePreview
+                        ? editorExpanded
+                          ? 'min-h-56 sm:min-h-64'
+                          : 'min-h-32 sm:min-h-40'
+                        : 'flex-1 min-h-[180px] md:min-h-[260px]'
+                    } bg-slate-950 border-2 border-emerald-400/80 focus:border-amber-400 rounded-xl p-4 focus:outline-none flex flex-col justify-between gap-3 cursor-text select-none`}
+                  >
+                    {/* Live cursor-navigation-only polite announcement (never fires during 6-key typing) */}
+                    <div aria-live="polite" aria-atomic="true" className="sr-only">
+                      {padNavAnnouncement}
+                    </div>
+
+                    <div className="space-y-2 overflow-x-auto">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-300 font-semibold">
+                        <span>Quiet 6-Key Perkins Active — F·D·S (Dots 1·2·3) · J·K·L (Dots 4·5·6)</span>
+                        <div className="flex items-center gap-1" aria-hidden="true">
+                          {[1, 2, 3, 4, 5, 6].map((dotNum) => (
+                            <span
+                              key={dotNum}
+                              className={`w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center border ${
+                                activeChordDots.includes(dotNum)
+                                  ? 'bg-amber-400 border-amber-300 text-slate-950'
+                                  : 'bg-slate-900 border-slate-700 text-slate-400'
+                              }`}
+                            >
+                              {dotNum}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      {(() => {
+                        const text = directInputText;
+                        const safePos = Math.max(0, Math.min(text.length, savedCursorIndexRef.current));
+                        const beforeLines = text.slice(0, safePos).split('\n');
+                        const allLines = text.split('\n');
+                        const curLineIdx = Math.max(0, Math.min(allLines.length - 1, beforeLines.length - 1));
+                        const curColIdx = beforeLines[curLineIdx]?.length ?? 0;
+                        const curLine = allLines[curLineIdx] || '';
+                        const beforeCaret = curLine.slice(0, curColIdx);
+                        const afterCaret = curLine.slice(curColIdx);
+                        return (
+                          <div
+                            className={`rounded-lg bg-slate-900/90 border border-slate-800 px-3.5 py-3 font-mono whitespace-pre-wrap break-words leading-relaxed min-h-[3.5rem] ${
+                              directBrailleFormat === 'unicode'
+                                ? 'braille-font text-2xl sm:text-3xl text-amber-300 tracking-widest'
+                                : 'text-lg sm:text-xl text-emerald-300 tracking-wider'
+                            }`}
+                            aria-hidden="true"
+                          >
+                            <span>{beforeCaret}</span>
+                            <span className="inline-block w-0.5 h-6 align-middle bg-amber-400 mx-0.5" />
+                            <span>{afterCaret}</span>
+                            {!curLine && (
+                              <span className="text-slate-500 font-sans text-sm tracking-normal">
+                                Ready — press F, D, S, J, K, L chords, Space, Backspace, or Enter.
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 border-t border-slate-800/80 pt-2">
+                      <span>Arrows navigate · Esc returns to textbox · Alt+E turns Perkins off</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuietPerkinsPad(false);
+                          setPadNavAnnouncement('');
+                          window.setTimeout(() => editorTextareaRef.current?.focus(), 30);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-semibold cursor-pointer"
+                      >
+                        Switch to Textbox
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <textarea
+                    ref={editorTextareaRef}
+                    rows={editorExpanded ? 10 : showPagePreview ? 5 : 7}
+                    wrap={editorWordWrap ? 'soft' : 'off'}
+                    inputMode={extConfig.enabled && isDesktopClient ? 'none' : 'text'}
+                    value={directInputText}
+                    onChange={handleDirectBrailleChange}
+                    onSelect={handleTextareaCursor}
+                    onClick={handleTextareaCursor}
+                    onKeyUp={(e) => {
+                      if (extHandlerRef.current?.isPerkinsKey(e)) return;
+                      handleTextareaCursor(e);
+                    }}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    aria-autocomplete="none"
+                    spellCheck={false}
+                    enterKeyHint="enter"
+                    placeholder="Type Braille here..."
+                    className={`w-full ${
+                      showPagePreview
+                        ? editorExpanded
+                          ? 'h-56 sm:h-64 md:h-72 lg:h-[340px]'
+                          : 'h-32 sm:h-40 md:h-48 lg:h-52'
+                        : 'flex-1 min-h-[180px] md:min-h-[260px]'
+                    } bg-slate-950 border border-slate-800 focus:border-amber-400/80 rounded-xl p-3.5 font-mono focus:outline-none resize-none md:resize-y leading-relaxed select-text ${
+                      editorWordWrap ? '' : 'overflow-x-auto whitespace-pre'
+                    } ${
+                      directBrailleFormat === 'unicode'
+                        ? `braille-font text-amber-300 tracking-widest ${
+                            editorFontStep === -1
+                              ? 'text-xl sm:text-2xl'
+                              : editorFontStep === 1
+                              ? 'text-3xl sm:text-4xl'
+                              : editorFontStep === 2
+                              ? 'text-4xl sm:text-5xl'
+                              : editorFontStep === 3
+                              ? 'text-5xl'
+                              : 'text-2xl sm:text-3xl'
+                          }`
+                        : `text-emerald-300 tracking-wider ${
+                            editorFontStep === -1
+                              ? 'text-sm sm:text-base'
+                              : editorFontStep === 1
+                              ? 'text-lg sm:text-xl'
+                              : editorFontStep === 2
+                              ? 'text-xl sm:text-2xl'
+                              : editorFontStep === 3
+                              ? 'text-2xl sm:text-3xl'
+                              : 'text-base sm:text-lg'
+                          }`
+                    }`}
+                    aria-label={
+                      extConfig.enabled
+                        ? `Direct Braille editor, 6-key Perkins active`
+                        : `Direct Braille editor, ${directBrailleFormat === 'unicode' ? 'Unicode dots' : 'ASCII'}`
+                    }
+                  />
+                )
               ) : (
                 <div className="flex-1 min-h-0 flex flex-col gap-2">
                   <textarea
@@ -6710,10 +7296,11 @@ export default function App() {
                     autoComplete="off"
                     autoCorrect="off"
                     autoCapitalize="off"
+                    aria-autocomplete="none"
                     spellCheck={false}
                     enterKeyHint="enter"
                     dir="auto"
-                    placeholder={`Type print text here to translate live via ${activeTableMeta.name}...`}
+                    placeholder={`Type ${activeTableMeta.language} text here...`}
                     className={`w-full ${
                       showPagePreview
                         ? editorExpanded
@@ -6739,7 +7326,7 @@ export default function App() {
                         ? 'text-2xl sm:text-3xl'
                         : 'text-base sm:text-lg'
                     }`}
-                    aria-label={`Print text typing area translating via ${activeTableMeta.name}`}
+                    aria-label={`Print editor, ${activeTableMeta.language}`}
                   />
                   {/* Live Translated Braille Dots Strip inside Translate Editor */}
                   <div
@@ -6877,16 +7464,7 @@ export default function App() {
               perkinsOpen={perkinsOpen}
               onTogglePerkins={() => setPerkinsOpen(prev => !prev)}
               externalKeyboardEnabled={extConfig.enabled}
-              onToggleExternalKeyboard={() =>
-                setExtConfig(prev => {
-                  const next = !prev.enabled;
-                  screenReader.announce(
-                    next ? 'Hardware F D S J K L keys enabled' : 'Hardware keys disabled for standard typing',
-                    'assertive'
-                  );
-                  return { ...prev, enabled: next };
-                })
-              }
+              onToggleExternalKeyboard={handleToggleExternalKeyboard}
               editorMode={editorMode}
               activeTableLanguage={activeTableMeta.language}
               onChangeEditorMode={handleSwitchEditorMode}
@@ -7473,16 +8051,31 @@ export default function App() {
         onClose={() => setGoToModalOpen(false)}
       />
 
+      <RenameDocumentModal
+        isOpen={renameModalOpen}
+        currentTitle={documentTitle || 'Untitled_Braille_Book'}
+        onRename={(nextTitle) => {
+          setDocumentTitle(nextTitle);
+          screenReader.announce(`Document renamed to ${nextTitle}`, 'assertive');
+        }}
+        onClose={() => setRenameModalOpen(false)}
+      />
+
       <CommandPaletteModal
         isOpen={commandPaletteOpen}
         onClose={() => setCommandPaletteOpen(false)}
         actions={([
-          { id: 'new', group: 'File', label: 'New Blank Document', shortcut: 'Alt+N', onSelect: () => handleNewBlankDocument(false) },
+          { id: 'new', group: 'File', label: 'New Blank Document', shortcut: 'Ctrl+N', onSelect: () => handleNewBlankDocument(false) },
           { id: 'open', group: 'File', label: 'Open File from Device...', shortcut: 'Ctrl+O', onSelect: () => { void triggerOpenFilePicker(); } },
-          { id: 'cloud', group: 'File', label: 'Open Cloud Document Library', shortcut: 'Alt+Shift+C', onSelect: () => setCloudLibraryOpen(true) },
-          { id: 'save', group: 'File', label: 'Save & Export BRF / DOCX / PDF', shortcut: 'Ctrl+S', disabled: !hasActiveDocument, onSelect: () => navigateToWindow('export', 'Opened Save and Export window') },
-          { id: 'emboss', group: 'File', label: 'Direct Braille Emboss Center', shortcut: 'Alt+X', disabled: !hasActiveDocument, onSelect: () => navigateToWindow('emboss', 'Opened Direct Braille Embossing Center') },
-          { id: 'reader', group: 'File', label: 'Reading Mode (Auto-Scroll)', shortcut: 'Alt+7', disabled: !hasActiveDocument, onSelect: () => navigateToWindow('reader', 'Opened Reading Mode') },
+          { id: 'cloud', group: 'File', label: 'Open Cloud Document Library', shortcut: 'Ctrl+Shift+O', onSelect: () => setCloudLibraryOpen(true) },
+          { id: 'save', group: 'File', label: 'Save & Export / Save As (.BRF / DOCX / PDF)', shortcut: 'Ctrl+S / F12', disabled: !hasActiveDocument, onSelect: () => navigateToWindow('export', 'Opened Save and Export window') },
+          { id: 'rename', group: 'File', label: 'Rename Document...', shortcut: 'F2', disabled: !hasActiveDocument, onSelect: () => setRenameModalOpen(true) },
+          { id: 'emboss', group: 'File', label: 'Print / Direct Braille Emboss Center', shortcut: 'Ctrl+P', disabled: !hasActiveDocument, onSelect: () => navigateToWindow('emboss', 'Opened Direct Braille Embossing Center') },
+          { id: 'reader', group: 'File', label: 'Reading Mode (Auto-Scroll)', shortcut: 'F9', disabled: !hasActiveDocument, onSelect: () => navigateToWindow('reader', 'Opened Reading Mode') },
+          { id: 'close-doc', group: 'File', label: 'Close Document (Keep Draft)', shortcut: 'Ctrl+W', disabled: !hasActiveDocument, onSelect: handleCloseDocumentKeepDraft },
+          { id: 'status', group: 'Tools', label: 'Announce Document Status', shortcut: 'Alt+Shift+S', onSelect: handleAnnounceDocumentStatus },
+          { id: 'refresh-tx', group: 'Braille', label: 'Refresh / Re-Translate Braille', shortcut: 'F5', disabled: activeWindow !== 'workspace', onSelect: handleRefreshBrailleTranslation },
+          { id: 'tx-now', group: 'Braille', label: 'Translate Print to Braille', shortcut: 'Ctrl+T', disabled: activeWindow !== 'workspace', onSelect: () => (editorMode === 'print' ? handleManualTranslate() : handleSwitchEditorMode('print')) },
           { id: 'home', group: 'File', label: 'Go to Start Menu', shortcut: 'Alt+H', onSelect: () => navigateToWindow('home', 'Start Menu opened') },
           { id: 'undo', group: 'Edit', label: 'Undo Last Edit', shortcut: 'Ctrl+Z', disabled: activeWindow !== 'workspace' || !canUndo, onSelect: handleUndoLastEdit },
           { id: 'redo', group: 'Edit', label: 'Redo Edit', shortcut: 'Ctrl+Y', disabled: activeWindow !== 'workspace' || !canRedo, onSelect: handleRedoLastEdit },
@@ -7507,7 +8100,7 @@ export default function App() {
           { id: 'b-cell', group: 'Braille', label: 'Speak Cursor Cell Dots', shortcut: 'Alt+Shift+D', disabled: activeWindow !== 'workspace', onSelect: handleSpeakCursorCellDots },
           { id: 'b-line', group: 'Braille', label: 'Speak Current Line', shortcut: 'Alt+Shift+L', disabled: activeWindow !== 'workspace', onSelect: handleSpeakCurrentLine },
           { id: 'b-perkins', group: 'Braille', label: 'Toggle On-Screen 6-Dot Perkins Keypad', shortcut: 'Alt+K', disabled: activeWindow !== 'workspace', onSelect: () => setPerkinsOpen(prev => !prev) },
-          { id: 'b-fds', group: 'Braille', label: 'Toggle Hardware Keys (FDS / JKL)', shortcut: 'Alt+E', onSelect: () => setExtConfig(prev => ({ ...prev, enabled: !prev.enabled })) },
+          { id: 'b-fds', group: 'Braille', label: 'Toggle Hardware Keys (FDS / JKL)', shortcut: 'Alt+E', onSelect: handleToggleExternalKeyboard },
           { id: 'bmark-add', group: 'Insert', label: 'Drop Quick Bookmark at Cursor', shortcut: 'Ctrl+Shift+B', disabled: activeWindow !== 'workspace', onSelect: handleQuickDropBookmark },
           { id: 'bmark-open', group: 'Insert', label: 'Open Bookmarks & Resume Panel', shortcut: 'Alt+Shift+B', disabled: activeWindow !== 'workspace', onSelect: () => setBookmarksModalOpen(true) },
           { id: 'tactile', group: 'Insert', label: 'Insert Tactile Image (JPG / PNG to Braille)', disabled: activeWindow !== 'workspace', onSelect: () => setTactileImageModalOpen(true) },
