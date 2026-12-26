@@ -262,6 +262,16 @@ jobs:
           }
           Get-ChildItem desktop/build/ | Format-Table Name, Length
 
+      - name: "Ensure Linux branding icon exists"
+        if: ${{ matrix.os-label == 'Linux' }}
+        shell: bash
+        run: |
+          mkdir -p desktop/build
+          if [ ! -f desktop/build/icon.png ] && [ -f public/pwa-512x512.png ]; then
+            cp public/pwa-512x512.png desktop/build/icon.png
+          fi
+          ls -lh desktop/build/
+
       - name: "Step 5/5: Package ${{ matrix.os-label }} installer (2-4 min)"
         working-directory: desktop
         shell: bash
@@ -725,6 +735,15 @@ public class MainActivity extends BridgeActivity {
           echo "::notice title=macOS DMG::Installing Electron builder tools..."
           npm pkg set version="${VERSION_FULL}"
           npm install --no-audit --no-fund --loglevel=info
+
+      - name: "Ensure macOS branding icon exists"
+        shell: bash
+        run: |
+          mkdir -p desktop/build
+          if [ ! -f desktop/build/icon.png ] && [ -f public/pwa-512x512.png ]; then
+            cp public/pwa-512x512.png desktop/build/icon.png
+          fi
+          ls -lh desktop/build/
 
       - name: "Step 5/5: Package macOS DMG installer"
         working-directory: desktop
