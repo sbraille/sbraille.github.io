@@ -58,6 +58,8 @@ export interface DesktopMenuBarProps {
   // Edit
   onUndo: () => void;
   onRedo: () => void;
+  onCut?: () => void;
+  onCopySelection?: () => void;
   onPaste: () => void;
   onCopy: () => void;
   onSelectAll: () => void;
@@ -134,7 +136,7 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
         label: 'File',
         mnemonic: 'f',
         items: [
-          { id: 'home', label: 'Start Menu', shortcut: 'Alt+H', onSelect: () => props.onNavigateWindow('home', 'Start Menu opened') },
+          { id: 'home', label: 'Start Menu', shortcut: 'Ctrl+Shift+H', onSelect: () => props.onNavigateWindow('home', 'Start Menu opened') },
           { id: 'sep-f1', separator: true },
           { id: 'new', label: 'New Blank Document', shortcut: 'Ctrl+N', onSelect: props.onNewBlankDocument },
           { id: 'open', label: 'Open File from Device...', shortcut: 'Ctrl+O', onSelect: props.onOpenFileFromDevice },
@@ -153,7 +155,7 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
               ]
             : []),
           { id: 'sep-f2', separator: true },
-          { id: 'save', label: 'Save & Export / Save As...', shortcut: 'Ctrl+S / F12', disabled: !props.hasActiveDocument, onSelect: () => props.onNavigateWindow('export', 'Opened Save and Export window') },
+          { id: 'save', label: 'Save & Export / Save As...', shortcut: 'Ctrl+S / Ctrl+Shift+S / F12', disabled: !props.hasActiveDocument, onSelect: () => props.onNavigateWindow('export', 'Opened Save and Export window') },
           ...(props.onRenameDocument
             ? [{ id: 'rename', label: 'Rename Document...', shortcut: 'F2', disabled: !props.hasActiveDocument, onSelect: props.onRenameDocument }]
             : []),
@@ -174,7 +176,13 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
           { id: 'undo', label: 'Undo', shortcut: 'Ctrl+Z', disabled: !inWorkspace || !props.canUndo, onSelect: props.onUndo },
           { id: 'redo', label: 'Redo', shortcut: 'Ctrl+Y', disabled: !inWorkspace || !props.canRedo, onSelect: props.onRedo },
           { id: 'sep-e1', separator: true },
-          { id: 'copy', label: 'Copy Braille Output', disabled: !inWorkspace, onSelect: props.onCopy },
+          ...(props.onCut
+            ? [{ id: 'cut', label: 'Cut Selection', shortcut: 'Ctrl+X', disabled: !inWorkspace, onSelect: props.onCut }]
+            : []),
+          ...(props.onCopySelection
+            ? [{ id: 'copy-sel', label: 'Copy Selection', shortcut: 'Ctrl+C', disabled: !inWorkspace, onSelect: props.onCopySelection }]
+            : []),
+          { id: 'copy', label: 'Copy Full Braille Output', shortcut: 'Ctrl+Shift+C', disabled: !inWorkspace, onSelect: props.onCopy },
           { id: 'paste', label: 'Paste at Cursor', shortcut: 'Ctrl+V', disabled: !inWorkspace, onSelect: props.onPaste },
           { id: 'select-all', label: 'Select All in Editor', shortcut: 'Ctrl+A', disabled: !inWorkspace, onSelect: props.onSelectAll },
           { id: 'sep-e2', separator: true },
@@ -184,8 +192,8 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
           { id: 'replace', label: 'Find & Replace...', shortcut: 'Ctrl+H', disabled: !inWorkspace, onSelect: () => props.onOpenFind('replace') },
           { id: 'goto', label: 'Go to Line or Braille Page...', shortcut: 'Ctrl+G', disabled: !inWorkspace, onSelect: props.onOpenGoTo },
           { id: 'sep-e3', separator: true },
-          { id: 'focus-editor', label: 'Jump to Typing Area', shortcut: 'F6', disabled: !inWorkspace, onSelect: props.onFocusEditor },
-          { id: 'clear', label: 'Clear Document Text', disabled: !inWorkspace, danger: true, onSelect: props.onClearDocument },
+          { id: 'focus-editor', label: 'Cycle Workspace Regions (Menu / Display / Editor / Status)', shortcut: 'F6', disabled: !inWorkspace, onSelect: props.onFocusEditor },
+          { id: 'clear', label: 'Clear Document Text...', shortcut: 'Ctrl+Shift+Del', disabled: !inWorkspace, danger: true, onSelect: props.onClearDocument },
         ],
       },
       {
@@ -193,14 +201,15 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
         label: 'View',
         mnemonic: 'v',
         items: [
-          { id: 'v-book', label: 'Book Pages Layout', shortcut: 'Alt+1', role: 'menuitemradio', checked: props.displayMode === 'book-pages', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('book-pages') },
-          { id: 'v-dots', label: 'Braille Dots View', shortcut: 'Alt+2', role: 'menuitemradio', checked: props.displayMode === 'dots', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('dots') },
-          { id: 'v-ascii', label: 'ASCII BRF View', shortcut: 'Alt+3', role: 'menuitemradio', checked: props.displayMode === 'ascii', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('ascii') },
-          { id: 'v-dual', label: 'Dual Print & Braille', shortcut: 'Alt+4', role: 'menuitemradio', checked: props.displayMode === 'dual', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('dual') },
-          { id: 'v-grid', label: '6-Dot Cell Inspector', shortcut: 'Alt+5', role: 'menuitemradio', checked: props.displayMode === 'grid', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('grid') },
-          { id: 'v-stream', label: 'Continuous Stream', shortcut: 'Alt+6', role: 'menuitemradio', checked: props.displayMode === 'unformatted', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('unformatted') },
+          { id: 'v-print', label: 'Print Display (Default)', shortcut: 'Alt+1', role: 'menuitemradio', checked: props.displayMode === 'print', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('print') },
+          { id: 'v-book', label: 'Book Pages Layout', shortcut: 'Alt+2', role: 'menuitemradio', checked: props.displayMode === 'book-pages', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('book-pages') },
+          { id: 'v-dots', label: 'Braille Dots View', shortcut: 'Alt+3', role: 'menuitemradio', checked: props.displayMode === 'dots', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('dots') },
+          { id: 'v-ascii', label: 'ASCII BRF View', shortcut: 'Alt+4', role: 'menuitemradio', checked: props.displayMode === 'ascii', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('ascii') },
+          { id: 'v-dual', label: 'Dual Print & Braille', shortcut: 'Alt+5', role: 'menuitemradio', checked: props.displayMode === 'dual', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('dual') },
+          { id: 'v-grid', label: '6-Dot Cell Inspector', shortcut: 'Alt+6', role: 'menuitemradio', checked: props.displayMode === 'grid', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('grid') },
+          { id: 'v-stream', label: 'Continuous Stream', shortcut: 'Alt+7', role: 'menuitemradio', checked: props.displayMode === 'unformatted', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('unformatted') },
           { id: 'sep-v1', separator: true },
-          { id: 'v-preview', label: 'Full Page Preview', role: 'menuitemcheckbox', checked: props.showPagePreview, disabled: !inWorkspace, onSelect: props.onTogglePagePreview },
+          { id: 'v-preview', label: 'Full Page Preview', shortcut: 'Ctrl+Shift+V', role: 'menuitemcheckbox', checked: props.showPagePreview, disabled: !inWorkspace, onSelect: props.onTogglePagePreview },
           { id: 'v-expand', label: 'Expanded Editor Height', shortcut: 'Ctrl+Shift+E', role: 'menuitemcheckbox', checked: props.editorExpanded, disabled: !inWorkspace, onSelect: props.onToggleEditorExpanded },
           { id: 'v-wrap', label: 'Word Wrap in Editor', shortcut: 'Ctrl+Shift+W', role: 'menuitemcheckbox', checked: props.editorWordWrap, disabled: !inWorkspace, onSelect: props.onToggleEditorWordWrap },
           { id: 'v-large', label: 'Extra-Large Braille Display', role: 'menuitemcheckbox', checked: props.largeBrailleBar, disabled: !props.hasActiveDocument, onSelect: props.onToggleLargeBrailleBar },
@@ -208,9 +217,9 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
             ? [{ id: 'v-fullscreen', label: 'Toggle Full Screen', shortcut: 'F11', onSelect: props.onToggleFullscreen }]
             : []),
           { id: 'sep-v2', separator: true },
-          { id: 'v-zoom-in', label: 'Increase Editor Text Size', disabled: !inWorkspace, onSelect: () => props.onAdjustEditorFontSize(2) },
-          { id: 'v-zoom-out', label: 'Decrease Editor Text Size', disabled: !inWorkspace, onSelect: () => props.onAdjustEditorFontSize(-2) },
-          { id: 'v-zoom-reset', label: 'Reset Editor Text Size', disabled: !inWorkspace, onSelect: props.onResetEditorFontSize },
+          { id: 'v-zoom-in', label: 'Increase Editor Text Size', shortcut: 'Ctrl+]', disabled: !inWorkspace, onSelect: () => props.onAdjustEditorFontSize(2) },
+          { id: 'v-zoom-out', label: 'Decrease Editor Text Size', shortcut: 'Ctrl+[', disabled: !inWorkspace, onSelect: () => props.onAdjustEditorFontSize(-2) },
+          { id: 'v-zoom-reset', label: 'Reset Editor Text Size', shortcut: 'Ctrl+\\', disabled: !inWorkspace, onSelect: props.onResetEditorFontSize },
         ],
       },
       {
@@ -218,25 +227,25 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
         label: 'Braille',
         mnemonic: 'b',
         items: [
-          { id: 'b-direct', label: 'Direct Braille Input', shortcut: 'Alt+B', role: 'menuitemradio', checked: props.editorMode === 'braille', disabled: !inWorkspace, onSelect: () => props.onChangeEditorMode('braille') },
-          { id: 'b-translate', label: `Translate (${props.activeTableLanguage})`, shortcut: 'Ctrl+T', role: 'menuitemradio', checked: props.editorMode === 'print', disabled: !inWorkspace, onSelect: () => props.onChangeEditorMode('print') },
+          { id: 'b-direct', label: 'Direct Braille Input', shortcut: 'Ctrl+Shift+D', role: 'menuitemradio', checked: props.editorMode === 'braille', disabled: !inWorkspace, onSelect: () => props.onChangeEditorMode('braille') },
+          { id: 'b-translate', label: `Translate (${props.activeTableLanguage})`, shortcut: 'Ctrl+Shift+D', role: 'menuitemradio', checked: props.editorMode === 'print', disabled: !inWorkspace, onSelect: () => props.onChangeEditorMode('print') },
           { id: 'sep-b1', separator: true },
           { id: 'b-unicode', label: 'Format: Unicode Dots (⠁⠃⠉)', role: 'menuitemradio', checked: props.directBrailleFormat === 'unicode', disabled: !inWorkspace || props.editorMode !== 'braille', onSelect: () => props.onChangeDirectFormat('unicode') },
           { id: 'b-ascii', label: 'Format: ASCII BRF', role: 'menuitemradio', checked: props.directBrailleFormat === 'ascii', disabled: !inWorkspace || props.editorMode !== 'braille', onSelect: () => props.onChangeDirectFormat('ascii') },
-          { id: 'b-autotx', label: 'Auto-Translate While Typing', role: 'menuitemcheckbox', checked: props.autoTranslate, disabled: !inWorkspace || props.editorMode !== 'print', onSelect: props.onToggleAutoTranslate },
+          { id: 'b-autotx', label: 'Auto-Translate While Typing', shortcut: 'Ctrl+Shift+A', role: 'menuitemcheckbox', checked: props.autoTranslate, disabled: !inWorkspace || props.editorMode !== 'print', onSelect: props.onToggleAutoTranslate },
           { id: 'sep-b2', separator: true },
           ...(props.onRefreshTranslate
             ? [{ id: 'b-refresh-tx', label: 'Refresh / Re-Translate Braille', shortcut: 'F5', disabled: !inWorkspace, onSelect: props.onRefreshTranslate }]
             : []),
           { id: 'b-tx-now', label: 'Translate Print to Braille Now', shortcut: 'Ctrl+T', disabled: !inWorkspace || props.editorMode !== 'print', onSelect: props.onManualTranslate },
-          { id: 'b-to-dots', label: 'Convert ASCII Text to Dots', disabled: !inWorkspace || props.editorMode !== 'braille', onSelect: props.onConvertDirectTextToDots },
-          { id: 'b-back-tx', label: 'Back-Translate Braille to Print', disabled: !inWorkspace, onSelect: props.onBackTranslateToPrint },
+          { id: 'b-to-dots', label: 'Convert ASCII Text to Dots', shortcut: 'Ctrl+Shift+G', disabled: !inWorkspace || props.editorMode !== 'braille', onSelect: props.onConvertDirectTextToDots },
+          { id: 'b-back-tx', label: 'Back-Translate Braille to Print', shortcut: 'Ctrl+Shift+T', disabled: !inWorkspace, onSelect: props.onBackTranslateToPrint },
           { id: 'b-speak-cell', label: 'Speak Cursor Cell Dots', shortcut: 'Alt+Shift+D', disabled: !inWorkspace, onSelect: props.onSpeakCursorCellDots },
           { id: 'b-speak-line', label: 'Speak Current Line', shortcut: 'Alt+Shift+L', disabled: !inWorkspace, onSelect: props.onSpeakCurrentLine },
           { id: 'sep-b3', separator: true },
           { id: 'b-tables', label: 'Switch Language / Braille Table...', shortcut: 'F7', onSelect: () => props.onNavigateWindow('tables', 'Opened Braille Tables window') },
           { id: 'b-perkins', label: 'On-Screen 6-Dot Perkins Keypad', shortcut: 'Alt+K', role: 'menuitemcheckbox', checked: props.perkinsOpen, disabled: !inWorkspace, onSelect: props.onTogglePerkins },
-          { id: 'b-fds', label: 'Hardware Keys (FDS / JKL)', shortcut: 'Alt+E', role: 'menuitemcheckbox', checked: props.externalKeyboardEnabled, onSelect: props.onToggleExternalKeyboard },
+          { id: 'b-fds', label: 'Hardware Keys (FDS / JKL)', shortcut: 'Alt+Shift+E', role: 'menuitemcheckbox', checked: props.externalKeyboardEnabled, onSelect: props.onToggleExternalKeyboard },
           { id: 'sep-b4', separator: true },
           { id: 'b-sample-en', label: 'Load English UEB Sample', disabled: !inWorkspace, onSelect: () => props.onLoadSample('ueb') },
           { id: 'b-sample-ur', label: 'Load Urdu Braille Sample', disabled: !inWorkspace, onSelect: () => props.onLoadSample('urdu') },
@@ -250,8 +259,8 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
           { id: 'i-bmark-add', label: 'Drop Quick Bookmark Here', shortcut: 'Ctrl+Shift+B', disabled: !inWorkspace, onSelect: props.onQuickDropBookmark },
           { id: 'i-bmark-open', label: `Bookmarks & Resume${props.bookmarksCount > 0 ? ` (${props.bookmarksCount})` : ''}...`, shortcut: 'Alt+Shift+B', disabled: !inWorkspace, onSelect: props.onOpenBookmarks },
           { id: 'sep-i1', separator: true },
-          { id: 'i-image', label: 'Tactile Image (JPG / PNG to Braille)...', disabled: !inWorkspace, onSelect: props.onOpenTactileImage },
-          { id: 'i-hdr', label: 'Running Header & Footer...', shortcut: 'Alt+F', onSelect: props.onOpenHeaderFooterSettings },
+          { id: 'i-image', label: 'Tactile Image (JPG / PNG to Braille)...', shortcut: 'Alt+Shift+I', disabled: !inWorkspace, onSelect: props.onOpenTactileImage },
+          { id: 'i-hdr', label: 'Running Header & Footer...', shortcut: 'Alt+Shift+F', onSelect: props.onOpenHeaderFooterSettings },
         ],
       },
       {
@@ -260,15 +269,15 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
         mnemonic: 't',
         items: [
           { id: 't-palette', label: 'Quick Command Palette...', shortcut: 'Ctrl+K', onSelect: props.onOpenCommandPalette },
-          { id: 't-options', label: 'Document Options Panel...', disabled: !inWorkspace, onSelect: props.onOpenDocumentOptions },
+          { id: 't-options', label: 'Unified Editor & Document Options...', shortcut: 'F8', disabled: !inWorkspace, onSelect: props.onOpenDocumentOptions },
           ...(props.onAnnounceStatus
             ? [{ id: 't-status', label: 'Announce Document Status', shortcut: 'Alt+Shift+S', onSelect: props.onAnnounceStatus }]
             : []),
           { id: 't-read', label: props.isReadingAloud ? 'Stop Reading Aloud' : 'Read Document Aloud', shortcut: 'Alt+R', disabled: !props.hasActiveDocument, onSelect: props.onToggleReadAloud },
-          { id: 't-speech', label: 'Cycle Speech Output Mode', shortcut: 'Alt+V', onSelect: props.onCycleSpeechMode },
+          { id: 't-speech', label: 'Cycle Speech Output Mode', shortcut: 'Alt+Shift+V', onSelect: props.onCycleSpeechMode },
           { id: 'sep-t1', separator: true },
           { id: 't-display', label: 'Braille Display Hardware Settings...', shortcut: 'Alt+D', onSelect: props.onOpenDisplaySettings },
-          { id: 't-sound', label: 'Typing Sounds & Margin Bell...', onSelect: props.onOpenSoundSettings },
+          { id: 't-sound', label: 'Typing Sounds & Margin Bell...', shortcut: 'Alt+Shift+N', onSelect: props.onOpenSoundSettings },
           { id: 't-settings', label: 'Page Layout & Settings...', shortcut: 'Alt+P', onSelect: () => props.onNavigateWindow('settings', 'Opened Settings window') },
           { id: 't-wizard', label: 'Startup Setup Wizard...', shortcut: 'Alt+U', onSelect: props.onOpenWizard },
         ],
@@ -294,7 +303,7 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
             ? [{ id: 'h-whatsnew', label: "What's New & Release Notes...", onSelect: props.onOpenWhatsNew }]
             : []),
           ...(props.onOpenDownloadsUpdates
-            ? [{ id: 'h-updates', label: 'Check for Updates & Downloads...', shortcut: 'Alt+I', onSelect: props.onOpenDownloadsUpdates }]
+            ? [{ id: 'h-updates', label: 'Check for Updates & Downloads...', shortcut: 'Alt+Shift+U', onSelect: props.onOpenDownloadsUpdates }]
             : []),
           { id: 'sep-h2', separator: true },
           {
@@ -340,6 +349,28 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
     document.addEventListener('mousedown', onPointerDown);
     return () => document.removeEventListener('mousedown', onPointerDown);
   }, [openMenuIdx]);
+
+  // Allow direct Windows mnemonics (Alt+F, Alt+E, Alt+V, Alt+B, Alt+I, Alt+T, Alt+H) to open any menu immediately
+  useEffect(() => {
+    const onExternalOpenMenu = (e: Event) => {
+      const detail = (e as CustomEvent<{ mnemonic?: string }>).detail;
+      const ch = detail?.mnemonic?.toLowerCase();
+      if (!ch) return;
+      const idx = menus.findIndex((m) => m.mnemonic === ch);
+      if (idx >= 0) {
+        setFocusedTopIdx(idx);
+        setOpenMenuIdx(idx);
+        itemBtnRefs.current = [];
+        const navigable: number[] = [];
+        menus[idx].items.forEach((it, i) => {
+          if (!it.separator) navigable.push(i);
+        });
+        setFocusedItemIdx(navigable.length > 0 ? navigable[0] : -1);
+      }
+    };
+    window.addEventListener('sbraille:open-menu', onExternalOpenMenu as EventListener);
+    return () => window.removeEventListener('sbraille:open-menu', onExternalOpenMenu as EventListener);
+  }, [menus]);
 
   // Move focus onto active dropdown item cleanly (rAF ensures JAWS/NVDA sees the newly mounted role="menu")
   useEffect(() => {
@@ -533,7 +564,7 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
     <div
       ref={containerRef}
       id="sbraille-desktop-menubar"
-      className="hidden md:flex items-center justify-between gap-2 bg-slate-950/95 border-b border-slate-700/90 px-3 sm:px-5 h-9 shrink-0 z-40 select-none"
+      className="hidden md:flex items-center justify-between gap-2 bg-slate-950 border-b border-slate-700/80 px-2.5 h-8 shrink-0 z-40 select-none"
       aria-label="Application Menu Bar"
     >
       <div
@@ -575,17 +606,17 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
                   }
                 }}
                 onKeyDown={(e) => handleTopKeyDown(e, menuIdx)}
-                className={`px-3 h-7 rounded-md text-[13px] font-semibold flex items-center gap-1 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                className={`px-2.5 h-7 rounded text-[13px] font-medium flex items-center gap-0.5 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
                   isOpen
-                    ? 'bg-amber-400 text-slate-950 font-bold'
-                    : 'text-slate-200 hover:bg-slate-800 hover:text-white'
+                    ? 'bg-amber-400 text-slate-950 font-semibold'
+                    : 'text-slate-100 hover:bg-slate-800 hover:text-white'
                 }`}
               >
                 <span>
                   <span className="underline underline-offset-2">{menu.label.charAt(0)}</span>
                   {menu.label.slice(1)}
                 </span>
-                <ChevronDown className="w-3 h-3 opacity-70" aria-hidden="true" />
+                <ChevronDown className="w-3 h-3 opacity-60" aria-hidden="true" />
               </button>
 
               {isOpen && (
@@ -595,7 +626,7 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
                   aria-label={`${menu.label} menu`}
                   aria-orientation="vertical"
                   onKeyDown={(e) => handleMenuKeyDown(e, menuIdx)}
-                  className="absolute left-0 top-full mt-1 min-w-[280px] max-w-[360px] max-h-[calc(100vh-120px)] overflow-y-auto rounded-xl bg-slate-900 border-2 border-slate-600 shadow-2xl py-1.5 z-50"
+                  className="absolute left-0 top-full mt-0.5 min-w-[300px] max-w-[400px] max-h-[calc(100vh-110px)] overflow-y-auto rounded-md bg-slate-900 border border-slate-500 shadow-2xl py-1 z-50"
                 >
                   {menu.items.map((item, itemIdx) => {
                     if (item.separator) {
@@ -673,8 +704,10 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
       </div>
 
       {/* Subtle right-aligned desktop keyboard hint */}
-      <div className="hidden lg:flex items-center gap-3 text-[11px] text-slate-400 tabular-nums">
-        <span>Alt / F10: Menus</span>
+      <div className="hidden lg:flex items-center gap-2.5 text-[11px] text-slate-400 tabular-nums">
+        <span>Alt+F/E/V/B/I/T/H: Menus</span>
+        <span>·</span>
+        <span>F8: Editor Options</span>
         <span>·</span>
         <span>Ctrl+K: Commands</span>
         <span>·</span>

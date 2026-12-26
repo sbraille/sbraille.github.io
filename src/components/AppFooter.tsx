@@ -40,6 +40,7 @@ export const FooterCopyrightUpdates: React.FC<FooterCopyrightUpdatesProps> = ({
   className = '',
 }) => {
   const {
+    displayVersion,
     userLastUpdatedPKT,
     latestReleasePKT,
     updateStatus,
@@ -87,9 +88,9 @@ export const FooterCopyrightUpdates: React.FC<FooterCopyrightUpdatesProps> = ({
 
   return (
     <div className={`flex flex-col gap-1 min-w-0 ${alignClasses} ${className}`}>
-      {/* Line 1: Copyright symbol + SBraille + Current Year */}
+      {/* Line 1: Copyright symbol + SBraille + Current Year + Build Number */}
       <p className={`${compact ? 'text-xs' : 'text-xs sm:text-sm'} font-bold text-slate-100 leading-snug`}>
-        © {currentYear} SBraille
+        © {currentYear} SBraille · <span className="text-amber-300 tabular-nums">{displayVersion}</span>
       </p>
 
       {/* Line 2: Last updated time & date + Check for Updates button */}
@@ -107,8 +108,8 @@ export const FooterCopyrightUpdates: React.FC<FooterCopyrightUpdatesProps> = ({
           type="button"
           onClick={() => void handleUpdateAction()}
           disabled={isChecking || isUpdating}
-          className={`inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-lg border font-bold transition whitespace-nowrap cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-            compact ? 'min-h-[34px] text-[11px]' : 'min-h-[38px] text-xs'
+          className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-md border font-semibold transition whitespace-nowrap cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+            compact ? 'min-h-[28px] text-[11px]' : 'min-h-[34px] text-xs'
           } ${
             hasUpdate
               ? 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400 text-emerald-100'
@@ -158,11 +159,11 @@ export const AppFooter: React.FC<AppFooterProps> = ({
   return (
     <footer
       role="contentinfo"
-      aria-label="SBraille Application Footer"
-      className="bg-slate-900 border-t-2 border-slate-700 text-slate-200 shrink-0 z-30"
+      aria-label="SBraille Application Status Footer"
+      className="bg-slate-950 border-t border-slate-700 text-slate-200 shrink-0 z-30"
     >
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        {/* Left: Required 2-line Copyright + Last Updated & Check for Updates */}
+      <div className="w-full px-3 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
+        {/* Left: Compact Copyright + Last Updated & Check for Updates */}
         <div className="flex flex-col gap-0.5 min-w-0">
           <FooterCopyrightUpdates compact />
           <p className="sr-only">
@@ -171,16 +172,16 @@ export const AppFooter: React.FC<AppFooterProps> = ({
           </p>
         </div>
 
-        {/* Right: Exit Button on Every Page */}
-        <div className="flex items-center shrink-0 self-end sm:self-center">
+        {/* Right: Compact Desktop Exit Button */}
+        <div className="flex items-center shrink-0">
           <button
             type="button"
             onClick={onRequestExit}
             disabled={isExiting}
-            aria-label="Exit"
-            className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 disabled:opacity-50 border-2 border-rose-400 text-rose-100 text-sm font-extrabold transition min-h-[44px] whitespace-nowrap cursor-pointer"
+            aria-label="Exit SBraille (Alt + F4)"
+            className="flex items-center justify-center gap-1.5 px-3 py-1 rounded-md bg-slate-800 hover:bg-rose-950 disabled:opacity-50 border border-slate-600 hover:border-rose-400 text-rose-200 text-xs font-semibold transition min-h-[30px] whitespace-nowrap cursor-pointer"
           >
-            <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Exit</span>
           </button>
         </div>

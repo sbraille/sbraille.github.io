@@ -1,7 +1,7 @@
 {
   "name": "sbraille-desktop",
   "productName": "SBraille",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Every Dot. Every Device. Everywhere. — Standalone offline desktop app for SBraille.",
   "homepage": "https://sbraille.github.io/",
   "main": "main.js",

@@ -10,8 +10,6 @@ import {
   ShieldCheck,
   Eye,
   ChevronDown,
-  MessageCircle,
-  Mail,
   Check,
   Maximize2,
   Square,
@@ -21,7 +19,6 @@ import {
 } from 'lucide-react';
 import { LiblouisTableId } from '../types/braille';
 import { getTableMetaById } from '../utils/liblouisTables';
-import { PWAInstallButton } from './PWAInstallButton';
 import { SpeechMode } from '../utils/screenReaderAssistant';
 import {
   getTextScaleMeta,
@@ -68,16 +65,16 @@ const WINDOW_LABELS: Record<AppWindowId, string> = {
 
 const SPEECH_MODE_LABELS: Record<SpeechMode, { short: string; aria: string }> = {
   silent: {
-    short: 'App Speech: Off',
-    aria: 'In-app speech is Off (best for screen readers so TalkBack, VoiceOver, NVDA, and JAWS never speak double). Tap to switch to ARIA Cues or Built-in App Voice (Alt + V).',
+    short: 'Speech: Off',
+    aria: 'In-app speech is Off (best for screen readers so JAWS, NVDA, Narrator, TalkBack, and VoiceOver never speak double). Press to switch mode (Alt + Shift + V).',
   },
   'screen-reader': {
     short: 'ARIA Cues',
-    aria: 'Audio mode: Extra ARIA Live Cues. Tap to switch to Built-in App Voice or App Speech Off (Alt + V).',
+    aria: 'Audio mode: Extra ARIA Live Cues. Press to switch mode (Alt + Shift + V).',
   },
   'self-voicing': {
-    short: 'App Voice: On',
-    aria: 'Audio mode: Built-in S Braille App Voice On. Tap to turn In-App Speech Off for screen readers (Alt + V).',
+    short: 'App Voice',
+    aria: 'Audio mode: Built-in SBraille App Voice On. Press to switch mode (Alt + Shift + V).',
   },
 };
 
@@ -86,6 +83,7 @@ export const Header: React.FC<HeaderProps> = ({
   onNavigateWindow,
   menuOpen,
   onToggleMenu,
+  documentTitle,
   hasActiveDocument,
   currentTableId,
   speechMode,
@@ -136,39 +134,40 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header
-      className="sticky top-0 z-40 bg-slate-900 border-b-2 border-slate-700 text-white shrink-0"
+      className="sticky top-0 z-40 bg-slate-900 border-b border-slate-700 text-white shrink-0"
       role="banner"
     >
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
-        {/* Left: Large Menu Toggle + Home/Back + Crisp Brand Wordmark */}
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="w-full px-2.5 sm:px-3.5 h-12 flex items-center justify-between gap-2">
+        {/* Left: Compact Desktop App Menu, Back/Home, Brand & Active Document Title */}
+        <div className="flex items-center gap-1.5 min-w-0">
           <button
             type="button"
             onClick={onToggleMenu}
             aria-expanded={menuOpen}
             aria-controls="sbraille-window-menu"
             aria-label={menuOpen ? 'Close navigation menu (Alt + M)' : 'Open navigation menu (Alt + M)'}
-            className={`flex items-center gap-2 px-3 py-2 rounded-xl border-2 text-sm font-bold transition min-h-[48px] min-w-[48px] justify-center shrink-0 ${
+            className={`md:hidden flex items-center gap-1.5 px-2.5 h-9 rounded-md border text-xs font-semibold transition justify-center shrink-0 cursor-pointer ${
               menuOpen
-                ? 'bg-amber-400 text-slate-950 border-amber-200'
-                : 'bg-slate-800 hover:bg-slate-700 text-white border-slate-500'
+                ? 'bg-amber-400 text-slate-950 border-amber-300'
+                : 'bg-slate-800 hover:bg-slate-700 text-white border-slate-600'
             }`}
           >
-            <Menu className="w-6 h-6 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline whitespace-nowrap">Menu</span>
+            <Menu className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Menu</span>
           </button>
 
           {activeWindow !== 'home' && (
             <button
               type="button"
               onClick={() => onNavigateWindow(activeWindow === 'workspace' ? 'home' : hasActiveDocument ? 'workspace' : 'home')}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border-2 border-slate-600 text-sm font-bold transition min-h-[48px] min-w-[48px] justify-center shrink-0"
+              className="flex items-center gap-1 px-2 h-8 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 text-xs font-semibold transition justify-center shrink-0 cursor-pointer"
               aria-label={activeWindow === 'workspace' ? 'Return to Start Menu' : 'Back to previous window'}
+              title={activeWindow === 'workspace' ? 'Start Menu (Ctrl+Shift+H)' : 'Back'}
             >
               {activeWindow === 'workspace' ? (
-                <Home className="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true" />
+                <Home className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
               ) : (
-                <ArrowLeft className="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true" />
+                <ArrowLeft className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
               )}
               <span className="hidden lg:inline whitespace-nowrap">
                 {activeWindow === 'workspace' ? 'Home' : 'Back'}
@@ -179,38 +178,38 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => onNavigateWindow('home')}
-            className="flex items-center gap-2 text-left min-h-[48px] px-1.5 rounded-xl hover:bg-slate-800 transition min-w-0"
-            aria-label={`SBraille version 1.0, currently in ${WINDOW_LABELS[activeWindow]} window${!isOnline ? ', Offline ready' : ''}. Tap for Start Menu.`}
+            className="flex items-center gap-2 text-left h-8 px-1.5 rounded-md hover:bg-slate-800 transition min-w-0 cursor-pointer"
+            aria-label={`SBraille, ${WINDOW_LABELS[activeWindow]}${hasActiveDocument && activeWindow === 'workspace' && documentTitle ? `, document ${documentTitle}` : ''}${!isOnline ? ', Offline' : ''}. Press for Start Menu.`}
           >
             <span
-              className="w-10 h-10 rounded-xl bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center text-amber-300 font-mono font-bold text-xl shrink-0 braille-font"
+              className="w-7 h-7 rounded bg-amber-500/20 border border-amber-400/80 flex items-center justify-center text-amber-300 font-mono font-bold text-sm shrink-0 braille-font"
               aria-hidden="true"
             >
               ⠎⠃
             </span>
-            <div className="min-w-0">
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-base sm:text-lg font-extrabold tracking-tight text-white whitespace-nowrap">
-                  SBraille
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-sm font-bold tracking-tight text-white whitespace-nowrap">
+                SBraille
+              </span>
+              <span className="hidden sm:inline text-slate-500 text-xs" aria-hidden="true">—</span>
+              <span className="hidden sm:inline text-xs font-medium text-slate-200 truncate max-w-[320px]">
+                {hasActiveDocument && activeWindow === 'workspace' && documentTitle
+                  ? documentTitle
+                  : WINDOW_LABELS[activeWindow]}
+              </span>
+              {!isOnline && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300 shrink-0">
+                  <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Offline</span>
                 </span>
-                <span className="text-xs font-bold text-amber-300">v1.0</span>
-                {!isOnline && (
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-300">
-                    <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Offline</span>
-                  </span>
-                )}
-              </div>
-              <div className="text-xs font-semibold text-slate-300 truncate">
-                {WINDOW_LABELS[activeWindow]}
-              </div>
+              )}
             </div>
           </button>
         </div>
 
-        {/* Right: Unified Low Vision Menu, Table, Speech, Welcome & Direct Contact Buttons (WhatsApp + Email) */}
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
-          {/* UNIFIED LOW-VISION OPTIONS MENU (Colors, Text Size, Braille Size & Bold Borders in One Place) */}
+        {/* Right: Clean Desktop Utility Controls (Low Vision, Active Table, Speech Mode) */}
+        <div className="flex items-center gap-1.5 shrink-0 justify-end">
+          {/* Unified Low-Vision Options Menu */}
           <div ref={lowVisionContainerRef} className="relative">
             <button
               ref={lowVisionTriggerRef}
@@ -218,18 +217,18 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => setLowVisionOpen(prev => !prev)}
               aria-expanded={lowVisionOpen}
               aria-haspopup="dialog"
-              className={`flex items-center gap-2 px-3 py-2 rounded-xl border-2 text-sm font-extrabold transition min-h-[48px] justify-center whitespace-nowrap ${
+              className={`flex items-center gap-1.5 px-2.5 h-8 rounded-md border text-xs font-semibold transition justify-center whitespace-nowrap cursor-pointer ${
                 lowVisionOpen
-                  ? 'bg-amber-400 text-slate-950 border-amber-200'
-                  : 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400 text-amber-200'
+                  ? 'bg-amber-400 text-slate-950 border-amber-300'
+                  : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-100'
               }`}
-              aria-label={`Low Vision Options menu. Current theme: ${themeMeta.label}, text size ${scaleMeta.shortLabel}. Tap to adjust colors, text size, Braille size, and bold borders.`}
-              title="Unified Low-Vision Options (Colors, Text Size, Braille Size, Bold Borders)"
+              aria-label={`Low Vision Options. Theme: ${themeMeta.label}, text size ${scaleMeta.shortLabel}.`}
+              title="Low-Vision Display Options (Colors, Text Size, Borders)"
             >
-              <Eye className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Low Vision</span>
+              <Eye className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Display &amp; Contrast</span>
               <ChevronDown
-                className={`w-4 h-4 shrink-0 transition-transform ${lowVisionOpen ? 'rotate-180' : ''}`}
+                className={`w-3.5 h-3.5 shrink-0 transition-transform ${lowVisionOpen ? 'rotate-180' : ''}`}
                 aria-hidden="true"
               />
             </button>
@@ -379,66 +378,41 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => onNavigateWindow('tables')}
-            className={`hidden md:flex items-center gap-1.5 px-3 py-2 rounded-xl border-2 text-sm font-bold transition min-h-[48px] whitespace-nowrap ${
+            className={`hidden md:flex items-center gap-1.5 px-2.5 h-8 rounded-md border text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
               activeWindow === 'tables'
-                ? 'bg-amber-400 text-slate-950 border-amber-200'
-                : 'bg-slate-950 hover:bg-slate-800 text-white border-slate-600'
+                ? 'bg-amber-400 text-slate-950 border-amber-300'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-100 border-slate-600'
             }`}
-            aria-label={`Active Language & Braille Table: ${currentTable.name} (330+ Languages & 372 Braille Tables). Tap to change table (Alt + T).`}
-            title={`Active Braille Table: ${currentTable.name} · 330+ Languages & 372 Tables (Alt + T)`}
+            aria-label={`Braille Table: ${currentTable.name}. Press F7 to switch.`}
+            title={`Active Braille Table: ${currentTable.name} (F7)`}
           >
-            <Layers className="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true" />
-            <span className="max-w-[130px] truncate">{currentTable.language}</span>
+            <Layers className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+            <span className="max-w-[140px] truncate">{currentTable.language}</span>
           </button>
 
-          {/* Speech Output Mode Switch (Default: App Speech Off for Screen Readers) */}
+          {/* Speech Output Mode Switch (Default: Speech Off for Screen Readers) */}
           <button
             type="button"
             onClick={onCycleSpeechMode}
-            className={`px-3 py-2 rounded-xl border-2 text-sm font-bold transition min-h-[48px] min-w-[48px] flex items-center justify-center gap-1.5 whitespace-nowrap ${
+            className={`px-2.5 h-8 rounded-md border text-xs font-semibold transition flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
               speechMode === 'silent'
-                ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                ? 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-emerald-300'
                 : speechMode === 'self-voicing'
                 ? 'bg-amber-500/20 border-amber-400 text-amber-200'
                 : 'bg-sky-500/20 border-sky-400 text-sky-200'
             }`}
             aria-label={speechMeta.aria}
-            title={`${speechMeta.short} (Alt + V)`}
+            title={`${speechMeta.short} (Alt + Shift + V)`}
           >
             {speechMode === 'silent' ? (
-              <VolumeX className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <VolumeX className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             ) : speechMode === 'self-voicing' ? (
-              <Volume2 className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             ) : (
-              <ShieldCheck className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             )}
-            <span className="hidden xl:inline">{speechMeta.short}</span>
+            <span className="hidden lg:inline">{speechMeta.short}</span>
           </button>
-
-          {/* Direct Header Contact Buttons: WhatsApp & Email (Restored & Accessible on Every Page) */}
-          <a
-            href="https://wa.me/923005155202"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border-2 border-emerald-400 text-emerald-200 text-sm font-bold transition min-h-[48px] min-w-[48px] whitespace-nowrap"
-            aria-label="Contact Shahid Sohail Zafar on WhatsApp at +923005155202"
-            title="WhatsApp Support: +923005155202"
-          >
-            <MessageCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span className="hidden lg:inline">WhatsApp</span>
-          </a>
-
-          <a
-            href="mailto:rjssz@live.com"
-            className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border-2 border-sky-400 text-sky-200 text-sm font-bold transition min-h-[48px] min-w-[48px] whitespace-nowrap"
-            aria-label="Email Shahid Sohail Zafar at rjssz@live.com"
-            title="Email Support: rjssz@live.com"
-          >
-            <Mail className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span className="hidden lg:inline">Email</span>
-          </a>
-
-          <PWAInstallButton />
         </div>
       </div>
     </header>

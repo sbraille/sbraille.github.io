@@ -139,12 +139,12 @@ export const RefreshableBrailleHardwareStrip: React.FC<RefreshableBrailleHardwar
   // Cursor routing buttons are OFF by default (effectiveConfig.routingKeysEnabled defaults to false)
   const showRoutingKeys = Boolean(effectiveConfig.routingKeysEnabled && model.routingKeys && !compact);
 
-  // By default show Braille dots ONLY (never print letters) — user may optionally toggle print reference on
+  // Show readable print reference by default so general and low-vision users can read effortlessly (toggleable to Dots Only)
   const [showPrintReference, setShowPrintReference] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
-      return localStorage.getItem('sbraille_display_show_print') === 'true';
+      return localStorage.getItem('sbraille_display_show_print') !== 'false';
     }
-    return false;
+    return true;
   });
 
   const handleToggleShowPrint = () => {

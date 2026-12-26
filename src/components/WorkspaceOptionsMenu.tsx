@@ -99,11 +99,27 @@ interface WorkspaceOptionsMenuProps {
   // Editing
   onPaste: () => void;
   onCopy: () => void;
+  onCut?: () => void;
+  onCopySelection?: () => void;
   onSelectAll: () => void;
   canUndo: boolean;
   onUndo: () => void;
+  canRedo?: boolean;
+  onRedo?: () => void;
   onOpenFind: () => void;
+  onOpenGoTo?: () => void;
   onClearDocument: () => void;
+  editorWordWrap?: boolean;
+  onToggleEditorWordWrap?: () => void;
+  editorExpanded?: boolean;
+  onToggleEditorExpanded?: () => void;
+  editorFontStep?: number;
+  onAdjustEditorFontSize?: (delta: number) => void;
+  onResetEditorFontSize?: () => void;
+  onOpenHeaderFooterSettings?: () => void;
+  onRenameDocument?: () => void;
+  onRefreshTranslate?: () => void;
+  onOpenCommandPalette?: () => void;
   // Speech & Low-Vision Theme
   isReadingAloud: boolean;
   onToggleReadAloud: () => void;
@@ -163,11 +179,27 @@ export const WorkspaceOptionsMenu: React.FC<WorkspaceOptionsMenuProps> = ({
   onLoadSample,
   onPaste,
   onCopy,
+  onCut,
+  onCopySelection,
   onSelectAll,
   canUndo,
   onUndo,
+  canRedo = false,
+  onRedo,
   onOpenFind,
+  onOpenGoTo,
   onClearDocument,
+  editorWordWrap = true,
+  onToggleEditorWordWrap,
+  editorExpanded = false,
+  onToggleEditorExpanded,
+  editorFontStep = 0,
+  onAdjustEditorFontSize,
+  onResetEditorFontSize,
+  onOpenHeaderFooterSettings,
+  onRenameDocument,
+  onRefreshTranslate,
+  onOpenCommandPalette,
   isReadingAloud,
   onToggleReadAloud,
   speechRate,
@@ -234,6 +266,7 @@ export const WorkspaceOptionsMenu: React.FC<WorkspaceOptionsMenuProps> = ({
   };
 
   const viewFormats: Array<{ id: DisplayMode; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+    { id: 'print', label: 'Print Display', icon: FileText },
     { id: 'book-pages', label: 'Book Pages', icon: BookMarked },
     { id: 'dots', label: 'Braille Dots', icon: Eye },
     { id: 'ascii', label: 'ASCII BRF', icon: FileCode },
@@ -252,31 +285,31 @@ export const WorkspaceOptionsMenu: React.FC<WorkspaceOptionsMenuProps> = ({
     >
       <div
         ref={drawerPanelRef}
-        className="w-full max-w-lg bg-slate-900 border-l-2 border-amber-400/80 h-full flex flex-col shadow-2xl text-white overflow-hidden"
+        className="w-full max-w-lg bg-slate-900 border-l border-slate-500 h-full flex flex-col shadow-2xl text-white overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 bg-slate-950 border-b-2 border-slate-700 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-4 py-3 bg-slate-950 border-b border-slate-700 flex items-center justify-between gap-3 shrink-0">
           <div>
-            <h2 className="text-lg sm:text-xl font-bold text-white">Document Options</h2>
-            <p className="text-sm text-slate-300 mt-0.5">
-              All file, display, typing, and low-vision controls in one place
+            <h2 className="text-base sm:text-lg font-bold text-white">Editor &amp; Document Options</h2>
+            <p className="text-xs text-slate-300 mt-0.5">
+              Unified panel for editing, formatting, display, tools, and accessibility (F8)
             </p>
           </div>
           <button
             ref={closeBtnRef}
             type="button"
             onClick={onClose}
-            className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border-2 border-slate-600 text-white font-bold text-sm flex items-center gap-1.5 min-h-[48px] shrink-0"
-            aria-label="Close Document Options Menu"
+            className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-semibold text-xs flex items-center gap-1.5 min-h-[38px] shrink-0 cursor-pointer"
+            aria-label="Close Editor and Document Options (Escape)"
           >
-            <X className="w-5 h-5" aria-hidden="true" />
+            <X className="w-4 h-4" aria-hidden="true" />
             <span>Close</span>
           </button>
         </div>
 
         {/* Organized Categorized Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 space-y-5">
           {/* SECTION 1: FILE & DOCUMENT */}
           <section className="space-y-3" aria-labelledby="ws-menu-file">
             <h3 id="ws-menu-file" className="text-sm font-bold text-amber-300 border-b border-slate-700 pb-1.5">
@@ -643,59 +676,208 @@ export const WorkspaceOptionsMenu: React.FC<WorkspaceOptionsMenuProps> = ({
               </div>
             )}
 
-            {/* Quick Editing Actions */}
+            {/* Quick Editing, Formatting & Navigation Actions (Unified in One Place) */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => runAndClose(onPaste)}
-                className="px-3 py-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-600 text-white font-semibold text-sm flex items-center gap-2 min-h-[48px]"
-              >
-                <ClipboardPaste className="w-5 h-5 text-sky-400 shrink-0" aria-hidden="true" />
-                <span>Paste</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => runAndClose(onCopy)}
-                className="px-3 py-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-600 text-white font-semibold text-sm flex items-center gap-2 min-h-[48px]"
-              >
-                <Copy className="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true" />
-                <span>Copy</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => runAndClose(onSelectAll)}
-                className="px-3 py-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-600 text-white font-semibold text-sm flex items-center gap-2 min-h-[48px]"
-              >
-                <CheckSquare className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />
-                <span>Select All</span>
-              </button>
               <button
                 type="button"
                 onClick={() => runAndClose(onUndo)}
                 disabled={!canUndo}
-                className="px-3 py-3 rounded-xl bg-slate-950 hover:bg-slate-800 disabled:opacity-40 border border-slate-600 text-white font-semibold text-sm flex items-center gap-2 min-h-[48px]"
+                className="px-3 py-2.5 rounded-md bg-slate-950 hover:bg-slate-800 disabled:opacity-40 border border-slate-600 text-white font-semibold text-xs flex items-center justify-between gap-2 min-h-[42px] cursor-pointer"
               >
-                <Undo2 className="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true" />
-                <span>Undo</span>
+                <span className="flex items-center gap-1.5"><Undo2 className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />Undo</span>
+                <span className="text-[10px] font-mono text-slate-400">Ctrl+Z</span>
+              </button>
+              {onRedo && (
+                <button
+                  type="button"
+                  onClick={() => runAndClose(onRedo)}
+                  disabled={!canRedo}
+                  className="px-3 py-2.5 rounded-md bg-slate-950 hover:bg-slate-800 disabled:opacity-40 border border-slate-600 text-white font-semibold text-xs flex items-center justify-between gap-2 min-h-[42px] cursor-pointer"
+                >
+                  <span className="flex items-center gap-1.5"><RefreshCw className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />Redo</span>
+                  <span className="text-[10px] font-mono text-slate-400">Ctrl+Y</span>
+                </button>
+              )}
+              {onCut && (
+                <button
+                  type="button"
+                  onClick={() => runAndClose(onCut)}
+                  className="px-3 py-2.5 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-600 text-white font-semibold text-xs flex items-center justify-between gap-2 min-h-[42px] cursor-pointer"
+                >
+                  <span>Cut</span>
+                  <span className="text-[10px] font-mono text-slate-400">Ctrl+X</span>
+                </button>
+              )}
+              {onCopySelection && (
+                <button
+                  type="button"
+                  onClick={() => runAndClose(onCopySelection)}
+                  className="px-3 py-2.5 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-600 text-white font-semibold text-xs flex items-center justify-between gap-2 min-h-[42px] cursor-pointer"
+                >
+                  <span className="flex items-center gap-1.5"><Copy className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />Copy</span>
+                  <span className="text-[10px] font-mono text-slate-400">Ctrl+C</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => runAndClose(onCopy)}
+                className="px-3 py-2.5 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-600 text-white font-semibold text-xs flex items-center justify-between gap-2 min-h-[42px] cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5"><Copy className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />Copy Braille</span>
+                <span className="text-[10px] font-mono text-slate-400">Ctrl+Shift+C</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => runAndClose(onPaste)}
+                className="px-3 py-2.5 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-600 text-white font-semibold text-xs flex items-center justify-between gap-2 min-h-[42px] cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5"><ClipboardPaste className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />Paste</span>
+                <span className="text-[10px] font-mono text-slate-400">Ctrl+V</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => runAndClose(onSelectAll)}
+                className="px-3 py-2.5 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-600 text-white font-semibold text-xs flex items-center justify-between gap-2 min-h-[42px] cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5"><CheckSquare className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />Select All</span>
+                <span className="text-[10px] font-mono text-slate-400">Ctrl+A</span>
               </button>
               <button
                 type="button"
                 onClick={() => runAndClose(onOpenFind)}
-                className="px-3 py-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-600 text-white font-semibold text-sm flex items-center gap-2 min-h-[48px]"
-                aria-label="Open Find and Replace bar for Text and Braille"
+                className="px-3 py-2.5 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-600 text-white font-semibold text-xs flex items-center justify-between gap-2 min-h-[42px] cursor-pointer"
+                aria-label="Open Find and Replace bar for Text and Braille (Ctrl + F)"
               >
-                <Search className="w-5 h-5 text-sky-400 shrink-0" aria-hidden="true" />
-                <span>Find &amp; Replace</span>
+                <span className="flex items-center gap-1.5"><Search className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />Find / Replace</span>
+                <span className="text-[10px] font-mono text-slate-400">Ctrl+F</span>
               </button>
+              {onOpenGoTo && (
+                <button
+                  type="button"
+                  onClick={() => runAndClose(onOpenGoTo)}
+                  className="px-3 py-2.5 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-600 text-white font-semibold text-xs flex items-center justify-between gap-2 min-h-[42px] cursor-pointer"
+                >
+                  <span>Go to Line / Page</span>
+                  <span className="text-[10px] font-mono text-slate-400">Ctrl+G</span>
+                </button>
+              )}
+              {onRefreshTranslate && (
+                <button
+                  type="button"
+                  onClick={() => runAndClose(onRefreshTranslate)}
+                  className="px-3 py-2.5 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-600 text-white font-semibold text-xs flex items-center justify-between gap-2 min-h-[42px] cursor-pointer"
+                >
+                  <span>Refresh Braille</span>
+                  <span className="text-[10px] font-mono text-slate-400">F5</span>
+                </button>
+              )}
+              {onOpenHeaderFooterSettings && (
+                <button
+                  type="button"
+                  onClick={() => runAndClose(onOpenHeaderFooterSettings)}
+                  className="px-3 py-2.5 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-600 text-white font-semibold text-xs flex items-center justify-between gap-2 min-h-[42px] cursor-pointer"
+                >
+                  <span>Header / Footer</span>
+                  <span className="text-[10px] font-mono text-slate-400">Alt+Shift+F</span>
+                </button>
+              )}
+              {onRenameDocument && (
+                <button
+                  type="button"
+                  onClick={() => runAndClose(onRenameDocument)}
+                  className="px-3 py-2.5 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-600 text-white font-semibold text-xs flex items-center justify-between gap-2 min-h-[42px] cursor-pointer"
+                >
+                  <span>Rename Doc</span>
+                  <span className="text-[10px] font-mono text-slate-400">F2</span>
+                </button>
+              )}
+              {onOpenCommandPalette && (
+                <button
+                  type="button"
+                  onClick={() => runAndClose(onOpenCommandPalette)}
+                  className="px-3 py-2.5 rounded-md bg-slate-950 hover:bg-slate-800 border border-amber-400/60 text-amber-200 font-semibold text-xs flex items-center justify-between gap-2 min-h-[42px] cursor-pointer"
+                >
+                  <span>All Commands</span>
+                  <span className="text-[10px] font-mono text-amber-300/80">Ctrl+K</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => runAndClose(onClearDocument)}
-                className="px-3 py-3 rounded-xl bg-slate-950 hover:bg-rose-950/60 border border-rose-400/60 text-rose-200 font-semibold text-sm flex items-center gap-2 min-h-[48px]"
+                className="px-3 py-2.5 rounded-md bg-slate-950 hover:bg-rose-950/60 border border-rose-400/60 text-rose-200 font-semibold text-xs flex items-center justify-between gap-2 min-h-[42px] cursor-pointer"
               >
-                <Trash2 className="w-5 h-5 text-rose-300 shrink-0" aria-hidden="true" />
-                <span>Clear</span>
+                <span className="flex items-center gap-1.5"><Trash2 className="w-4 h-4 text-rose-300 shrink-0" aria-hidden="true" />Clear Doc</span>
+                <span className="text-[10px] font-mono text-rose-300/80">Ctrl+Shift+Del</span>
               </button>
             </div>
+
+            {/* Editor Layout & Font Size Controls */}
+            {(onToggleEditorWordWrap || onToggleEditorExpanded || onAdjustEditorFontSize) && (
+              <div className="pt-2 border-t border-slate-800 space-y-2">
+                <div className="text-xs font-semibold text-slate-300">Editor Layout &amp; Text Size:</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {onToggleEditorWordWrap && (
+                    <button
+                      type="button"
+                      onClick={onToggleEditorWordWrap}
+                      aria-pressed={editorWordWrap}
+                      className={`px-3 py-2 rounded-md border text-xs font-semibold flex items-center justify-between min-h-[40px] cursor-pointer ${
+                        editorWordWrap
+                          ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                          : 'bg-slate-950 border-slate-600 text-slate-200'
+                      }`}
+                    >
+                      <span>Word Wrap: {editorWordWrap ? 'On' : 'Off'}</span>
+                      <span className="text-[10px] font-mono opacity-80">Ctrl+Shift+W</span>
+                    </button>
+                  )}
+                  {onToggleEditorExpanded && (
+                    <button
+                      type="button"
+                      onClick={onToggleEditorExpanded}
+                      aria-pressed={editorExpanded}
+                      className={`px-3 py-2 rounded-md border text-xs font-semibold flex items-center justify-between min-h-[40px] cursor-pointer ${
+                        editorExpanded
+                          ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                          : 'bg-slate-950 border-slate-600 text-slate-200'
+                      }`}
+                    >
+                      <span>Height: {editorExpanded ? 'Expanded' : 'Normal'}</span>
+                      <span className="text-[10px] font-mono opacity-80">Ctrl+Shift+E</span>
+                    </button>
+                  )}
+                </div>
+                {onAdjustEditorFontSize && (
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onAdjustEditorFontSize(-2)}
+                      disabled={editorFontStep <= -1}
+                      className="px-3 py-2 rounded-md bg-slate-950 hover:bg-slate-800 disabled:opacity-40 border border-slate-600 text-white text-xs font-semibold min-h-[38px] cursor-pointer"
+                    >
+                      Smaller (Ctrl+[)
+                    </button>
+                    {onResetEditorFontSize && (
+                      <button
+                        type="button"
+                        onClick={onResetEditorFontSize}
+                        className="px-3 py-2 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-600 text-slate-200 text-xs font-semibold min-h-[38px] cursor-pointer"
+                      >
+                        Reset (Ctrl+\)
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onAdjustEditorFontSize(2)}
+                      disabled={editorFontStep >= 3}
+                      className="px-3 py-2 rounded-md bg-slate-950 hover:bg-slate-800 disabled:opacity-40 border border-slate-600 text-amber-200 text-xs font-semibold min-h-[38px] cursor-pointer"
+                    >
+                      Larger (Ctrl+])
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </section>
 
           {/* SECTION 5: SPEECH & LOW-VISION ACCESSIBILITY */}

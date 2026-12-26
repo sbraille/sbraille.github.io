@@ -24,10 +24,10 @@ export const PAGE_PRESETS: Record<
     name: 'Embosser Sheet (11.5" × 12") — Default',
     lines: 28,
     chars: 34,
-    leftMargin: 7,
-    topMargin: 1,
+    leftMargin: 6,
+    topMargin: 0,
     pageNumberLocation: 'top-right',
-    description: '28 usable lines, 34 chars/line (excludes left 7-cell binding & top 1-line margins; 41 total cols × 29 rows).'
+    description: '27 content lines + 1 top header/page# line = 28 total (28 content if header & page# off). 34 content cells + 6-cell left margin outside (40 embossed cols).'
   },
   '11.5x11': {
     name: 'US Continuous FanFold (11.5" × 11")',
@@ -97,9 +97,9 @@ export const PAGE_PRESETS: Record<
     name: 'Custom Dimensions',
     lines: 28,
     chars: 34,
-    leftMargin: 7,
-    topMargin: 1,
-    description: 'Specify custom usable lines/page, chars/line, and separate binding/top margins.'
+    leftMargin: 6,
+    topMargin: 0,
+    description: 'Custom lines/page (1 line reserved for header/page# when enabled), content chars/line, and left margin added outside.'
   }
 };
 
@@ -108,9 +108,9 @@ export const DEFAULT_PAGE_SETTINGS: PageLayoutSettings = {
   linesPerPage: 28,
   charsPerLine: 34,
   margins: {
-    top: 1,
+    top: 0,
     bottom: 0,
-    left: 7,
+    left: 6,
     right: 0
   },
   header: {
@@ -522,9 +522,15 @@ export function formatBrailleBook(
         }
       }
 
-      // Build Unicode and Back-Translated Print representations
+      // Build Unicode (preserves left margin for emboss/export) and Print (strips left margin for easy on-screen reading)
       const unicodeLines = pageLines.map(l => asciiToUnicode(l));
-      const printLines = pageLines.map(l => (backTranslateLine ? backTranslateLine(l) : l));
+      const printLines = pageLines.map(l => {
+        const contentOnly =
+          leftMarginSpaces.length > 0 && l.startsWith(leftMarginSpaces)
+            ? l.slice(leftMarginSpaces.length)
+            : l;
+        return backTranslateLine ? backTranslateLine(contentOnly) : contentOnly;
+      });
 
       pages.push({
         pageNumber: currentNumber,

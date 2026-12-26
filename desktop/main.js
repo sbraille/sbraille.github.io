@@ -569,7 +569,8 @@ function createWindow(startUrl) {
     if (app.isPackaged) {
       const keyUpper = (input.key || '').toUpperCase();
       // Keep F12 available inside SBraille for Save As / Export (Microsoft Word standard).
-      if ((input.control || input.meta) && input.shift && (keyUpper === 'I' || keyUpper === 'J' || keyUpper === 'C')) {
+      // DevTools is already disabled in packaged builds, so keep Ctrl+Shift+C free for Copy Full Braille Output.
+      if ((input.control || input.meta) && input.shift && (keyUpper === 'I' || keyUpper === 'J')) {
         event.preventDefault();
         return;
       }

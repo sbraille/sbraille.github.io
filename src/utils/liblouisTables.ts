@@ -928,7 +928,7 @@ export const LIBLOUIS_TABLES: LiblouisTableMeta[] = [
     language: 'Urdu (Pakistan) · English · Arabic',
     grade: 'Uncontracted (Grade 1)',
     category: 'middle-east',
-    description: 'Multilingual Grade 1 table: Urdu Pakistan Grade 1 (uncontracted) + English UEB Grade 1 (uncontracted) + Arabic Grade 1 uncontracted inside inverted commas via ==Arabic==.'
+    description: 'Multilingual Grade 1 table: Urdu Pakistan Grade 1 (uncontracted) + English UEB Grade 1 (wrapped in Dots 6 2-3-5-6 ... 2-3-5-6 3) + Arabic Grade 1 uncontracted via ==Arabic==.'
   },
   {
     id: 'ur-pk-g2',
@@ -936,7 +936,7 @@ export const LIBLOUIS_TABLES: LiblouisTableMeta[] = [
     language: 'Urdu (Pakistan) · English · Arabic',
     grade: 'Contracted (Grade 2)',
     category: 'middle-east',
-    description: 'Default multilingual book table: Urdu Pakistan Grade 2 (contracted) + English UEB Grade 2 (contracted) + Arabic Grade 1 uncontracted inside inverted commas via ==Arabic==.'
+    description: 'Default multilingual book table: Urdu Pakistan Grade 2 (contracted) + English UEB Grade 2 (wrapped in Dots 6 2-3-5-6 ... 2-3-5-6 3) + Arabic Grade 1 uncontracted via ==Arabic==.'
   },
   {
     id: 'ug-g1',
@@ -5213,9 +5213,55 @@ function translateUrduAndEnglishLine(line: string, grade: 1 | 2): string {
       const urduGap = line.slice(lastIndex, m.index);
       out += grade === 2 ? translateUrduPakistanLineGrade2(urduGap) : translateUrduSegmentGrade1(urduGap);
     }
-    const engRun = m[0];
-    out += grade === 2 ? translateEnglishUebGrade2(engRun) : translateEnglishUebGrade1(engRun);
-    lastIndex = m.index + engRun.length;
+
+    // Keep unmatched outer brackets/parentheses on the Urdu side so e.g. "(English)"
+    // becomes Urdu bracket + English indicator + English + English end indicator + Urdu bracket.
+    let rawRun = m[0];
+    let outerLead = '';
+    let outerTrail = '';
+    while (rawRun.length > 0 && /^[\(\[\{]/.test(rawRun)) {
+      const opener = rawRun[0];
+      const closer = opener === '(' ? ')' : opener === '[' ? ']' : '}';
+      const openCount = (rawRun.match(new RegExp('\\' + opener, 'g')) || []).length;
+      const closeCount = (rawRun.match(new RegExp('\\' + closer, 'g')) || []).length;
+      if (openCount === closeCount && rawRun.endsWith(closer)) {
+        outerLead += opener;
+        outerTrail = closer + outerTrail;
+        rawRun = rawRun.slice(1, -1);
+      } else if (openCount > closeCount) {
+        outerLead += opener;
+        rawRun = rawRun.slice(1);
+      } else {
+        break;
+      }
+    }
+    while (rawRun.length > 0 && /[\)\]\}]$/.test(rawRun)) {
+      const closer = rawRun[rawRun.length - 1];
+      const opener = closer === ')' ? '(' : closer === ']' ? '[' : '{';
+      const openCount = (rawRun.match(new RegExp('\\' + opener, 'g')) || []).length;
+      const closeCount = (rawRun.match(new RegExp('\\' + closer, 'g')) || []).length;
+      if (closeCount > openCount) {
+        outerTrail = closer + outerTrail;
+        rawRun = rawRun.slice(0, -1);
+      } else {
+        break;
+      }
+    }
+
+    if (outerLead) {
+      out += grade === 2 ? translateUrduPakistanLineGrade2(outerLead) : translateUrduSegmentGrade1(outerLead);
+    }
+
+    const engBraille = grade === 2 ? translateEnglishUebGrade2(rawRun) : translateEnglishUebGrade1(rawRun);
+    // In Pakistan Urdu Grade 1 & Grade 2, English passages start with Dots 6, 2-3-5-6 (,7)
+    // and end with Dots 2-3-5-6, 3 (7').
+    out += ',7' + engBraille + '7\'';
+
+    if (outerTrail) {
+      out += grade === 2 ? translateUrduPakistanLineGrade2(outerTrail) : translateUrduSegmentGrade1(outerTrail);
+    }
+
+    lastIndex = m.index + m[0].length;
   }
 
   if (lastIndex < line.length) {
@@ -6522,9 +6568,315 @@ export function applyDirectBrailleOverrides(
 }
 
 /**
- * Back-translates Urdu Braille (Grade 1 or Grade 2) cleanly into Urdu script
+ * Shared paired-bracket state across mixed Urdu / Arabic / English segments in a document
+ * so Dots 2-3-5-6 ('7') always pairs cleanly into '(' and ')'.
  */
-function backTranslateUrdu(ascii: string, isGrade2: boolean): string {
+interface UrduBracketState {
+  openParen: boolean;
+}
+
+/**
+ * Back-translates English UEB Braille (Grade 1 or Grade 2) cleanly into English print text
+ * without leaving the Urdu-table English indicator markers (,7 / 7').
+ */
+function backTranslateEnglishUeb(ascii: string, isGrade2: boolean): string {
+  const REVERSE_WHOLE: Record<string, string> = {};
+  if (isGrade2) {
+    Object.entries(UEB_WHOLE_WORD_CONTRACTIONS).forEach(([w, b]) => {
+      if (!REVERSE_WHOLE[b]) REVERSE_WHOLE[b] = w;
+    });
+  }
+
+  const REVERSE_PART_ENGLISH: Record<string, string> = {
+    '+': 'ing', '&': 'and', '=': 'for', '(': 'of', '!': 'the', ')': 'with',
+    '*': 'ch', '%': 'sh', '?': 'th', ':': 'wh', '$': 'ed', ']': 'er',
+    '\\': 'ou', '[': 'ow', '/': 'st', '>': 'ar', '<': 'gh', '5': 'en', '9': 'in'
+  };
+
+  let openDoubleQuote = false;
+  let openParen = false;
+
+  const decodeChunk = (raw: string): string => {
+    const lower = raw.toLowerCase();
+    let capMode: 'none' | 'first' | 'all' = 'none';
+    let body = lower;
+    let lead = '';
+    let trail = '';
+
+    // Peel UEB outer punctuation sequences before checking whole-word contractions
+    while (body.length > 1) {
+      if (body.startsWith('"<')) { lead += '('; body = body.slice(2); continue; }
+      if (body.startsWith('.<')) { lead += '['; body = body.slice(2); continue; }
+      if (body.startsWith('8')) { lead += '"'; openDoubleQuote = true; body = body.slice(1); continue; }
+      if (body.startsWith('\'')) { lead += '\''; body = body.slice(1); continue; }
+      break;
+    }
+    while (body.length > 1) {
+      if (body.endsWith('">')) { trail = ')' + trail; body = body.slice(0, -2); continue; }
+      if (body.endsWith('.>')) { trail = ']' + trail; body = body.slice(0, -2); continue; }
+      if (body.endsWith('0') && (!isGrade2 || !REVERSE_WHOLE[body])) {
+        trail = '"' + trail; openDoubleQuote = false; body = body.slice(0, -1); continue;
+      }
+      if (body.endsWith('1') && !isGrade2) { trail = ',' + trail; body = body.slice(0, -1); continue; }
+      if (body.endsWith('2') && (!isGrade2 || body.length > 1)) { trail = ';' + trail; body = body.slice(0, -1); continue; }
+      if (body.endsWith('3')) { trail = ':' + trail; body = body.slice(0, -1); continue; }
+      if (body.endsWith('4')) { trail = '.' + trail; body = body.slice(0, -1); continue; }
+      if (body.endsWith('6')) { trail = '!' + trail; body = body.slice(0, -1); continue; }
+      if (body.endsWith('8') && (!isGrade2 || body.length > 1)) { trail = '?' + trail; body = body.slice(0, -1); continue; }
+      if (body.endsWith('\'')) { trail = '\'' + trail; body = body.slice(0, -1); continue; }
+      break;
+    }
+
+    if (body.startsWith(',,')) {
+      capMode = 'all';
+      body = body.slice(2);
+    } else if (body.startsWith(',') && body.length > 1 && body[1] !== '-') {
+      capMode = 'first';
+      body = body.slice(1);
+    }
+
+    if (isGrade2 && REVERSE_WHOLE[body]) {
+      const w = REVERSE_WHOLE[body];
+      const cased = capMode === 'all' ? w.toUpperCase() : capMode === 'first' ? w[0].toUpperCase() + w.slice(1) : w;
+      return lead + cased + trail;
+    }
+
+    let out = '';
+    let i = 0;
+    let inNum = false;
+    while (i < body.length) {
+      const ch = body[i];
+      const next = body[i + 1];
+
+      if (ch === '#') {
+        inNum = true;
+        i++;
+        while (i < body.length && /[a-j]/.test(body[i])) {
+          const code = body[i].charCodeAt(0) - 97;
+          out += code === 9 ? '0' : String(code + 1);
+          i++;
+        }
+        continue;
+      }
+
+      if (ch === ';' && inNum && next && /[a-j]/.test(next)) {
+        out += next;
+        inNum = false;
+        i += 2;
+        continue;
+      }
+      inNum = false;
+
+      if (ch === '"' && next === '<') { out += '('; i += 2; continue; }
+      if (ch === '"' && next === '>') { out += ')'; i += 2; continue; }
+      if (ch === '.' && next === '<') { out += '['; i += 2; continue; }
+      if (ch === '.' && next === '>') { out += ']'; i += 2; continue; }
+      if (ch === ',' && next === '-') { out += '—'; i += 2; continue; }
+      if (ch === '_' && next === '/') { out += '/'; i += 2; continue; }
+      if (ch === '_' && next === '*') { out += '\\'; i += 2; continue; }
+      if (ch === '@' && next === 'a') { out += '@'; i += 2; continue; }
+      if (ch === '@' && next === '&') { out += '&'; i += 2; continue; }
+      if (ch === '@' && next === 's') { out += '$'; i += 2; continue; }
+      if (ch === '"' && next === '9') { out += '*'; i += 2; continue; }
+      if (ch === '"' && next === '6') { out += '+'; i += 2; continue; }
+      if (ch === '"' && next === '7') { out += '='; i += 2; continue; }
+      if (ch === '.' && next === '0') { out += '%'; i += 2; continue; }
+
+      if (ch === '1') { out += ','; i++; continue; }
+      if (ch === '2') { out += ';'; i++; continue; }
+      if (ch === '3') { out += ':'; i++; continue; }
+      if (ch === '4') { out += '.'; i++; continue; }
+      if (ch === '6') { out += '!'; i++; continue; }
+      if (ch === '7' && !isGrade2) {
+        out += openParen ? ')' : '(';
+        openParen = !openParen;
+        i++;
+        continue;
+      }
+      if (ch === '8') {
+        out += !openDoubleQuote && i === 0 ? '"' : '?';
+        if (i === 0) openDoubleQuote = true;
+        i++;
+        continue;
+      }
+      if (ch === '0' && !isGrade2) {
+        out += '"';
+        openDoubleQuote = false;
+        i++;
+        continue;
+      }
+
+      if (isGrade2 && REVERSE_PART_ENGLISH[ch]) {
+        out += REVERSE_PART_ENGLISH[ch];
+      } else {
+        out += ch;
+      }
+      i++;
+    }
+
+    const cased =
+      capMode === 'all'
+        ? out.toUpperCase()
+        : capMode === 'first' && out.length > 0
+        ? out[0].toUpperCase() + out.slice(1)
+        : out;
+    return lead + cased + trail;
+  };
+
+  return ascii
+    .split('\n')
+    .map(line =>
+      line
+        .split(/(\s+)/)
+        .map(tok => (/^\s+$/.test(tok) ? tok : decodeChunk(tok)))
+        .join('')
+    )
+    .join('\n');
+}
+
+/**
+ * Back-translates uncontracted Arabic Grade 1 Braille (as used inside Urdu Pakistan ;8...02 blocks)
+ * cleanly into Arabic script without leaving indicator markers or == delimiters.
+ */
+function backTranslateArabicGrade1(ascii: string, bracketState: UrduBracketState): string {
+  const REVERSE_ARABIC_LETTERS: Record<string, string> = {
+    a: 'ا', '>': 'آ', '/': 'أ', '.': 'إ', '\\': 'ؤ', y: 'ئ', '\'': 'ء',
+    b: 'ب', t: 'ت', '?': 'ث', j: 'ج', ':': 'ح', x: 'خ',
+    d: 'د', '!': 'ذ', r: 'ر', z: 'ز', s: 'س', '%': 'ش',
+    '&': 'ص', '$': 'ض', ')': 'ط', '=': 'ظ', '(': 'ع', '<': 'غ',
+    f: 'ف', q: 'ق', k: 'ك', l: 'ل', m: 'م', n: 'ن',
+    h: 'ه', w: 'و', i: 'ي', o: 'ى', '*': 'ة'
+  };
+
+  const REVERSE_ARABIC_VOWELS: Record<string, string> = {
+    '1': 'َ', e: 'ِ', u: 'ُ', '2': 'ً', '5': 'ٌ', '9': 'ٍ', '3': 'ْ',
+    '@': 'ٰ', '^': 'ٖ', '+': 'ٗ'
+  };
+
+  return ascii.split('\n').map(line => {
+    const lower = line.toLowerCase();
+    let out = '';
+    let i = 0;
+
+    while (i < lower.length) {
+      const ch = lower[i];
+      const next = lower[i + 1];
+      const next2 = lower[i + 2];
+
+      if (ch === ' ' || ch === '\t' || ch === '\r') {
+        out += ch;
+        i++;
+        continue;
+      }
+
+      // Contiguous digits (# followed by a..j)
+      if (ch === '#' && next && /[a-j]/.test(next)) {
+        i++;
+        while (i < lower.length && /[a-j]/.test(lower[i])) {
+          const idx = lower[i].charCodeAt(0) - 97;
+          out += idx === 9 ? '0' : String(idx + 1);
+          i++;
+        }
+        continue;
+      }
+
+      // Brackets (Dots 2-3-5-6 -> '7')
+      if (ch === '7') {
+        out += bracketState.openParen ? ')' : '(';
+        bracketState.openParen = !bracketState.openParen;
+        i++;
+        continue;
+      }
+
+      // Shadda (',' precedes the consonant in Unified Arabic Braille Grade 1)
+      if (ch === ',' && next) {
+        if (next === 'v') {
+          out += 'لّا';
+          i += 2;
+          continue;
+        }
+        const shaddaLetter = REVERSE_ARABIC_LETTERS[next];
+        if (shaddaLetter) {
+          if (next2 === 'a' && lower[i + 3] === '2') {
+            out += shaddaLetter + 'ّا';
+            i += 4;
+            continue;
+          }
+          if (next2 && REVERSE_ARABIC_VOWELS[next2]) {
+            out += shaddaLetter + 'ّ' + REVERSE_ARABIC_VOWELS[next2];
+            i += 3;
+            continue;
+          }
+          out += shaddaLetter + 'ّ';
+          i += 2;
+          continue;
+        }
+      }
+
+      // Alif + Zabar Tanween ('a2') -> اً
+      if (ch === 'a' && next === '2') {
+        out += 'اً';
+        i += 2;
+        continue;
+      }
+
+      // Lam-Alif ('v') -> لا
+      if (ch === 'v') {
+        out += 'لا';
+        i++;
+        continue;
+      }
+
+      // Arabic punctuation
+      if (ch === '"' && next === '2') {
+        out += '؛';
+        i += 2;
+        continue;
+      }
+      if (ch === '"') {
+        out += '،';
+        i++;
+        continue;
+      }
+      if (ch === '8') {
+        out += '؟';
+        i++;
+        continue;
+      }
+      if (ch === '4') {
+        if (next === '4' && next2 === '4') {
+          out += '…';
+          i += 3;
+          continue;
+        }
+        out += '۔';
+        i++;
+        continue;
+      }
+
+      if (REVERSE_ARABIC_LETTERS[ch]) {
+        out += REVERSE_ARABIC_LETTERS[ch];
+        i++;
+        continue;
+      }
+      if (REVERSE_ARABIC_VOWELS[ch]) {
+        out += REVERSE_ARABIC_VOWELS[ch];
+        i++;
+        continue;
+      }
+
+      out += line[i];
+      i++;
+    }
+
+    return out;
+  }).join('\n');
+}
+
+/**
+ * Back-translates an Urdu-only Braille segment (Grade 1 or Grade 2) cleanly into Urdu script
+ */
+function backTranslateUrduSegment(ascii: string, isGrade2: boolean, bracketState: UrduBracketState): string {
   const REVERSE_URDU_LETTERS: Record<string, string> = {
     a: 'ا', '>': 'آ', b: 'ب', p: 'پ', t: 'ت', '[': 'ٹ', '?': 'ث',
     j: 'ج', c: 'چ', ':': 'ح', x: 'خ', d: 'د', '+': 'ڈ', '!': 'ذ',
@@ -6595,22 +6947,76 @@ function backTranslateUrdu(ascii: string, isGrade2: boolean): string {
         }
       }
 
-      // Separate trailing punctuation cell (4=۔, 8=؟, 1=،, 2=؛) when attached to a word
+      // Strip leading/trailing bracket tokens (',7' -> '[', '7,' -> ']', '.7' -> '{', '7.' -> '}', '7' -> '(' / ')')
+      // so whole-word contractions inside brackets like "(میں)" still decode cleanly!
       let core = lower;
+      let lead = '';
       let trail = '';
-      if (core.length > 1 && /[4812]/.test(core[core.length - 1])) {
-        const p = core[core.length - 1];
-        core = core.slice(0, -1);
-        trail = p === '4' ? '۔' : p === '8' ? '؟' : p === '1' ? '،' : '؛';
+      while (core.length > 0) {
+        if (core.startsWith(',7')) {
+          lead += '[';
+          core = core.slice(2);
+          continue;
+        }
+        if (core.startsWith('7,')) {
+          lead += ']';
+          core = core.slice(2);
+          continue;
+        }
+        if (core.startsWith('.7')) {
+          lead += '{';
+          core = core.slice(2);
+          continue;
+        }
+        if (core.startsWith('7.')) {
+          lead += '}';
+          core = core.slice(2);
+          continue;
+        }
+        if (core[0] === '7') {
+          lead += bracketState.openParen ? ')' : '(';
+          bracketState.openParen = !bracketState.openParen;
+          core = core.slice(1);
+          continue;
+        }
+        break;
       }
 
-      if (core === '4') return '۔' + trail;
-      if (core === '8') return (isGrade2 ? '؟' : '؟') + trail;
-      if (core === '1') return '،' + trail;
-      if (core === '2' && !isGrade2) return '؛' + trail;
+      // Separate trailing punctuation & closing brackets
+      while (core.length > 0) {
+        if (core.endsWith('7,')) {
+          trail = ']' + trail;
+          core = core.slice(0, -2);
+          continue;
+        }
+        if (core.endsWith('7.')) {
+          trail = '}' + trail;
+          core = core.slice(0, -2);
+          continue;
+        }
+        if (core.endsWith('7')) {
+          trail = (bracketState.openParen ? ')' : '(') + trail;
+          bracketState.openParen = !bracketState.openParen;
+          core = core.slice(0, -1);
+          continue;
+        }
+        if (core.length > 1 && /[4812]/.test(core[core.length - 1])) {
+          const p = core[core.length - 1];
+          core = core.slice(0, -1);
+          trail = (p === '4' ? '۔' : p === '8' ? '؟' : p === '1' ? '،' : '؛') + trail;
+          continue;
+        }
+        break;
+      }
+
+      if (!core) return lead + trail;
+      if (core === '4') return lead + '۔' + trail;
+      if (core === '8') return lead + '؟' + trail;
+      if (core === '1') return lead + '،' + trail;
+      if (core === '2' && !isGrade2) return lead + '؛' + trail;
 
       if (isGrade2 && REVERSE_URDU_G2_WORDS[core]) {
-        return REVERSE_URDU_G2_WORDS[core] + trail;
+        return lead + REVERSE_URDU_G2_WORDS[core] + trail;
       }
 
       let out = '';
@@ -6626,6 +7032,34 @@ function backTranslateUrdu(ascii: string, isGrade2: boolean): string {
             out += idx === 9 ? '0' : String(idx + 1);
             i++;
           }
+          continue;
+        }
+
+        // Inline brackets inside a token
+        if (rem.startsWith(',7')) {
+          out += '[';
+          i += 2;
+          continue;
+        }
+        if (rem.startsWith('7,')) {
+          out += ']';
+          i += 2;
+          continue;
+        }
+        if (rem.startsWith('.7')) {
+          out += '{';
+          i += 2;
+          continue;
+        }
+        if (rem.startsWith('7.')) {
+          out += '}';
+          i += 2;
+          continue;
+        }
+        if (rem[0] === '7') {
+          out += bracketState.openParen ? ')' : '(';
+          bracketState.openParen = !bracketState.openParen;
+          i++;
           continue;
         }
 
@@ -6667,9 +7101,53 @@ function backTranslateUrdu(ascii: string, isGrade2: boolean): string {
         i++;
       }
 
-      return out + trail;
+      return lead + out + trail;
     }).join('');
   }).join('\n');
+}
+
+/**
+ * Back-translates Urdu Pakistan Braille (Grade 1 or Grade 2):
+ * - Arabic Grade 1 blocks wrapped in Dots 5-6, 2-3-6 (;8) ... Dots 3-5-6, 2-3 (02) -> clean Arabic script
+ * - English blocks wrapped in Dots 6, 2-3-5-6 (,7) ... Dots 2-3-5-6, 3 (7') -> clean English UEB
+ *   (Grade 1 in ur-pk-g1, Grade 2 in ur-pk-g2)
+ * - Paired brackets (Dots 2-3-5-6 -> '7') -> '(' and ')' cleanly across segments
+ */
+function backTranslateUrdu(ascii: string, isGrade2: boolean): string {
+  const bracketState: UrduBracketState = { openParen: false };
+  if (!ascii.includes(';8') && !ascii.includes(',7')) {
+    return backTranslateUrduSegment(ascii, isGrade2, bracketState);
+  }
+
+  const embeddedBlockRegex = /;8([\s\S]*?)02|,7([\s\S]*?)7'/g;
+  let out = '';
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = embeddedBlockRegex.exec(ascii)) !== null) {
+    if (match.index > lastIndex) {
+      out += backTranslateUrduSegment(ascii.slice(lastIndex, match.index), isGrade2, bracketState);
+    }
+    if (match[1] !== undefined) {
+      out += backTranslateArabicGrade1(match[1], bracketState);
+    } else if (match[2] !== undefined) {
+      // Preserve outer Urdu square brackets when input is "[English]" -> ",7,7...7'7,"
+      let engBody = match[2];
+      const hasOuterSquareClose = ascii.slice(match.index + match[0].length).startsWith('7,');
+      if (engBody.startsWith(',7') && hasOuterSquareClose) {
+        out += '[';
+        engBody = engBody.slice(2);
+      }
+      out += backTranslateEnglishUeb(engBody, isGrade2);
+    }
+    lastIndex = match.index + match[0].length;
+  }
+
+  if (lastIndex < ascii.length) {
+    out += backTranslateUrduSegment(ascii.slice(lastIndex), isGrade2, bracketState);
+  }
+
+  return out;
 }
 
 /**

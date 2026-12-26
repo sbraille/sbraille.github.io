@@ -3,10 +3,14 @@ name: Build Native Installers (Windows, Android, macOS, Linux)
 on:
   workflow_dispatch:
     inputs:
-      release_tag:
-        description: "Release tag to publish (e.g. v1.0.0)"
+      build_number:
+        description: "Optional build number override (leave blank to auto-increment starting from 1)"
         required: false
-        default: "v1.0.0"
+        default: ""
+      release_tag:
+        description: "Optional release tag override (leave blank for v1.0.<build>)"
+        required: false
+        default: ""
       include_macos:
         description: "Also try building macOS .dmg (may time out when GitHub macOS runners are busy)"
         type: boolean
@@ -32,8 +36,56 @@ permissions:
   id-token: write
 
 jobs:
+  prepare-version:
+    name: "0/4 Prepare Version & Build Number"
+    runs-on: ubuntu-latest
+    outputs:
+      build_number: ${{ steps.ver.outputs.build_number }}
+      version_full: ${{ steps.ver.outputs.version_full }}
+      display_version: ${{ steps.ver.outputs.display_version }}
+      release_tag: ${{ steps.ver.outputs.release_tag }}
+    steps:
+      - name: "Read current build number"
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: "Compute sequential SBraille build number"
+        id: ver
+        env:
+          INPUT_BUILD_NUMBER: ${{ github.event.inputs.build_number }}
+          INPUT_RELEASE_TAG: ${{ github.event.inputs.release_tag }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const overrideBuild = (process.env.INPUT_BUILD_NUMBER || "").trim();
+            const overrideTag = (process.env.INPUT_RELEASE_TAG || "").trim();
+            let buildNum = 1;
+            if (/^\d+$/.test(overrideBuild) && Number(overrideBuild) > 0) {
+              buildNum = Number(overrideBuild);
+            } else if (fs.existsSync("docs/build-info.json")) {
+              try {
+                const info = JSON.parse(fs.readFileSync("docs/build-info.json", "utf8"));
+                const prev = Number(info.buildNumber);
+                if (Number.isFinite(prev) && prev > 0) {
+                  buildNum = info.buildNumberPublished ? prev + 1 : prev;
+                }
+              } catch {}
+            }
+            const versionFull = `1.0.${buildNum}`;
+            const displayVersion = `v1.0 Build ${buildNum}`;
+            const tag = overrideTag || `v${versionFull}`;
+            const out = process.env.GITHUB_OUTPUT;
+            fs.appendFileSync(out, `build_number=${buildNum}\n`);
+            fs.appendFileSync(out, `version_full=${versionFull}\n`);
+            fs.appendFileSync(out, `display_version=${displayVersion}\n`);
+            fs.appendFileSync(out, `release_tag=${tag}\n`);
+            console.log("Prepared", displayVersion, "→ tag", tag);
+          '
+
   build-web:
-    name: "1/4 Web Bundle (Offline App)"
+    name: "1/4 Web Bundle (${{ needs.prepare-version.outputs.display_version }})"
+    needs: prepare-version
     runs-on: ubuntu-latest
     steps:
       - name: "Step 1/4: Download latest SBraille source code"
@@ -46,14 +98,16 @@ jobs:
 
       - name: "Step 3/4: Install project packages (1-2 min)"
         run: |
-          echo "::notice title=Web Bundle::Installing npm packages for SBraille Version 1.0..."
+          echo "::notice title=Web Bundle::Installing npm packages for SBraille ${{ needs.prepare-version.outputs.display_version }}..."
           npm install --no-audit --no-fund --legacy-peer-deps --loglevel=info
           echo "Done installing packages."
 
       - name: "Step 4/4: Compile offline SBraille web bundle"
+        env:
+          VITE_SBRAILLE_BUILD_NUMBER: ${{ needs.prepare-version.outputs.build_number }}
         run: |
           START=$(date +%s)
-          echo "::notice title=Web Bundle::Building production offline bundle (dist/)..."
+          echo "::notice title=Web Bundle::Building production offline bundle for ${{ needs.prepare-version.outputs.display_version }}..."
           npm run build
           ELAPSED=$(( $(date +%s) - START ))
           SIZE=$(du -sh dist | cut -f1)
@@ -75,7 +129,7 @@ jobs:
 
   build-desktop:
     name: "2/4 Desktop Installer (${{ matrix.os-label }})"
-    needs: build-web
+    needs: [prepare-version, build-web]
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -106,10 +160,14 @@ jobs:
       - name: "Step 4/5: Install Electron builder tools (1-2 min)"
         working-directory: desktop
         shell: bash
+        env:
+          VERSION_FULL: ${{ needs.prepare-version.outputs.version_full }}
+          DISPLAY_VERSION: ${{ needs.prepare-version.outputs.display_version }}
         run: |
-          echo "::notice title=${{ matrix.os-label }} Installer::Installing Electron packaging tools..."
+          echo "::notice title=${{ matrix.os-label }} Installer::Installing Electron packaging tools for ${DISPLAY_VERSION}..."
+          npm pkg set version="${VERSION_FULL}"
           npm install --no-audit --no-fund --loglevel=info
-          echo "Electron builder tools ready for ${{ matrix.os-label }}."
+          echo "Stamped desktop version ${VERSION_FULL} (${DISPLAY_VERSION})."
 
       - name: "Ensure Windows branding icon and installer banners exist"
         if: ${{ matrix.os-label == 'Windows' }}
@@ -244,7 +302,7 @@ jobs:
 
   build-android:
     name: "3/4 Android APK"
-    needs: build-web
+    needs: [prepare-version, build-web]
     runs-on: ubuntu-latest
     steps:
       - name: "Step 1/6: Download latest SBraille source code"
@@ -267,8 +325,11 @@ jobs:
           name: sbraille-dist
           path: mobile/www
 
-      - name: "Step 5/6: Install Capacitor & sync Android project"
+      - name: "Step 5/6: Install Capacitor, sync Android, stamp build number & add Home Screen shortcut"
         working-directory: mobile
+        env:
+          BUILD_NUMBER: ${{ needs.prepare-version.outputs.build_number }}
+          VERSION_FULL: ${{ needs.prepare-version.outputs.version_full }}
         run: |
           echo "::notice title=Android APK::Installing Capacitor 6 Android packages..."
           npm init -y
@@ -277,20 +338,117 @@ jobs:
           npx cap add android
           echo "Copying SBraille offline files into Android project..."
           npx cap sync android
+          echo "Stamping Android versionCode=${BUILD_NUMBER}, versionName=${VERSION_FULL}..."
+          node -e '
+            const fs = require("fs");
+            const buildNum = process.env.BUILD_NUMBER || "1";
+            const verFull = process.env.VERSION_FULL || `1.0.${buildNum}`;
+            const gradlePath = "android/app/build.gradle";
+            let gradle = fs.readFileSync(gradlePath, "utf8");
+            gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${buildNum}`);
+            gradle = gradle.replace(/versionName\s+"[^"]+"/, `versionName "${verFull}"`);
+            fs.writeFileSync(gradlePath, gradle, "utf8");
+            console.log("Updated build.gradle:", buildNum, verFull);
+
+            // Patch MainActivity.java to offer a one-tap Home Screen shortcut once on first launch
+            const findMainActivity = (dir) => {
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = `${dir}/${entry.name}`;
+                if (entry.isDirectory()) {
+                  const found = findMainActivity(full);
+                  if (found) return found;
+                } else if (entry.name === "MainActivity.java") {
+                  return full;
+                }
+              }
+              return null;
+            };
+            const mainPath = findMainActivity("android/app/src/main/java");
+            if (mainPath) {
+              const pkgMatch = fs.readFileSync(mainPath, "utf8").match(/package\s+([^;]+);/);
+              const pkg = pkgMatch ? pkgMatch[1].trim() : "io.github.sbraille.app";
+              const patched = `package ${pkg};
+
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
+import android.graphics.drawable.Icon;
+import android.os.Build;
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+  @Override
+  public void onCreate(Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+    requestHomeScreenShortcutOnce();
+  }
+
+  private void requestHomeScreenShortcutOnce() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+    SharedPreferences prefs = getSharedPreferences("sbraille_prefs", MODE_PRIVATE);
+    if (prefs.getBoolean("home_shortcut_requested", false)) return;
+    ShortcutManager sm = getSystemService(ShortcutManager.class);
+    if (sm == null || !sm.isRequestPinShortcutSupported()) return;
+    prefs.edit().putBoolean("home_shortcut_requested", true).apply();
+
+    Intent launchIntent = new Intent(this, MainActivity.class);
+    launchIntent.setAction(Intent.ACTION_MAIN);
+    launchIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+
+    ShortcutInfo shortcut = new ShortcutInfo.Builder(this, "sbraille_home")
+      .setShortLabel("SBraille")
+      .setLongLabel("SBraille - Braille Book Composer")
+      .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
+      .setIntent(launchIntent)
+      .build();
+    sm.requestPinShortcut(shortcut, null);
+  }
+}
+`;
+              fs.writeFileSync(mainPath, patched, "utf8");
+              console.log("Patched MainActivity.java for first-launch Home Screen shortcut:", mainPath);
+            }
+          '
           echo "Android project synced and ready for Gradle."
 
       - name: "Step 6/6: Compile Android APK with Gradle (2-4 min)"
         working-directory: mobile
+        env:
+          BUILD_NUMBER: ${{ needs.prepare-version.outputs.build_number }}
+          VERSION_FULL: ${{ needs.prepare-version.outputs.version_full }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           START=$(date +%s)
-          echo "::notice title=Android APK::Compiling SBraille-1.0.0-Android.apk with Gradle..."
+          APK_NAME="SBraille-${VERSION_FULL}-Android.apk"
+          echo "::notice title=Android APK::Compiling ${APK_NAME} with Gradle..."
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --console=plain
           mkdir -p ../release
-          cp app/build/outputs/apk/debug/app-debug.apk ../release/SBraille-1.0.0-Android.apk
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
+            echo "Using persistent Android release signing keystore from GitHub Secrets..."
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/sbraille-release.keystore
+            ./gradlew assembleRelease --console=plain \
+              -Pandroid.injected.signing.store.file="$(pwd)/app/sbraille-release.keystore" \
+              -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
+            if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+              cp app/build/outputs/apk/release/app-release.apk "../release/${APK_NAME}"
+            else
+              cp app/build/outputs/apk/release/app-release-unsigned.apk "../release/${APK_NAME}"
+            fi
+          else
+            echo "::warning title=Android Signing::No persistent ANDROID_KEYSTORE_BASE64 secret configured yet; building debug-signed APK. Add keystore secrets once to enable in-place updates without uninstalling."
+            ./gradlew assembleDebug --console=plain
+            cp app/build/outputs/apk/debug/app-debug.apk "../release/${APK_NAME}"
+          fi
           ELAPSED=$(( $(date +%s) - START ))
-          SIZE=$(du -h ../release/SBraille-1.0.0-Android.apk | cut -f1)
+          SIZE=$(du -h "../release/${APK_NAME}" | cut -f1)
           echo "=== Generated Android APK (${SIZE}) in ${ELAPSED}s ==="
           ls -lh ../release/
           {
@@ -298,20 +456,20 @@ jobs:
             echo ""
             echo "| File | Size | Status |"
             echo "| --- | --- | --- |"
-            echo "| \`SBraille-1.0.0-Android.apk\` | ${SIZE} | Built |"
+            echo "| \`${APK_NAME}\` | ${SIZE} | Built |"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: "Upload Android APK file"
         uses: actions/upload-artifact@v4
         with:
           name: installers-Android
-          path: mobile/release/SBraille-1.0.0-Android.apk
+          path: mobile/release/*.apk
           if-no-files-found: error
           retention-days: 30
 
   publish-release:
     name: "4/4 Publish Installers to GitHub Releases"
-    needs: [build-web, build-desktop, build-android]
+    needs: [prepare-version, build-web, build-desktop, build-android]
     if: ${{ always() && needs.build-web.result == 'success' && (needs.build-desktop.result == 'success' || needs.build-android.result == 'success') }}
     runs-on: ubuntu-latest
     outputs:
@@ -326,20 +484,21 @@ jobs:
 
       - name: "Step 2/3: Confirm release tag and list final files"
         id: tag
+        env:
+          PREPARED_TAG: ${{ needs.prepare-version.outputs.release_tag }}
+          DISPLAY_VERSION: ${{ needs.prepare-version.outputs.display_version }}
         run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "${{ github.event.inputs.release_tag }}" ]]; then
-            TAG="${{ github.event.inputs.release_tag }}"
-          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             TAG="${GITHUB_REF_NAME}"
           else
-            TAG="v1.0.0"
+            TAG="${PREPARED_TAG}"
           fi
           echo "value=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "::notice title=Publishing Release::Publishing SBraille installers under tag ${TAG}..."
+          echo "::notice title=Publishing Release::Publishing SBraille ${DISPLAY_VERSION} installers under tag ${TAG}..."
           echo "=== Final Release Files ==="
           ls -lh release-files/
           {
-            echo "## SBraille Release Summary — \`${TAG}\`"
+            echo "## SBraille Release Summary — ${DISPLAY_VERSION} (\`${TAG}\`)"
             echo ""
             echo "| Installer File | Size | Download Page |"
             echo "| --- | --- | --- |"
@@ -377,19 +536,18 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.value }}
-          name: "SBraille Version 1.0 — Native Installers"
+          name: "SBraille ${{ needs.prepare-version.outputs.display_version }} — Native Installers"
           draft: false
           prerelease: false
           make_latest: "true"
           fail_on_unmatched_files: false
           body: |
-            Standalone offline-ready native installers for **SBraille Version 1.0**:
+            Standalone offline-ready native installers for **SBraille ${{ needs.prepare-version.outputs.display_version }}** (`${{ steps.tag.outputs.value }}`):
 
-            - **Windows (`.exe`):** `SBraille-nsis-1.0.0-Windows.exe` (installer with Desktop & Start Menu shortcuts) and `SBraille-portable-1.0.0-Windows.exe` (no install needed)
-            - **Android (`.apk`):** `SBraille-1.0.0-Android.apk` (phones, tablets, BrailleNote Touch Plus, Braille Sense 6 — enable "Install unknown apps" once to sideload)
-            - **Linux (`.AppImage` / `.deb`):** `SBraille-1.0.0-Linux.AppImage` and `SBraille-1.0.0-Linux.deb`
-            - **macOS (`.dmg`):** `SBraille-1.0.0-macOS.dmg` (attached automatically when GitHub's macOS runner is available — right-click → Open on first launch)
-            - **iPhone / iPad:** Open [https://sbraille.github.io/](https://sbraille.github.io/) in Safari → Share → **Add to Home Screen** (free official offline install)
+            - **Windows (`.exe`):** `SBraille-nsis-${{ needs.prepare-version.outputs.version_full }}-Windows.exe` (installer with Desktop & Start Menu shortcuts) and `SBraille-portable-${{ needs.prepare-version.outputs.version_full }}-Windows.exe` (no install needed)
+            - **Android (`.apk`):** `SBraille-${{ needs.prepare-version.outputs.version_full }}-Android.apk` (phones, tablets, BrailleNote Touch Plus, Braille Sense 6 — prompts to add a Home Screen shortcut on first launch)
+            - **Linux (`.AppImage` / `.deb`):** `SBraille-${{ needs.prepare-version.outputs.version_full }}-Linux.AppImage` and `SBraille-${{ needs.prepare-version.outputs.version_full }}-Linux.deb`
+            - **macOS (`.dmg`):** `SBraille-${{ needs.prepare-version.outputs.version_full }}-macOS.dmg` (attached automatically when GitHub's macOS runner is available)
 
             Every desktop & Android package bundles SBraille's offline tables, audio, and interface directly inside the installer and reconnects to your cloud account whenever online.
           files: |
@@ -406,10 +564,13 @@ jobs:
           fetch-depth: 1
           clean: false
 
-      - name: "Update sbraille.github.io/downloads.html build date, time & sizes"
+      - name: "Update sbraille.github.io/downloads.html build number, date, time & links"
         if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v') }}
         env:
           RELEASE_TAG: ${{ steps.tag.outputs.value }}
+          BUILD_NUMBER: ${{ needs.prepare-version.outputs.build_number }}
+          VERSION_FULL: ${{ needs.prepare-version.outputs.version_full }}
+          DISPLAY_VERSION: ${{ needs.prepare-version.outputs.display_version }}
         run: |
           node -e '
             const fs = require("fs");
@@ -435,6 +596,11 @@ jobs:
               hour12: false
             }) + " UTC";
 
+            const tag = process.env.RELEASE_TAG || "v1.0.1";
+            const buildNum = Number(process.env.BUILD_NUMBER || "1");
+            const verFull = process.env.VERSION_FULL || `1.0.${buildNum}`;
+            const displayVersion = process.env.DISPLAY_VERSION || `v1.0 Build ${buildNum}`;
+
             const assets = {};
             const metaPath = path.join(process.env.RUNNER_TEMP || "", "assets-meta.json");
             if (metaPath && fs.existsSync(metaPath)) {
@@ -443,7 +609,8 @@ jobs:
                 assets[name] = {
                   size: info.size,
                   sizeBytes: info.sizeBytes,
-                  updatedAt: iso
+                  updatedAt: iso,
+                  downloadUrl: `https://github.com/sbraille/sbraille.github.io/releases/download/${tag}/${name}`
                 };
               }
             } else {
@@ -456,7 +623,8 @@ jobs:
                   assets[name] = {
                     size: (st.size / (1024 * 1024)).toFixed(1) + " MB",
                     sizeBytes: st.size,
-                    updatedAt: iso
+                    updatedAt: iso,
+                    downloadUrl: `https://github.com/sbraille/sbraille.github.io/releases/download/${tag}/${name}`
                   };
                 }
               }
@@ -464,7 +632,10 @@ jobs:
 
             const info = {
               version: "1.0",
-              tag: process.env.RELEASE_TAG || "v1.0.0",
+              buildNumber: buildNum,
+              buildNumberPublished: true,
+              displayVersion,
+              tag,
               builtAtIso: iso,
               builtAtDisplayPkt: pkt,
               builtAtDisplayUtc: utc,
@@ -477,16 +648,41 @@ jobs:
             if (fs.existsSync(dlPath)) {
               let html = fs.readFileSync(dlPath, "utf8");
               html = html.replace(
+                /(<p class="kicker">GitHub Releases · )[^<]*(<\/p>)/,
+                `$1${displayVersion}$2`
+              );
+              html = html.replace(
                 /(id="latest-build-stamp"[^>]*data-built-at=")[^"]*("[^>]*>)[\s\S]*?(<\/p>)/,
-                `$1${iso}$2\n              Latest installer build (${info.tag}): <strong>${pkt}</strong>\n            $3`
+                `$1${iso}$2\n              Latest installer build (${displayVersion}): <strong>${pkt}</strong>\n            $3`
               );
               html = html.replace(
                 /(id="footer-last-updated" data-updated=")[^"]*("[^>]*>)[^<]*(<\/strong>)/,
                 `$1${iso}$2${pkt}$3`
               );
+              // Update release download links to the newly built version tag and filenames
+              html = html.replace(
+                /releases\/download\/v[\d.]+\/SBraille-nsis-[\d.]+-Windows\.exe/g,
+                `releases/download/${tag}/SBraille-nsis-${verFull}-Windows.exe`
+              );
+              html = html.replace(
+                /releases\/download\/v[\d.]+\/SBraille-portable-[\d.]+-Windows\.exe/g,
+                `releases/download/${tag}/SBraille-portable-${verFull}-Windows.exe`
+              );
+              html = html.replace(
+                /releases\/download\/v[\d.]+\/SBraille-[\d.]+-Android\.apk/g,
+                `releases/download/${tag}/SBraille-${verFull}-Android.apk`
+              );
+              html = html.replace(
+                /releases\/download\/v[\d.]+\/SBraille-[\d.]+-Linux\.deb/g,
+                `releases/download/${tag}/SBraille-${verFull}-Linux.deb`
+              );
+              html = html.replace(
+                /releases\/download\/v[\d.]+\/SBraille-[\d.]+-Linux\.AppImage/g,
+                `releases/download/${tag}/SBraille-${verFull}-Linux.AppImage`
+              );
               fs.writeFileSync(dlPath, html, "utf8");
             }
-            console.log("Stamped build timestamp:", pkt, "with", Object.keys(assets).length, "assets.");
+            console.log("Stamped build:", displayVersion, pkt, "with", Object.keys(assets).length, "assets.");
           '
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -501,7 +697,7 @@ jobs:
 
   build-macos:
     name: "Optional: macOS DMG Installer"
-    needs: [build-web, publish-release]
+    needs: [prepare-version, build-web, publish-release]
     if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.event.inputs.include_macos == 'true') }}
     runs-on: macos-latest
     continue-on-error: true
@@ -523,17 +719,21 @@ jobs:
 
       - name: "Step 4/5: Install Electron builder tools"
         working-directory: desktop
+        env:
+          VERSION_FULL: ${{ needs.prepare-version.outputs.version_full }}
         run: |
           echo "::notice title=macOS DMG::Installing Electron builder tools..."
+          npm pkg set version="${VERSION_FULL}"
           npm install --no-audit --no-fund --loglevel=info
 
       - name: "Step 5/5: Package macOS DMG installer"
         working-directory: desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          VERSION_FULL: ${{ needs.prepare-version.outputs.version_full }}
         run: |
           START=$(date +%s)
-          echo "::notice title=macOS DMG::Packaging SBraille-1.0.0-macOS.dmg..."
+          echo "::notice title=macOS DMG::Packaging SBraille-${VERSION_FULL}-macOS.dmg..."
           npm run dist:mac
           ELAPSED=$(( $(date +%s) - START ))
           ls -lh release/

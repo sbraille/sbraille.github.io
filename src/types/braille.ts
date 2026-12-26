@@ -34,7 +34,7 @@ export type {
 };
 
 export type PagePreset = 
-  | '11.5x12'   // Default Embosser Paper (28 × 34 usable, Top 1, Left 7 binding, Page # Top Right)
+  | '11.5x12'   // Default Embosser Paper (28 total lines = 27 content + 1 header/page#, 34 content cells, 6-cell left margin outside 34)
   | '11x11.5'   // Duxbury/BANA Standard Braille Paper (25 × 40)
   | '11x8.5'    // Compact / Landscape Sheet (20 × 40)
   | '12x11.5'   // Large Production Sheet (27 × 42)
@@ -55,12 +55,12 @@ export type ParagraphIndentStyle = 'bana-2cell' | 'indent-3cell' | 'block';
 
 export interface PageLayoutSettings {
   preset: PagePreset;
-  linesPerPage: number;       // Duxbury DBT usable lines/page (excludes top/bottom margins; default 28, range 10-45)
-  charsPerLine: number;       // Duxbury DBT usable chars/line (excludes left binding margin; default 34, range 15-55)
+  linesPerPage: number;       // Total lines per page including header/footer line when enabled (default 28: 27 content + 1 header/page#, or 28 content when neither is enabled)
+  charsPerLine: number;       // Content characters per line (NOT reduced by left margin; default 34, range 15-55)
   margins: {
-    top: number;              // blank lines ABOVE linesPerPage block (0-5, default 1)
-    bottom: number;           // blank lines BELOW linesPerPage block (0-5, default 0)
-    left: number;             // binding margin cells OUTSIDE charsPerLine (0-10, default 7)
+    top: number;              // Extra blank lines ABOVE page block (0-5, default 0)
+    bottom: number;           // Extra blank lines BELOW page block (0-5, default 0)
+    left: number;             // Binding margin cells added OUTSIDE charsPerLine on save/export/emboss (hidden on screen in Print Display; 0-10, default 6)
     right: number;            // reserved right cells inside charsPerLine (0-8, default 0)
   };
   header: {
@@ -91,6 +91,7 @@ export interface PageLayoutSettings {
 }
 
 export type DisplayMode = 
+  | 'print'         // Default Print Display (readable text, left margin hidden on screen, low-vision friendly)
   | 'dots'          // Unicode Braille Dots (⠁⠃⠉)
   | 'ascii'         // ASCII Braille (.BRF file format)
   | 'dual'          // Dual Print & Braille View

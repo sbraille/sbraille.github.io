@@ -8,10 +8,30 @@ import {VitePWA} from 'vite-plugin-pwa';
 export default defineConfig(() => {
   const buildTimeIso = new Date().toISOString();
   const appVersion = '1.0';
-  const buildId = `${appVersion}-${buildTimeIso.replace(/[^0-9]/g, '').slice(0, 14)}`;
+  let buildNumber = process.env.VITE_SBRAILLE_BUILD_NUMBER || '';
+  if (!buildNumber) {
+    try {
+      const infoPath = path.resolve(import.meta.dirname, 'docs/build-info.json');
+      if (fs.existsSync(infoPath)) {
+        const parsed = JSON.parse(fs.readFileSync(infoPath, 'utf-8')) as { buildNumber?: number | string };
+        if (parsed.buildNumber !== undefined && parsed.buildNumber !== null) {
+          buildNumber = String(parsed.buildNumber);
+        }
+      }
+    } catch {
+      // Fallback to 1
+    }
+  }
+  if (!buildNumber || !/^\d+$/.test(buildNumber)) {
+    buildNumber = '1';
+  }
+  const displayVersion = `v${appVersion} Build ${buildNumber}`;
+  const buildId = `${appVersion}.${buildNumber}-${buildTimeIso.replace(/[^0-9]/g, '').slice(0, 14)}`;
   const versionManifestJson = JSON.stringify(
     {
       version: appVersion,
+      buildNumber: Number(buildNumber),
+      displayVersion,
       buildId,
       updatedAt: buildTimeIso,
     },
@@ -22,6 +42,7 @@ export default defineConfig(() => {
   return {
     define: {
       __SBRAILLE_APP_VERSION__: JSON.stringify(appVersion),
+      __SBRAILLE_BUILD_NUMBER__: JSON.stringify(buildNumber),
       __SBRAILLE_BUILD_ID__: JSON.stringify(buildId),
       __SBRAILLE_BUILD_TIME__: JSON.stringify(buildTimeIso),
     },

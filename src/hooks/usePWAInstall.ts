@@ -54,6 +54,8 @@ interface PersistedUpdateMeta {
 
 interface RemoteVersionManifest {
   version?: string;
+  buildNumber?: number | string;
+  displayVersion?: string;
   buildId?: string;
   updatedAt?: string;
   releaseNotes?: string;
@@ -66,6 +68,8 @@ interface SharedPWAUpdateState {
   updateStatus: OfflineUpdateStatus;
   updateMessage: string;
   appVersion: string;
+  buildNumber: string;
+  displayVersion: string;
   installedBuildId: string;
   userLastUpdatedAt: string;
   latestReleaseAt: string;
@@ -80,8 +84,11 @@ const UPDATE_META_STORAGE_KEY = 'sbraille_offline_update_meta_v1';
 
 const CURRENT_APP_VERSION: string =
   typeof __SBRAILLE_APP_VERSION__ !== 'undefined' ? __SBRAILLE_APP_VERSION__ : '1.0';
+const CURRENT_BUILD_NUMBER: string =
+  typeof __SBRAILLE_BUILD_NUMBER__ !== 'undefined' ? __SBRAILLE_BUILD_NUMBER__ : '1';
+const CURRENT_DISPLAY_VERSION: string = `v${CURRENT_APP_VERSION} Build ${CURRENT_BUILD_NUMBER}`;
 const CURRENT_BUILD_ID: string =
-  typeof __SBRAILLE_BUILD_ID__ !== 'undefined' ? __SBRAILLE_BUILD_ID__ : '1.0-local';
+  typeof __SBRAILLE_BUILD_ID__ !== 'undefined' ? __SBRAILLE_BUILD_ID__ : '1.0.1-local';
 const CURRENT_BUILD_TIME: string =
   typeof __SBRAILLE_BUILD_TIME__ !== 'undefined' ? __SBRAILLE_BUILD_TIME__ : new Date().toISOString();
 
@@ -209,6 +216,8 @@ let sharedUpdateState: SharedPWAUpdateState = {
   updateStatus: 'idle',
   updateMessage: '',
   appVersion: CURRENT_APP_VERSION,
+  buildNumber: CURRENT_BUILD_NUMBER,
+  displayVersion: CURRENT_DISPLAY_VERSION,
   installedBuildId: initialMeta.installedBuildId,
   userLastUpdatedAt: initialMeta.userLastUpdatedAt,
   latestReleaseAt: initialMeta.latestReleaseAt,
@@ -359,6 +368,13 @@ export function registerPWAUpdateController(options: {
 export function detectIsStandaloneInstalled(): boolean {
   if (typeof window === 'undefined') return false;
   try {
+    const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+    if (cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform()) return true;
+    if (window.location.protocol === 'capacitor:') return true;
+    if (window.location.hostname === 'localhost' && !window.location.port) return true;
+    if (window.location.hostname === '127.0.0.1' && window.location.port && window.location.port !== '3000') {
+      return true;
+    }
     if (window.matchMedia('(display-mode: standalone)').matches) return true;
     if (window.matchMedia('(display-mode: minimal-ui)').matches) return true;
     if (window.matchMedia('(display-mode: window-controls-overlay)').matches) return true;
@@ -673,6 +689,12 @@ async function runSilentBackgroundUpdateCheck(autoApplyOnLaunch = true) {
     let latestReleaseVersion = sharedUpdateState.latestReleaseVersion;
     const remoteBuildId = manifest?.buildId || CURRENT_BUILD_ID;
 
+    const remoteBuildNum = manifest?.buildNumber !== undefined ? Number(manifest.buildNumber) : NaN;
+    const localBuildNum = Number(CURRENT_BUILD_NUMBER);
+    if (Number.isFinite(remoteBuildNum) && Number.isFinite(localBuildNum) && remoteBuildNum > localBuildNum) {
+      hasRemoteUpdate = true;
+    }
+
     if (manifest?.updatedAt) {
       latestReleaseAt = manifest.updatedAt;
       latestReleaseVersion = manifest.version || CURRENT_APP_VERSION;
@@ -984,7 +1006,11 @@ export function usePWAInstall() {
       const latestReleasePKT = formatPakistanStandardTime(latestReleaseIso);
 
       let remoteBuildNewer = false;
-      if (manifest?.buildId && manifest.buildId !== CURRENT_BUILD_ID) {
+      const remoteBuildNum = manifest?.buildNumber !== undefined ? Number(manifest.buildNumber) : NaN;
+      const localBuildNum = Number(CURRENT_BUILD_NUMBER);
+      if (Number.isFinite(remoteBuildNum) && Number.isFinite(localBuildNum) && remoteBuildNum > localBuildNum) {
+        remoteBuildNewer = true;
+      } else if (manifest?.buildId && manifest.buildId !== CURRENT_BUILD_ID) {
         remoteBuildNewer = true;
       } else if (
         manifest?.updatedAt &&
@@ -1176,6 +1202,8 @@ export function usePWAInstall() {
     updateStatus: updateState.updateStatus,
     updateMessage: updateState.updateMessage,
     appVersion: updateState.appVersion,
+    buildNumber: updateState.buildNumber,
+    displayVersion: updateState.displayVersion,
     userLastUpdatedAt: updateState.userLastUpdatedAt,
     userLastUpdatedPKT: formatPakistanStandardTime(updateState.userLastUpdatedAt),
     latestReleaseAt: updateState.latestReleaseAt,

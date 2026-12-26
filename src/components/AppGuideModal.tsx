@@ -155,31 +155,41 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
         title: 'Windows Desktop & Power Navigation',
         accentClass: 'text-sky-300',
         items: [
-          { command: 'Focus or Leave Application Menu Bar (File, Edit, View, Braille, Insert, Tools, Help)', keys: 'Alt  (tap)  or  F10', scope: 'Desktop & Wide Screens' },
-          { command: 'Jump Directly to a Menu (when Menu Bar is focused)', keys: 'F, E, V, B, I, T, or H', scope: 'Menu Bar' },
+          { command: 'Focus or Leave Menu Bar (File, Edit, View, Braille, Insert, Tools, Help)', keys: 'Alt  (tap)  or  F10', scope: 'Desktop & Wide Screens' },
+          { command: 'Open File, Edit, View, Braille, Insert, Tools, or Help Menu Directly', keys: 'Alt + F / E / V / B / I / T / H', scope: 'Desktop & Wide Screens' },
+          { command: 'Open Unified Editor & Document Options Panel', keys: 'F8', scope: 'Typing Workspace' },
           { command: 'Open Quick Command Palette (Search & Run Any Command)', keys: 'Ctrl + K  or  Ctrl + Shift + P', scope: 'Everywhere' },
           { command: 'Open Keyboard Shortcuts Reference', keys: 'F1  or  Ctrl + /  or  Alt + /', scope: 'Everywhere' },
           { command: 'New Blank Document (Word / Duxbury standard)', keys: 'Ctrl + N  or  Alt + N', scope: 'Everywhere' },
           { command: 'Open File / Open Cloud Document Library', keys: 'Ctrl + O  /  Ctrl + Shift + O', scope: 'Everywhere' },
-          { command: 'Save & Export / Save As (.BRF, DOCX, PDF)', keys: 'Ctrl + S  or  F12', scope: 'Active Document' },
+          { command: 'Go to Start Menu / Home Screen', keys: 'Ctrl + Shift + H', scope: 'Everywhere' },
+          { command: 'Save & Export / Save As (.BRF, DOCX, PDF)', keys: 'Ctrl + S / Ctrl + Shift + S / F12', scope: 'Active Document' },
           { command: 'Print / Direct Braille Emboss Center', keys: 'Ctrl + P  or  Alt + X', scope: 'Active Document' },
           { command: 'Rename Active Document', keys: 'F2', scope: 'Typing Workspace' },
           { command: 'Close Current Document (Keep Draft)', keys: 'Ctrl + W  or  Ctrl + F4', scope: 'Active Document' },
+          { command: 'Exit SBraille (Checks Pending Actions & Says Allah Hafiz)', keys: 'Alt + F4  or  Alt + Shift + Q', scope: 'Desktop App / Everywhere' },
+          { command: 'Switch Language / Braille Table (372 Tables)', keys: 'F7', scope: 'Everywhere' },
+          { command: 'Open Reading Mode (Auto-Scroll)', keys: 'F9  or  Alt + 8', scope: 'Active Document' },
+          { command: 'Cycle Workspace Regions: Menu Bar → Display → Typing Area → Status Bar', keys: 'F6  /  Shift + F6', scope: 'Everywhere' },
           { command: 'Translate Print to Braille / Refresh Braille View', keys: 'Ctrl + T  /  F5', scope: 'Typing Workspace' },
-          { command: 'Open Languages & 372 Braille Tables', keys: 'F7  or  Alt + T', scope: 'Everywhere' },
-          { command: 'Open Reading Mode (Auto-Scroll)', keys: 'F9  or  Alt + 7', scope: 'Active Document' },
+          { command: 'Back-Translate Braille to Print', keys: 'Ctrl + Shift + T', scope: 'Typing Workspace' },
+          { command: 'Toggle Auto-Translate While Typing', keys: 'Ctrl + Shift + A', scope: 'Translate Mode' },
+          { command: 'Convert ASCII Text to Braille Dots', keys: 'Ctrl + Shift + G', scope: 'Direct Braille Mode' },
+          { command: 'Switch Direct Braille / Translate Mode', keys: 'Ctrl + Shift + D', scope: 'Typing Workspace' },
           { command: 'Previous / Next Braille Page', keys: 'Ctrl + PageUp / Ctrl + PageDown', scope: 'Typing Workspace' },
-          { command: 'Announce Full Document Status (Title, Table, Page, Words, Saved)', keys: 'Alt + Shift + S', scope: 'Everywhere' },
-          { command: 'Cycle Focus: Menu Bar / Document Header / Typing Area', keys: 'F6', scope: 'Everywhere' },
-          { command: 'Go to Editor Line or Braille Page', keys: 'Ctrl + G', scope: 'Typing Workspace' },
+          { command: 'Cut / Copy Selection / Paste', keys: 'Ctrl + X / Ctrl + C / Ctrl + V', scope: 'Typing Workspace' },
+          { command: 'Copy Full Braille Output', keys: 'Ctrl + Shift + C', scope: 'Typing Workspace' },
+          { command: 'Clear Document Text (Confirmation Prompt)', keys: 'Ctrl + Shift + Del', scope: 'Typing Workspace' },
           { command: 'Undo / Redo Last Edit', keys: 'Ctrl + Z  /  Ctrl + Y (or Ctrl + Shift + Z)', scope: 'Typing Workspace' },
-          { command: 'Find Next / Previous Match', keys: 'F3  /  Shift + F3', scope: 'Typing Workspace' },
+          { command: 'Find / Find Next / Previous / Replace / Go To', keys: 'Ctrl + F / F3 / Shift + F3 / Ctrl + H / Ctrl + G', scope: 'Typing Workspace' },
+          { command: 'Toggle Full Page Preview', keys: 'Ctrl + Shift + V', scope: 'Typing Workspace' },
           { command: 'Toggle Word Wrap in Editor', keys: 'Ctrl + Shift + W', scope: 'Typing Workspace' },
           { command: 'Toggle Expanded / Compact Editor Height', keys: 'Ctrl + Shift + E', scope: 'Typing Workspace' },
-          { command: 'Switch Direct Braille / Translate Mode', keys: 'Ctrl + Shift + D', scope: 'Typing Workspace' },
-          { command: 'Speak Current Line at Cursor', keys: 'Alt + Shift + L', scope: 'Typing Workspace' },
-          { command: 'Speak Cursor Cell Braille Dots', keys: 'Alt + Shift + D', scope: 'Typing Workspace' },
-          { command: 'Toggle Full Screen (Windows App)', keys: 'F11', scope: 'Desktop App' },
+          { command: 'Increase / Decrease / Reset Editor Text Size', keys: 'Ctrl + ]  /  Ctrl + [  /  Ctrl + \\', scope: 'Typing Workspace' },
+          { command: 'Drop Quick Bookmark / Open Bookmarks Panel', keys: 'Ctrl + Shift + B  /  Alt + Shift + B', scope: 'Typing Workspace' },
+          { command: 'Announce Full Document Status (Title, Table, Page, Words, Saved)', keys: 'Alt + Shift + S', scope: 'Everywhere' },
+          { command: 'Speak Current Line / Cursor Cell Braille Dots', keys: 'Alt + Shift + L  /  Alt + Shift + D', scope: 'Typing Workspace' },
+          { command: 'Toggle Full Screen (Desktop & Browser)', keys: 'F11', scope: 'Everywhere' },
           { command: 'Zoom In / Out / Reset (Low Vision)', keys: 'Ctrl + = / Ctrl + - / Ctrl + 0', scope: 'Desktop App' },
         ],
       },
@@ -189,30 +199,32 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
         accentClass: 'text-amber-400',
         items: [
           { command: 'Open or Close Main Menu', keys: 'Alt + M', scope: 'Everywhere' },
-          { command: 'Go to Home / Start Menu', keys: 'Alt + H', scope: 'Everywhere' },
-          { command: 'New Blank Braille Document', keys: 'Alt + N', scope: 'Everywhere' },
-          { command: 'Open Document or Braille File (.brf, .docx, .pdf, .txt, etc.)', keys: 'Alt + O  or  Ctrl / Cmd + O', scope: 'Everywhere' },
-          { command: 'Open Save & Export Window', keys: 'Alt + S  or  Ctrl / Cmd + S', scope: 'Active Document' },
-          { command: 'Open Direct Braille Embossing Center (USB, Serial, OS Queue & LAN)', keys: 'Alt + X', scope: 'Everywhere' },
-          { command: 'Open 330+ Languages & 372 Braille Tables Window (A–Z Directory)', keys: 'Alt + T', scope: 'Everywhere' },
+          { command: 'Go to Home / Start Menu', keys: 'Ctrl + Shift + H', scope: 'Everywhere' },
+          { command: 'New Blank Braille Document', keys: 'Ctrl + N  or  Alt + N', scope: 'Everywhere' },
+          { command: 'Open Document or Braille File (.brf, .docx, .pdf, .txt, etc.)', keys: 'Ctrl + O  or  Alt + O', scope: 'Everywhere' },
+          { command: 'Open Save & Export Window / Save As', keys: 'Ctrl + S / Ctrl + Shift + S / F12 / Alt + S', scope: 'Active Document' },
+          { command: 'Open Direct Braille Embossing Center (USB, Serial, OS Queue & LAN)', keys: 'Ctrl + P  or  Alt + X', scope: 'Everywhere' },
+          { command: 'Open 330+ Languages & 372 Braille Tables Window (A–Z Directory)', keys: 'F7', scope: 'Everywhere' },
           { command: 'Open Customise, Import & Export Braille Tables', keys: 'Alt + C', scope: 'Everywhere' },
           { command: 'Open Startup Setup Wizard (Table, Display, Embosser, Numbers & Audio)', keys: 'Alt + U', scope: 'Everywhere' },
           { command: 'Open Settings (Paper, Braille Display, Visual, Voice & Updates)', keys: 'Alt + P', scope: 'Everywhere' },
           { command: 'Open Braille Display Settings Directly', keys: 'Alt + D', scope: 'Everywhere' },
           { command: 'Open Embosser Paper Size & Layout Settings Directly', keys: 'Alt + L', scope: 'Everywhere' },
-          { command: 'Open Running Header & Footer Settings Directly', keys: 'Alt + F', scope: 'Everywhere' },
+          { command: 'Open Running Header & Footer Settings Directly', keys: 'Alt + Shift + F', scope: 'Everywhere' },
           { command: 'Open Page Numbers Settings Directly', keys: 'Alt + Y', scope: 'Everywhere' },
-          { command: 'Open Offline Updates / Install App Section in Settings', keys: 'Alt + I', scope: 'Everywhere' },
+          { command: 'Open Typing Sounds & Margin Bell Settings Directly', keys: 'Alt + Shift + N', scope: 'Everywhere' },
+          { command: 'Check for Updates & Downloads in Settings', keys: 'Alt + Shift + U', scope: 'Everywhere' },
+          { command: 'Open Tactile Image Converter (JPG / PNG to Braille)', keys: 'Alt + Shift + I', scope: 'Typing Workspace' },
           { command: 'Open User Guide (Introduction)', keys: 'Alt + G', scope: 'Everywhere' },
           { command: 'Open Braille Reference Charts for Active Table', keys: 'Alt + J', scope: 'Everywhere' },
-          { command: 'Open Shortcuts & Commands Chapter Directly', keys: 'Alt + /', scope: 'Everywhere' },
-          { command: 'Open Focused Reading Mode with Auto-Scroll', keys: 'Alt + 7', scope: 'Active Document' },
+          { command: 'Open Shortcuts & Commands Chapter Directly', keys: 'F1  or  Alt + /', scope: 'Everywhere' },
+          { command: 'Open Focused Reading Mode with Auto-Scroll', keys: 'F9  or  Alt + 8', scope: 'Active Document' },
           { command: 'Cycle Low-Vision High-Contrast Color Theme', keys: 'Alt + Z', scope: 'Everywhere' },
           { command: 'Toggle Perkins Typing Sounds On / Off', keys: 'Alt + Q', scope: 'Everywhere' },
-          { command: 'Cycle In-App Speech Mode (Off / ARIA Cues / App Voice On)', keys: 'Alt + V', scope: 'Everywhere' },
+          { command: 'Cycle In-App Speech Mode (Off / ARIA Cues / App Voice On)', keys: 'Alt + Shift + V', scope: 'Everywhere' },
           { command: 'Start or Pause Read Aloud Document Speech', keys: 'Alt + R', scope: 'Active Document' },
           { command: 'Play or Stop Welcome Voice Greeting', keys: 'Alt + W', scope: 'Everywhere' },
-          { command: 'Exit SBraille (Checks Pending Actions, Plays Rotating Allah Hafiz Voice & Music, Then Closes)', keys: 'Alt + Shift + Q', scope: 'Everywhere' },
+          { command: 'Exit SBraille (Checks Pending Actions, Plays Rotating Allah Hafiz Voice & Music, Then Closes)', keys: 'Alt + F4  or  Alt + Shift + Q', scope: 'Everywhere' },
           { command: 'Close Open Menu, Dialog, Reading Mode, or User Guide', keys: 'Esc', scope: 'Active Overlay / Window' }
         ]
       },
@@ -226,14 +238,15 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
           { command: 'Toggle Braille Display Auto-Scroll On / Off', keys: 'Alt + A', scope: 'Workspace' },
           { command: 'Jump to Top of Document (First Line)', keys: 'Alt + Home', scope: 'Workspace' },
           { command: 'Jump to End of Document (Last Line)', keys: 'Alt + End', scope: 'Workspace' },
-          { command: 'Previous Embossed Braille Page', keys: 'Alt + Left Arrow', scope: 'Workspace' },
-          { command: 'Next Embossed Braille Page', keys: 'Alt + Right Arrow', scope: 'Workspace' },
-          { command: 'Full Preview: Book Pages Layout', keys: 'Alt + 1', scope: 'Workspace' },
-          { command: 'Full Preview: Braille Dots View', keys: 'Alt + 2', scope: 'Workspace' },
-          { command: 'Full Preview: ASCII .BRF View', keys: 'Alt + 3', scope: 'Workspace' },
-          { command: 'Full Preview: Dual Print & Braille View', keys: 'Alt + 4', scope: 'Workspace' },
-          { command: 'Full Preview: 6-Dot Cell Inspector', keys: 'Alt + 5', scope: 'Workspace' },
-          { command: 'Full Preview: Unformatted Continuous Stream', keys: 'Alt + 6', scope: 'Workspace' }
+          { command: 'Previous Embossed Braille Page', keys: 'Ctrl + PageUp  or  Alt + Left Arrow', scope: 'Workspace' },
+          { command: 'Next Embossed Braille Page', keys: 'Ctrl + PageDown  or  Alt + Right Arrow', scope: 'Workspace' },
+          { command: 'Full Preview: Print Display (Default)', keys: 'Alt + 1', scope: 'Workspace' },
+          { command: 'Full Preview: Book Pages Layout', keys: 'Alt + 2', scope: 'Workspace' },
+          { command: 'Full Preview: Braille Dots View', keys: 'Alt + 3', scope: 'Workspace' },
+          { command: 'Full Preview: ASCII .BRF View', keys: 'Alt + 4', scope: 'Workspace' },
+          { command: 'Full Preview: Dual Print & Braille View', keys: 'Alt + 5', scope: 'Workspace' },
+          { command: 'Full Preview: 6-Dot Cell Inspector', keys: 'Alt + 6', scope: 'Workspace' },
+          { command: 'Full Preview: Unformatted Continuous Stream', keys: 'Alt + 7', scope: 'Workspace' }
         ]
       },
       {
@@ -241,17 +254,19 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
         title: 'Workspace Editing & Input Modes',
         accentClass: 'text-emerald-400',
         items: [
-          { command: 'Switch Direct Braille Mode vs. Table Translate Mode', keys: 'Alt + B', scope: 'Workspace' },
+          { command: 'Open Unified Editor & Document Options Panel', keys: 'F8', scope: 'Workspace' },
+          { command: 'Switch Direct Braille Mode vs. Table Translate Mode', keys: 'Ctrl + Shift + D', scope: 'Workspace' },
           { command: 'Open or Close On-Screen Perkins & All 64 Cells Keypad', keys: 'Alt + K', scope: 'Workspace' },
-          { command: 'Toggle Physical Keyboard Perkins FDS-JKL Chording On / Off', keys: 'Alt + E', scope: 'Workspace' },
+          { command: 'Toggle Physical Keyboard Perkins FDS-JKL Chording On / Off', keys: 'Alt + Shift + E', scope: 'Workspace' },
           { command: 'Open Find & Replace Bar (Focus Find Input)', keys: 'Ctrl / Cmd + F', scope: 'Workspace' },
           { command: 'Open Find & Replace Bar (Focus Replace Input)', keys: 'Ctrl / Cmd + H', scope: 'Workspace' },
-          { command: 'Paste Text or Braille at Cursor (also Paste button above display)', keys: 'Ctrl / Cmd + V', scope: 'Typing Area' }
+          { command: 'Cut / Copy Selection / Copy Full Braille Output / Paste', keys: 'Ctrl + X / C / Shift + C / V', scope: 'Typing Area' },
+          { command: 'Clear Document Text (With Confirmation)', keys: 'Ctrl + Shift + Del', scope: 'Workspace' }
         ]
       },
       {
         id: 'perkins-hardware',
-        title: 'Physical Keyboard Perkins Chording (when Alt + E is On)',
+        title: 'Physical Keyboard Perkins Chording (when Alt + Shift + E is On)',
         accentClass: 'text-amber-300',
         items: [
           { command: 'Left Hand Braille Dots 1, 2, 3', keys: 'F = Dot 1 · D = Dot 2 · S = Dot 3', scope: 'Hardware Perkins On' },
@@ -266,7 +281,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
       },
       {
         id: 'reading-mode',
-        title: 'Reading Mode Auto-Scroll & Pace Commands (Alt + 7)',
+        title: 'Reading Mode Auto-Scroll & Pace Commands (F9 or Alt + 8)',
         accentClass: 'text-sky-300',
         items: [
           { command: 'Start or Pause Auto-Scroll Reading', keys: 'Space', scope: 'Reading Mode' },
@@ -574,7 +589,8 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                     <li><strong>Zero Surprise Edits:</strong> What you type stays exactly as you wrote it—every dot combination and space remains untouched unless you explicitly ask for translation.</li>
                     <li><strong>No Double Speaking with Screen Readers:</strong> In-App Speech is <strong>Off by default</strong> so Android TalkBack, Apple VoiceOver, NVDA, and JAWS speak cleanly once without overlapping voices, while the natural recorded <strong>Welcome Announcement</strong> plays automatically on launch by default (turn On/Off anytime in <em>Settings &rarr; Voice &amp; Sound</em>).</li>
                     <li><strong>Safe Exit with Rotating &ldquo;Allah Hafiz&rdquo; Farewell:</strong> Every page includes a high-contrast <strong>Exit</strong> button in the footer (or press <kbd className="text-amber-300">Alt + Shift + Q</kbd>). If you are editing a document, have unsaved Settings/Wizard changes, or are embossing/importing a file, SBraille asks for your chosen action first, then plays a rotating natural recorded <strong>&ldquo;Allah Hafiz&rdquo;</strong> farewell with gentle closing music (changing voice, message, and music each time) and holds closing the app until the announcement finishes playing.</li>
-                    <li><strong>Braille Display &amp; Low-Vision First:</strong> Opens directly in <strong>Braille Display Mode</strong> using the <strong>BrailleNote Touch Plus 32</strong> (32 cells) with crisp <strong>Black Braille Dots on White</strong> right above your typing area.</li>
+                    <li><strong>Readable Print Display &amp; Low-Vision First:</strong> Opens directly in <strong>Print Display</strong> (back-translated readable text instead of hard-to-find dots) with crisp high contrast, generous sizing for low-vision users, a <strong>Previous Page</strong> button above the display, and a <strong>Next Page</strong> button below it. Switch to Braille Dots anytime (<kbd className="text-amber-300">Alt + 3</kbd>).</li>
+                    <li><strong>Smart Default Page Layout (11.5&Prime; &times; 12&Prime;):</strong> Uses <strong>28 total lines per page</strong> (<strong>27 content lines + 1 top line</strong> for header and right-aligned page number). If you turn off both header and page numbers, all <strong>28 lines</strong> automatically hold content. Lines hold <strong>34 content characters</strong> plus a <strong>6-cell left margin added outside</strong> (40 embossed columns total). On screen, the left margin is hidden for easy reading—while saving, exporting, and embossing always include it. The same header, content, and margin rules apply to every other paper size.</li>
                     <li><strong>Works Everywhere, Online or Offline:</strong> Fonts, <strong>330+ world languages and 372 Braille tables</strong> (including complete Pakistan Urdu Grade 2 with all verified Dot-5 contractions), <strong>260 hardware embosser profiles</strong> (defaulting to <strong>Index FanFold-D V5</strong>), tactile pin graphics, Perkins typing sound packs, drafts, Word/PDF/BRF tools, and welcome/farewell audio work across Android, iPhone, iPad, Mac, Windows, and Web.</li>
                   </ul>
                   <div className="pt-2 flex flex-wrap gap-2">
@@ -618,9 +634,9 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="p-3.5 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
-                    <h3 className="font-bold text-amber-300 text-sm">Braille Display Mode &amp; Bold Dots Default</h3>
+                    <h3 className="font-bold text-amber-300 text-sm">Print Display Default &amp; Page Navigation</h3>
                     <p className="text-slate-300 leading-relaxed">
-                      Every new document opens focused on the large <strong>BrailleNote Touch Plus 32</strong> (32-cell) Braille Display directly above the typing area with zero clutter between them—showing bold, easy-to-see <strong>Braille Dots</strong> with cursor routing buttons off by default, <strong>Previous Line (P)</strong> above the Braille line, and <strong>Next Line (N)</strong> below it.
+                      Every document opens in crisp, easy-to-read <strong>Print Display</strong> (low-vision friendly with left margins hidden on screen and preserved when saving, exporting, or embossing). A clear <strong>Previous Page</strong> button sits right above the display and a <strong>Next Page</strong> button sits right below it. You can switch to Book Pages (<kbd className="text-amber-400">Alt + 2</kbd>) or Braille Dots (<kbd className="text-amber-400">Alt + 3</kbd>) anytime.
                     </p>
                   </div>
 
@@ -634,7 +650,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                   <div className="p-3.5 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
                     <h3 className="font-bold text-emerald-300 text-sm">In-App Speech Off for Screen Readers</h3>
                     <p className="text-slate-300 leading-relaxed">
-                      In-App Speech defaults to <strong>Off</strong> so TalkBack, VoiceOver, NVDA, and JAWS never speak double. You can still play <strong>Read Aloud</strong> or switch to <strong>Built-in App Voice</strong> anytime (<kbd className="text-amber-400">Alt + V</kbd>).
+                      In-App Speech defaults to <strong>Off</strong> so TalkBack, VoiceOver, NVDA, and JAWS never speak double. You can still play <strong>Read Aloud</strong> or switch to <strong>Built-in App Voice</strong> anytime (<kbd className="text-amber-400">Alt + Shift + V</kbd>).
                     </p>
                   </div>
 
@@ -821,7 +837,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                       </tr>
                       <tr>
                         <th scope="row" className="p-3 font-semibold text-white">Running Header/Footer &amp; Proofreading PDF</th>
-                        <td className="p-3 font-semibold text-white">Built-in Running Header/Footer (Alt + F) &amp; Vector Braille-to-Print Proofreading PDF</td>
+                        <td className="p-3 font-semibold text-white">Built-in Running Header/Footer (Alt + Shift + F) &amp; Vector Braille-to-Print Proofreading PDF</td>
                         <td className="p-3">Running headers supported; no built-in interline PDF proofreader</td>
                         <td className="p-3">Partial formatting; rarely includes overlaid Proofreading PDF</td>
                       </tr>
@@ -884,7 +900,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
                     <h3 className="font-bold text-emerald-300 text-sm">3. Clean Screen Reader Compatibility (Zero Double Speech)</h3>
                     <p className="leading-relaxed">
-                      Many low-vision users combine screen magnification with TalkBack, VoiceOver, NVDA, or JAWS. SBraille keeps <strong>In-App Speech Off by default</strong> so your own screen reader speaks once cleanly without competing app announcements. If you are not running a screen reader and want SBraille to speak aloud, tap <strong>App Speech: Off</strong> in the top header (or press <kbd className="text-amber-400">Alt + V</kbd>) to switch to <strong>App Voice: On</strong>.
+                      Many low-vision users combine screen magnification with TalkBack, VoiceOver, NVDA, or JAWS. SBraille keeps <strong>In-App Speech Off by default</strong> so your own screen reader speaks once cleanly without competing app announcements. If you are not running a screen reader and want SBraille to speak aloud, tap <strong>App Speech: Off</strong> in the top header (or press <kbd className="text-amber-400">Alt + Shift + V</kbd>) to switch to <strong>App Voice: On</strong>.
                     </p>
                   </div>
                 </div>
@@ -920,14 +936,14 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1">
                     <h3 className="font-bold text-emerald-300 text-sm">3. Typing Like a Six-Key Perkins Brailler</h3>
                     <p className="leading-relaxed">
-                      On a touchscreen, open <strong>Document Options &rarr; Perkins &amp; 64 Cells</strong> (<kbd className="text-amber-400">Alt + K</kbd>) to tap dots individually (ideal with TalkBack) or press chords simultaneously. If you plug in a USB or Bluetooth keyboard, turn on <strong>Hardware Keys</strong> inside <em>Document Options</em> (<kbd className="text-amber-400">Alt + E</kbd>) and chord with <code>F D S</code> and <code>J K L</code>—complete with authentic Perkins Brailler sound effects and the brass 5-cell margin bell.
+                      On a touchscreen, open <strong>Editor Options (<kbd className="text-amber-400">F8</kbd>) &rarr; Perkins &amp; 64 Cells</strong> (<kbd className="text-amber-400">Alt + K</kbd>) to tap dots individually (ideal with TalkBack) or press chords simultaneously. If you plug in a USB or Bluetooth keyboard, turn on <strong>Hardware Keys</strong> inside <em>Editor Options</em> (<kbd className="text-amber-400">Alt + Shift + E</kbd>) and chord with <code>F D S</code> and <code>J K L</code>—complete with authentic Perkins Brailler sound effects and the brass 5-cell margin bell.
                     </p>
                   </div>
 
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1">
                     <h3 className="font-bold text-amber-300 text-sm">4. Comfortable Book Reading &amp; Proofreading</h3>
                     <p className="leading-relaxed">
-                      Open any <code>.brf</code>, <code>.brl</code>, <code>.bra</code>, <code>.pef</code>, <code>.docx</code>, <code>.doc</code>, <code>.pdf</code>, <code>.rtf</code>, <code>.odt</code>, <code>.epub</code>, <code>.html</code>, or <code>.txt</code> file from your device and switch to <strong>Reading Mode</strong> (<kbd className="text-amber-400">Alt + 7</kbd>). Adjust Auto-Scroll speed from slow careful study to brisk fluent reading with the speed slider, presets, or <kbd className="text-amber-400">+</kbd>/<kbd className="text-amber-400">-</kbd> keys.
+                      Open any <code>.brf</code>, <code>.brl</code>, <code>.bra</code>, <code>.pef</code>, <code>.docx</code>, <code>.doc</code>, <code>.pdf</code>, <code>.rtf</code>, <code>.odt</code>, <code>.epub</code>, <code>.html</code>, or <code>.txt</code> file from your device and switch to <strong>Reading Mode</strong> (<kbd className="text-amber-400">F9</kbd> or <kbd className="text-amber-400">Alt + 8</kbd>). Adjust Auto-Scroll speed from slow careful study to brisk fluent reading with the speed slider, presets, or <kbd className="text-amber-400">+</kbd>/<kbd className="text-amber-400">-</kbd> keys.
                     </p>
                   </div>
 
@@ -1028,7 +1044,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                 <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-2.5 text-xs text-slate-300">
                   <h3 className="font-bold text-white text-sm">Tips for Smooth Touch &amp; TalkBack Typing</h3>
                   <ul className="list-disc pl-5 space-y-1.5 leading-relaxed">
-                    <li><strong>In-App Speech Off by Default (Zero Double Speaking):</strong> SBraille starts with <em>App Speech: Off</em> so TalkBack announces every button and text field cleanly once without overlapping voices. You can switch to <em>ARIA Cues</em> or <em>App Voice: On</em> anytime in the top Header or with <kbd className="text-amber-400">Alt + V</kbd>.</li>
+                    <li><strong>In-App Speech Off by Default (Zero Double Speaking):</strong> SBraille starts with <em>App Speech: Off</em> so TalkBack announces every button and text field cleanly once without overlapping voices. You can switch to <em>ARIA Cues</em> or <em>App Voice: On</em> anytime in the top Header or with <kbd className="text-amber-400">Alt + Shift + V</kbd>.</li>
                     <li><strong>Jump Straight into Writing:</strong> Swipe to <em>Type Here</em> and double-tap to raise your keyboard cleanly inside the typing box right below the Braille Display.</li>
                     <li><strong>Typing with TalkBack Braille Keyboard:</strong> Switch your keyboard to TalkBack Braille Keyboard and write 6-dot or 8-dot patterns directly into the box. Every dot cell and space stays intact as you compose.</li>
                     <li><strong>Typing Prefix Symbols on Normal Touch Keyboards:</strong> Standalone dot symbols like Dot 5 (<code>&quot;</code>), Dots 1-4-6 (<code>%</code>), or Dot 4 (<code>@</code>) are preserved cleanly after pressing Space. If you would like visual dots inside the input box itself, open <em>Document Options &rarr; Convert Text to Dots</em>.</li>
@@ -1065,7 +1081,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                     <ul className="list-disc pl-5 space-y-1.5 leading-relaxed">
                       <li><strong>Navigating Windows:</strong> Press <kbd className="text-amber-400">VO + Left/Right Arrow</kbd> to step cleanly through the Header, Braille Display strip, and Typing Console, or use <kbd className="text-amber-400">VO + U</kbd> (Web Rotor) to jump directly by Headings, Landmarks, or Form Controls.</li>
                       <li><strong>Typing &amp; Shortcuts:</strong> Use <kbd className="text-amber-400">Command + S</kbd> to open Save &amp; Export, <kbd className="text-amber-400">Command + O</kbd> to open a file, and <kbd className="text-amber-400">Command + F</kbd> to search inside your document.</li>
-                      <li><strong>Perkins Chording on Mac Keyboard:</strong> Turn on <em>FDS-JKL Hardware Keys</em> inside <em>Document Options</em> (<kbd className="text-amber-400">Option + E</kbd>) whenever you want to chord Braille dots using <code>F-D-S J-K-L</code>. Turn it off for normal Mac typing.</li>
+                      <li><strong>Perkins Chording on Mac Keyboard:</strong> Turn on <em>FDS-JKL Hardware Keys</em> inside <em>Editor Options</em> (<kbd className="text-amber-400">F8</kbd> or <kbd className="text-amber-400">Option + Shift + E</kbd>) whenever you want to chord Braille dots using <code>F-D-S J-K-L</code>. Turn it off for normal Mac typing.</li>
                       <li><strong>Pairing a Braille Display on Apple Devices:</strong> Pair your BrailleNote Touch Plus, Focus, Brailliant, Mantis, or Orbit Reader in <em>Settings &gt; Accessibility &gt; VoiceOver &gt; Braille</em> (iOS/iPadOS) or <em>VoiceOver Utility &gt; Braille</em> (macOS), then match your cell count inside SBraille&rsquo;s <em>Settings &gt; Braille Displays</em>.</li>
                     </ul>
                   </div>
@@ -1096,14 +1112,17 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                   </div>
 
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-2">
-                    <h3 className="font-bold text-emerald-300 text-sm">Desktop Menu Bar, Recent Files &amp; JAWS / NVDA Tips</h3>
+                    <h3 className="font-bold text-emerald-300 text-sm">Clean Desktop Layout, Unified Editor Options &amp; Screen-Reader Navigation</h3>
                     <ul className="list-disc pl-5 space-y-1.5 leading-relaxed">
-                      <li><strong>Classic Desktop Menu Bar (<kbd className="text-amber-400">Alt</kbd> tap or <kbd className="text-amber-400">F10</kbd>):</strong> Just like Microsoft Word, Notepad, and Duxbury, tap <kbd className="text-amber-400">Alt</kbd> alone or press <kbd className="text-amber-400">F10</kbd> to jump straight to the menu bar. Press <kbd className="text-amber-400">F</kbd>, <kbd className="text-amber-400">E</kbd>, <kbd className="text-amber-400">V</kbd>, <kbd className="text-amber-400">B</kbd>, <kbd className="text-amber-400">I</kbd>, <kbd className="text-amber-400">T</kbd>, or <kbd className="text-amber-400">H</kbd> to open File, Edit, View, Braille, Insert, Tools, or Help immediately. Use <kbd className="text-amber-400">Up</kbd>/<kbd className="text-amber-400">Down</kbd> arrows to step through every item, and <kbd className="text-amber-400">Esc</kbd> (or tap <kbd className="text-amber-400">Alt</kbd> again) to return to your document.</li>
+                      <li><strong>Clean Desktop Software Layout:</strong> SBraille now opens with a sleek, focused application window—title bar, compact desktop menu bar, single workspace toolbar, Print Display, typing area, and one quiet status bar at the bottom. Website contact links (WhatsApp, Email, and <code>sbraille.github.io</code>) live neatly inside the <strong>Help</strong> menu so your top bar stays completely uncluttered.</li>
+                      <li><strong>Unified Editor &amp; Document Options (<kbd className="text-amber-400">F8</kbd>):</strong> Instead of scattered buttons above the typing area, every editing, formatting, view, text-size, word-wrap, header/footer, bookmark, tactile image, and translation tool is now gathered in ONE predictable place—press <kbd className="text-amber-400">F8</kbd> anytime to open <em>Editor Options</em>, or use the matching desktop menus above.</li>
+                      <li><strong>Direct Desktop Menu Bar (<kbd className="text-amber-400">Alt + F / E / V / B / I / T / H</kbd>, solo <kbd className="text-amber-400">Alt</kbd>, or <kbd className="text-amber-400">F10</kbd>):</strong> Just like Microsoft Word and Duxbury, press <kbd className="text-amber-400">Alt + F</kbd>, <kbd className="text-amber-400">Alt + E</kbd>, <kbd className="text-amber-400">Alt + V</kbd>, <kbd className="text-amber-400">Alt + B</kbd>, <kbd className="text-amber-400">Alt + I</kbd>, <kbd className="text-amber-400">Alt + T</kbd>, or <kbd className="text-amber-400">Alt + H</kbd> directly from anywhere to open File, Edit, View, Braille, Insert, Tools, or Help immediately—or tap <kbd className="text-amber-400">Alt</kbd> alone / press <kbd className="text-amber-400">F10</kbd>.</li>
+                      <li><strong>4-Region Focus Cycle (<kbd className="text-amber-400">F6</kbd> / <kbd className="text-amber-400">Shift + F6</kbd>):</strong> Jump straight between the <strong>Menu Bar</strong>, <strong>Braille/Print Display</strong>, <strong>Typing Area</strong>, and the concise <strong>Editor Status Bar</strong> without tabbing through dozens of buttons. Both typing boxes link directly to the Status Bar so JAWS, NVDA, and Narrator keep announcements short and calm.</li>
                       <li><strong>JAWS Menu Tip:</strong> Every menu item is focusable (unavailable items announce as unavailable) with exact item counts and smooth scrolling. If your JAWS stays in Virtual PC Cursor mode while browsing menus, press <kbd className="text-amber-400">Insert + Z</kbd> to turn it off temporarily—or press <kbd className="text-amber-400">Ctrl + K</kbd> anytime to search and run any command from one simple list.</li>
                       <li><strong>Recent Files &amp; Drag-and-Drop:</strong> SBraille remembers your last opened Windows files inside the <strong>File</strong> menu and lets you drag and drop <code>.brf</code>, <code>.brl</code>, <code>.btf</code>, <code>.txt</code>, and other supported documents right onto the window.</li>
-                      <li><strong>Expanded Help Menu:</strong> Open <em>Help</em> (<kbd className="text-amber-400">Alt</kbd> then <kbd className="text-amber-400">H</kbd>) to reach the User Guide (<kbd className="text-amber-400">Alt + G</kbd>), this Windows Guide, Keyboard Shortcuts (<kbd className="text-amber-400">F1</kbd>), Search All Commands (<kbd className="text-amber-400">Ctrl + K</kbd>), Guided Audio Tour, Welcome Audio (<kbd className="text-amber-400">Alt + W</kbd>), Account &amp; Subscription, What&rsquo;s New, Updates &amp; Downloads (<kbd className="text-amber-400">Alt + I</kbd>), WhatsApp support, Email support, the official website (<code>sbraille.github.io</code>), and About SBraille v1.0.</li>
+                      <li><strong>Expanded Help Menu:</strong> Open <em>Help</em> (<kbd className="text-amber-400">Alt + H</kbd>) to reach the User Guide (<kbd className="text-amber-400">Alt + G</kbd>), this Windows Guide, Keyboard Shortcuts (<kbd className="text-amber-400">F1</kbd>), Search All Commands (<kbd className="text-amber-400">Ctrl + K</kbd>), Guided Audio Tour, Welcome Audio (<kbd className="text-amber-400">Alt + W</kbd>), Account &amp; Subscription, What&rsquo;s New, Updates &amp; Downloads (<kbd className="text-amber-400">Alt + Shift + U</kbd>), WhatsApp support, Email support, the official website (<code>sbraille.github.io</code>), and About SBraille.</li>
                       <li><strong>Keep One Clear Voice:</strong> Leave SBraille on its default <em>App Speech: Off</em> mode so NVDA, JAWS, or Narrator speaks cleanly without duplicate announcements.</li>
-                      <li><strong>Quiet 6-Key Perkins Chording on Windows (<kbd className="text-amber-400">Alt + E</kbd>):</strong> Press <kbd className="text-amber-400">Alt + E</kbd> to switch to Direct Braille with SBraille&rsquo;s <strong>Quiet 6-Key Pad</strong> so JAWS, NVDA, and Narrator stop announcing raw <code>F, D, S, J, K, L</code> letters and Quick Nav shortcuts while you chord. Use physical key positions even with Urdu, Arabic, or Indic keyboard layouts active. Press <kbd className="text-amber-400">Esc</kbd> anytime to return to the standard textbox, or <kbd className="text-amber-400">Alt + E</kbd> again to turn 6-key entry off. (Tip: in the standard textbox, press <kbd className="text-amber-400">Insert + 2</kbd> in JAWS to cycle typing echo to None.)</li>
+                      <li><strong>Quiet 6-Key Perkins Chording on Windows (<kbd className="text-amber-400">Alt + Shift + E</kbd>):</strong> Press <kbd className="text-amber-400">Alt + Shift + E</kbd> to switch to Direct Braille with SBraille&rsquo;s <strong>Quiet 6-Key Pad</strong> so JAWS, NVDA, and Narrator stop announcing raw <code>F, D, S, J, K, L</code> letters and Quick Nav shortcuts while you chord. Use physical key positions even with Urdu, Arabic, or Indic keyboard layouts active. Press <kbd className="text-amber-400">Esc</kbd> anytime to return to the standard textbox, or <kbd className="text-amber-400">Alt + Shift + E</kbd> again to turn 6-key entry off. (Tip: in the standard textbox, press <kbd className="text-amber-400">Insert + 2</kbd> in JAWS to cycle typing echo to None.)</li>
                     </ul>
                   </div>
 
@@ -1111,8 +1130,12 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                     <h3 className="font-bold text-sky-300 text-sm">Standard Windows, Word &amp; Duxbury Shortcuts</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Desktop Menu Bar (Access Keys):</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Alt / F10 (F,E,V,B,I,T,H)</kbd>
+                        <span>Desktop Menu Bar (Direct):</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Alt + F/E/V/B/I/T/H · F10</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Unified Editor Options:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">F8</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
                         <span>Command Palette (Search All):</span>
@@ -1123,24 +1146,40 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                         <kbd className="font-mono text-amber-400 font-bold">Ctrl + N / O / Shift + O</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Save &amp; Export / Save As .BRF:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + S / F12</kbd>
+                        <span>Save &amp; Export / Save As:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + S / Shift + S / F12</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
                         <span>Print / Direct Braille Emboss:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + P</kbd>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + P / Alt + X</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Rename / Close Document:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">F2 / Ctrl + W</kbd>
+                        <span>Cut / Copy Selection / Paste:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + X / C / V</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Translate / Refresh Braille:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + T / F5</kbd>
+                        <span>Copy All Braille / Clear Text:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + Shift + C / Del</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Rename / Close / Exit App:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">F2 / Ctrl + W / Alt + F4</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Translate / Back-Translate:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + T / Ctrl + Shift + T</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Direct vs Translate / Auto-Tx:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + Shift + D / A</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>ASCII to Dots / Refresh View:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + Shift + G / F5</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
                         <span>Tables / Reading Mode:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">F7 / F9</kbd>
+                        <kbd className="font-mono text-amber-400 font-bold">F7 / F9 (Alt + 8)</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
                         <span>Undo / Redo Edit:</span>
@@ -1155,19 +1194,35 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                         <kbd className="font-mono text-amber-400 font-bold">Ctrl + PgUp / PgDn</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Announce Document Status:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Alt + Shift + S</kbd>
+                        <span>Page Preview / Wrap / Expand:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + Shift + V / W / E</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Speak Line / Cursor Cell Dots:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Alt + Shift + L / D</kbd>
+                        <span>Editor Text Size (- / Reset / +):</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + [ / \ / ]</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Start Menu / Bookmarks:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + Shift + H / B</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Status / Line / Cell Dots:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Alt + Shift + S / L / D</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Hardware Keys / Speech / Sounds:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Alt + Shift + E / V / N</kbd>
+                      </div>
+                      <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
+                        <span>Headers / Image / Updates:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Alt + Shift + F / I / U</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
                         <span>Switch Areas / Shortcuts Help:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">F6 / F1</kbd>
+                        <kbd className="font-mono text-amber-400 font-bold">F6 (Shift+F6) / F1</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>Full Screen / Zoom:</span>
+                        <span>Full Screen / App Zoom:</span>
                         <kbd className="font-mono text-amber-400 font-bold">F11 / Ctrl + = - 0</kbd>
                       </div>
                     </div>
@@ -1203,27 +1258,27 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                   <span>Downloads, Accounts, Daily Online Check &amp; Auto Updates</span>
                 </h2>
                 <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
-                  The <strong>SBraille web app</strong> and the <strong>official SBraille website</strong> share one unified design and account system. Use SBraille right in your browser, install it as a Progressive Web App (PWA), or download standalone offline installers for Windows, Android, Linux, and Apple devices.
+                  The <strong>SBraille web app</strong> and the <strong>official SBraille website</strong> share one unified design and account system. Native standalone installers are available for Windows, Android, and Linux, so SBraille no longer pops up confusing browser install prompts while you are already using the app.
                 </p>
 
                 <div className="space-y-3 text-xs text-slate-300">
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
-                    <h3 className="font-bold text-amber-300 text-sm">Unified Downloads Page &amp; Live Build Date/Time</h3>
+                    <h3 className="font-bold text-amber-300 text-sm">Unified Downloads Page &amp; Build Numbering (v1.0 Build 1+)</h3>
                     <p className="leading-relaxed">
-                      Open the <strong>Downloads</strong> page from the top bar on the Welcome screen, inside your signed-in Account Hub, or anytime from the <a href="https://sbraille.github.io/downloads.html" target="_blank" rel="noopener noreferrer" className="text-sky-300 underline font-semibold">official SBraille Download Center</a>. Every installer card displays its exact file size and last updated date and time (in PKT and UTC), automatically synced whenever a new official release is prepared:
+                      Open the <strong>Downloads</strong> page from the top bar on the Welcome screen, inside your signed-in Account Hub, or anytime from the <a href="https://sbraille.github.io/downloads.html" target="_blank" rel="noopener noreferrer" className="text-sky-300 underline font-semibold">official SBraille Download Center</a>. Starting now, every release includes a sequential build number (<strong>v1.0 Build 1</strong>, <strong>Build 2</strong>, etc.) alongside its date and time (PKT and UTC), shown clearly in the app footer and update notices:
                     </p>
                     <ul className="list-disc pl-5 space-y-1 leading-relaxed">
-                      <li><strong>Windows 10 &amp; 11 (64-bit):</strong> Setup Wizard (<code>SBraille-nsis-1.0.0-Windows.exe</code>) and Portable (<code>SBraille-portable-1.0.0-Windows.exe</code>) with NVDA, JAWS, and Narrator accessibility enabled.</li>
-                      <li><strong>Android 8+ &amp; Smart Notetakers:</strong> Standalone APK (<code>SBraille-1.0.0-Android.apk</code>) for phones, tablets, BrailleNote Touch Plus, and Braille Sense 6.</li>
-                      <li><strong>Linux (64-bit):</strong> Debian package (<code>SBraille-1.0.0-Linux.deb</code>) and portable <code>.AppImage</code> for Orca screen reader users.</li>
-                      <li><strong>iPhone, iPad &amp; Mac:</strong> Install directly from Safari (<em>Share &rarr; Add to Home Screen</em> or <em>File &rarr; Add to Dock&hellip;</em>), or check the Release Archive for optional <code>.dmg</code> builds.</li>
+                      <li><strong>Windows 10 &amp; 11 (64-bit):</strong> Setup Wizard (<code>SBraille-nsis-1.0.x-Windows.exe</code>) and Portable (<code>SBraille-portable-1.0.x-Windows.exe</code>) with NVDA, JAWS, and Narrator accessibility enabled.</li>
+                      <li><strong>Android 8+ &amp; Smart Notetakers:</strong> Standalone APK (<code>SBraille-1.0.x-Android.apk</code>) for phones, tablets, BrailleNote Touch Plus, and Braille Sense 6. On first launch, SBraille automatically prompts you once to add a <strong>Home Screen shortcut</strong>.</li>
+                      <li><strong>Linux (64-bit):</strong> Debian package (<code>SBraille-1.0.x-Linux.deb</code>) and portable <code>.AppImage</code> for Orca screen reader users.</li>
+                      <li><strong>iPhone, iPad &amp; Mac:</strong> Use directly from Safari (<em>Share &rarr; Add to Home Screen</em> or <em>File &rarr; Add to Dock&hellip;</em>), or check the Release Archive for optional <code>.dmg</code> builds.</li>
                     </ul>
                   </div>
 
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
-                    <h3 className="font-bold text-emerald-300 text-sm">Automatic Installer Updates &amp; Notices</h3>
+                    <h3 className="font-bold text-emerald-300 text-sm">Clear Build-Number Update Notices</h3>
                     <p className="leading-relaxed">
-                      Whenever a new version of SBraille is released, native installers are updated automatically along with the build date and time shown on both the app and the official website. Installed Windows, Android, and Linux apps automatically check for newer versions and display an accessible <strong>Update Available</strong> banner with a direct download link for your exact device.
+                      Installed Windows, Android, and Linux apps compare your current build number (for example, <strong>v1.0 Build 1</strong>) against the latest published release and show an accessible <strong>Update Available</strong> banner with the new build number and a direct download link for your exact device.
                     </p>
                   </div>
 
@@ -1252,7 +1307,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
                     <h3 className="font-bold text-sky-300 text-sm">Pakistan Standard Time (PKT) Web Updates &amp; Offline Coverage</h3>
                     <p className="leading-relaxed">
-                      Inside <strong>Settings &rarr; Wizard &amp; Install</strong> (<kbd className="text-amber-400">Alt + I</kbd>), clicking <strong>Check for Offline Updates</strong> verifies your local offline cache and shows PKT timestamps for both your last installed update and the latest web release.
+                      Inside <strong>Settings &rarr; Wizard &amp; Install</strong> (<kbd className="text-amber-400">Alt + Shift + U</kbd>), clicking <strong>Check for Offline Updates</strong> verifies your local offline cache and shows PKT timestamps for both your last installed update and the latest web release.
                     </p>
                     <p className="leading-relaxed">
                       <strong>What Works Offline:</strong> Direct Braille typing, all {availableTables.length}+ built-in Braille tables, 260 embosser profiles, 73 refreshable Braille displays, Perkins &amp; All 64 Cells, Reading Mode with Auto-Scroll, tactile Braille fonts, natural recorded welcome/farewell audio, and opening/saving <code>.brf</code>, <code>.txt</code>, and <code>.ctb</code> files.
@@ -1289,7 +1344,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                   <div className="p-3.5 bg-slate-800/40 rounded-xl border border-slate-700 space-y-2">
                     <h3 className="font-bold text-emerald-400">Physical Keyboard (F-D-S J-K-L)</h3>
                     <p className="text-slate-300">
-                      Turn on <strong>Hardware Keys</strong> inside <em>Document Options</em> (or press <kbd className="text-amber-400">Alt + E</kbd>) to use a USB or Bluetooth keyboard like a Perkins Brailler:
+                      Turn on <strong>Hardware Keys</strong> inside <em>Editor Options</em> (<kbd className="text-amber-400">F8</kbd>) or press <kbd className="text-amber-400">Alt + Shift + E</kbd> to use a USB or Bluetooth keyboard like a Perkins Brailler:
                     </p>
                     <div className="grid grid-cols-2 gap-2 font-mono text-emerald-300 font-bold bg-slate-950/60 p-2.5 rounded-lg border border-slate-800">
                       <div>F=1 · D=2 · S=3</div>
@@ -1432,7 +1487,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                     <strong className="text-white">Paragraph Indent:</strong> Choose BANA 2-cell indent, 3-cell indent, or block style.
                   </div>
                   <div className="p-3 bg-slate-800/40 rounded-xl border border-slate-800">
-                    <strong className="text-white">Running Header &amp; Footer (<kbd className="text-amber-400">Alt + F</kbd>):</strong> Open <strong>Menu &rarr; Running Header &amp; Footer</strong>, <strong>Settings &rarr; Header &amp; Footer</strong>, or Step 4 of the <strong>Startup Setup Wizard</strong> (<kbd className="text-amber-400">Alt + U</kbd>) to add a running book title or footer across embossed pages and exported BRF/PEF files. Any English, Urdu, Arabic (<code>==...==</code>), or Unicode Braille text is automatically translated with your active Braille table, with a live Braille dots preview and independent <strong>Suppress on Page 1</strong> options for both header and footer (while keeping Page 1&apos;s page number intact).
+                    <strong className="text-white">Running Header &amp; Footer (<kbd className="text-amber-400">Alt + Shift + F</kbd>):</strong> Open <strong>Insert &rarr; Running Header &amp; Footer</strong>, <strong>Editor Options (<kbd className="text-amber-400">F8</kbd>)</strong>, <strong>Settings &rarr; Header &amp; Footer</strong>, or Step 4 of the <strong>Startup Setup Wizard</strong> (<kbd className="text-amber-400">Alt + U</kbd>) to add a running book title or footer across embossed pages and exported BRF/PEF files. Any English, Urdu, Arabic (<code>==...==</code>), or Unicode Braille text is automatically translated with your active Braille table, with a live Braille dots preview and independent <strong>Suppress on Page 1</strong> options for both header and footer (while keeping Page 1&apos;s page number intact).
                   </div>
                   <div className="p-3 bg-slate-800/40 rounded-xl border border-slate-800">
                     <strong className="text-white">Braille Page Numbers (<kbd className="text-amber-400">Alt + Y</kbd>):</strong> Place Braille Arabic, Roman, or print-reference page numbers at any top or bottom corner, with custom starting page number and optional prefix.

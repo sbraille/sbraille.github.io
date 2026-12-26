@@ -564,66 +564,38 @@ export const PageSettingsModal: React.FC<PageSettingsModalProps> = ({
               <span>Startup Wizard</span>
             </button>
 
-            {/* Dynamic Offline Update (when installed) OR Install App (when on Web) */}
-            {isInstalled ? (
-              <button
-                type="button"
-                onClick={async () => {
-                  setActiveTab('app');
-                  if (needRefresh) {
-                    screenReader.announce('Applying latest offline update and reloading SBraille', 'assertive');
-                    await applyOfflineUpdate();
-                  } else {
-                    await handleRunUpdateCheck();
-                  }
-                }}
-                disabled={updateStatus === 'checking' || updateStatus === 'updating'}
-                className={`px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm transition flex items-center gap-1.5 min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer ${
-                  needRefresh
-                    ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
-                    : 'bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-200'
-                }`}
-                aria-label={needRefresh ? 'Apply downloaded offline update and reload' : 'Check for latest offline SBraille update'}
-              >
-                <RefreshCw
-                  className={`w-4 h-4 shrink-0 ${updateStatus === 'checking' || updateStatus === 'updating' ? 'animate-spin' : ''}`}
-                  aria-hidden="true"
-                />
-                <span>
-                  {updateStatus === 'checking'
-                    ? 'Checking...'
-                    : needRefresh
-                    ? 'Apply Update'
-                    : 'Check Update'}
-                </span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={async () => {
-                  if (isInstallable) {
-                    const outcome = await install();
-                    if (outcome === 'accepted') {
-                      screenReader.announce('SBraille installed for offline use!', 'assertive');
-                    } else if (outcome === 'unavailable') {
-                      setActiveTab('app');
-                      setShowInstallGuideInline(true);
-                      screenReader.announce('Opened device installation instructions in App and Wizard tab', 'polite');
-                    }
-                  } else {
-                    setActiveTab('app');
-                    setShowInstallGuideInline(true);
-                    screenReader.announce('Opened device installation instructions in App and Wizard tab', 'polite');
-                  }
-                }}
-                className="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/70 text-emerald-200 font-bold text-xs sm:text-sm transition flex items-center gap-1.5 min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer"
-                aria-label="Install SBraille App for offline use on this device"
-                title="Install SBraille App (Offline Ready)"
-              >
-                <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Install App</span>
-              </button>
-            )}
+            {/* Always show Update Check button — no confusing PWA install popup */}
+            <button
+              type="button"
+              onClick={async () => {
+                setActiveTab('app');
+                if (needRefresh) {
+                  screenReader.announce('Applying latest offline update and reloading SBraille', 'assertive');
+                  await applyOfflineUpdate();
+                } else {
+                  await handleRunUpdateCheck();
+                }
+              }}
+              disabled={updateStatus === 'checking' || updateStatus === 'updating'}
+              className={`px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm transition flex items-center gap-1.5 min-h-[44px] whitespace-nowrap shrink-0 cursor-pointer ${
+                needRefresh
+                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                  : 'bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-200'
+              }`}
+              aria-label={needRefresh ? 'Apply downloaded update and reload' : 'Check for latest SBraille update'}
+            >
+              <RefreshCw
+                className={`w-4 h-4 shrink-0 ${updateStatus === 'checking' || updateStatus === 'updating' ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>
+                {updateStatus === 'checking'
+                  ? 'Checking...'
+                  : needRefresh
+                  ? 'Apply Update'
+                  : 'Check Update'}
+              </span>
+            </button>
 
             {!asWindow && (
               <button
@@ -959,7 +931,7 @@ export const PageSettingsModal: React.FC<PageSettingsModalProps> = ({
                     Lines Per Page
                   </label>
                   <p className="text-xs text-slate-400 mb-3 tabular-nums">
-                    Usable lines per page (10 to 45). Excludes top ({draftSettings.margins.top}) &amp; bottom ({draftSettings.margins.bottom}) blank margin lines.
+                    Total lines per page (10 to 45). Uses 1 line for header/page number when active (e.g., {Math.max(5, draftSettings.linesPerPage - ((draftSettings.header.location !== 'none' && draftSettings.header.text.trim()) || (draftSettings.pageNumber.type !== 'none' && (draftSettings.pageNumber.location === 'top-right' || draftSettings.pageNumber.location === 'top-left')) ? 1 : 0) - ((draftSettings.footer.location !== 'none' && draftSettings.footer.text.trim()) || (draftSettings.pageNumber.type !== 'none' && (draftSettings.pageNumber.location === 'bottom-right' || draftSettings.pageNumber.location === 'bottom-center' || draftSettings.pageNumber.location === 'bottom-left')) ? 1 : 0))} content lines now). If header &amp; page numbers are off, all {draftSettings.linesPerPage} lines hold content.
                   </p>
                   <div className="flex items-center gap-2">
                     <button
@@ -1152,7 +1124,7 @@ export const PageSettingsModal: React.FC<PageSettingsModalProps> = ({
                     Left Binding Margin (Cells)
                   </label>
                   <p className="text-xs text-slate-400 mb-2 tabular-nums">
-                    Added <strong>outside</strong> your {draftSettings.charsPerLine}-cell line (total width: {physicalSheetCols} cols).
+                    Added <strong>outside</strong> your {draftSettings.charsPerLine}-cell content line on save/export/emboss (hidden on screen in Print Display; total embossed width: {physicalSheetCols} cols).
                   </p>
                   <input
                     id="leftMarginInput"

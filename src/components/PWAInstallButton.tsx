@@ -7,7 +7,11 @@ interface PWAInstallButtonProps {
   compact?: boolean;
 }
 
-export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = false }) => {
+export const PWAInstallButton: React.FC<PWAInstallButtonProps> = () => {
+  return null;
+};
+
+const _UnusedPWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = false }) => {
   const {
     isInstallable,
     isInstalled,
