@@ -377,46 +377,48 @@ jobs:
             if (mainPath) {
               const pkgMatch = fs.readFileSync(mainPath, "utf8").match(/package\s+([^;]+);/);
               const pkg = pkgMatch ? pkgMatch[1].trim() : "io.github.sbraille.app";
-              const patched = `package ${pkg};
-
-import android.content.Intent;
-import android.content.SharedPreferences;
-import android.content.pm.ShortcutInfo;
-import android.content.pm.ShortcutManager;
-import android.graphics.drawable.Icon;
-import android.os.Build;
-import android.os.Bundle;
-import com.getcapacitor.BridgeActivity;
-
-public class MainActivity extends BridgeActivity {
-  @Override
-  public void onCreate(Bundle savedInstanceState) {
-    super.onCreate(savedInstanceState);
-    requestHomeScreenShortcutOnce();
-  }
-
-  private void requestHomeScreenShortcutOnce() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-    SharedPreferences prefs = getSharedPreferences("sbraille_prefs", MODE_PRIVATE);
-    if (prefs.getBoolean("home_shortcut_requested", false)) return;
-    ShortcutManager sm = getSystemService(ShortcutManager.class);
-    if (sm == null || !sm.isRequestPinShortcutSupported()) return;
-    prefs.edit().putBoolean("home_shortcut_requested", true).apply();
-
-    Intent launchIntent = new Intent(this, MainActivity.class);
-    launchIntent.setAction(Intent.ACTION_MAIN);
-    launchIntent.addCategory(Intent.CATEGORY_LAUNCHER);
-
-    ShortcutInfo shortcut = new ShortcutInfo.Builder(this, "sbraille_home")
-      .setShortLabel("SBraille")
-      .setLongLabel("SBraille - Braille Book Composer")
-      .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
-      .setIntent(launchIntent)
-      .build();
-    sm.requestPinShortcut(shortcut, null);
-  }
-}
-`;
+              const patched = [
+                `package ${pkg};`,
+                "",
+                "import android.content.Intent;",
+                "import android.content.SharedPreferences;",
+                "import android.content.pm.ShortcutInfo;",
+                "import android.content.pm.ShortcutManager;",
+                "import android.graphics.drawable.Icon;",
+                "import android.os.Build;",
+                "import android.os.Bundle;",
+                "import com.getcapacitor.BridgeActivity;",
+                "",
+                "public class MainActivity extends BridgeActivity {",
+                "  @Override",
+                "  public void onCreate(Bundle savedInstanceState) {",
+                "    super.onCreate(savedInstanceState);",
+                "    requestHomeScreenShortcutOnce();",
+                "  }",
+                "",
+                "  private void requestHomeScreenShortcutOnce() {",
+                "    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;",
+                "    SharedPreferences prefs = getSharedPreferences(\"sbraille_prefs\", MODE_PRIVATE);",
+                "    if (prefs.getBoolean(\"home_shortcut_requested\", false)) return;",
+                "    ShortcutManager sm = getSystemService(ShortcutManager.class);",
+                "    if (sm == null || !sm.isRequestPinShortcutSupported()) return;",
+                "    prefs.edit().putBoolean(\"home_shortcut_requested\", true).apply();",
+                "",
+                "    Intent launchIntent = new Intent(this, MainActivity.class);",
+                "    launchIntent.setAction(Intent.ACTION_MAIN);",
+                "    launchIntent.addCategory(Intent.CATEGORY_LAUNCHER);",
+                "",
+                "    ShortcutInfo shortcut = new ShortcutInfo.Builder(this, \"sbraille_home\")",
+                "      .setShortLabel(\"SBraille\")",
+                "      .setLongLabel(\"SBraille - Braille Book Composer\")",
+                "      .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))",
+                "      .setIntent(launchIntent)",
+                "      .build();",
+                "    sm.requestPinShortcut(shortcut, null);",
+                "  }",
+                "}",
+                ""
+              ].join("\n");
               fs.writeFileSync(mainPath, patched, "utf8");
               console.log("Patched MainActivity.java for first-launch Home Screen shortcut:", mainPath);
             }
