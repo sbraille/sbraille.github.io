@@ -115,7 +115,7 @@ export const DEFAULT_PAGE_SETTINGS: PageLayoutSettings = {
   },
   header: {
     text: '',
-    location: 'top-left',
+    location: 'none',
     suppressFirstPage: false
   },
   footer: {
@@ -123,7 +123,7 @@ export const DEFAULT_PAGE_SETTINGS: PageLayoutSettings = {
     location: 'none'
   },
   pageNumber: {
-    type: 'braille-arabic',
+    type: 'none',
     location: 'top-right',
     startNumber: 1,
     prefix: '#'

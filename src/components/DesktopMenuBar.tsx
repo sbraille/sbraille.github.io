@@ -201,15 +201,15 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
         label: 'View',
         mnemonic: 'v',
         items: [
-          { id: 'v-print', label: 'Print Display (Default)', shortcut: 'Alt+1', role: 'menuitemradio', checked: props.displayMode === 'print', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('print') },
-          { id: 'v-book', label: 'Book Pages Layout', shortcut: 'Alt+2', role: 'menuitemradio', checked: props.displayMode === 'book-pages', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('book-pages') },
+          { id: 'v-book', label: 'Braille Page Layout (Default)', shortcut: 'Alt+1', role: 'menuitemradio', checked: props.displayMode === 'book-pages', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('book-pages') },
+          { id: 'v-print', label: 'Print Display', shortcut: 'Alt+2', role: 'menuitemradio', checked: props.displayMode === 'print', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('print') },
           { id: 'v-dots', label: 'Braille Dots View', shortcut: 'Alt+3', role: 'menuitemradio', checked: props.displayMode === 'dots', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('dots') },
           { id: 'v-ascii', label: 'ASCII BRF View', shortcut: 'Alt+4', role: 'menuitemradio', checked: props.displayMode === 'ascii', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('ascii') },
           { id: 'v-dual', label: 'Dual Print & Braille', shortcut: 'Alt+5', role: 'menuitemradio', checked: props.displayMode === 'dual', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('dual') },
           { id: 'v-grid', label: '6-Dot Cell Inspector', shortcut: 'Alt+6', role: 'menuitemradio', checked: props.displayMode === 'grid', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('grid') },
           { id: 'v-stream', label: 'Continuous Stream', shortcut: 'Alt+7', role: 'menuitemradio', checked: props.displayMode === 'unformatted', disabled: !props.hasActiveDocument, onSelect: () => props.onChangeDisplayMode('unformatted') },
           { id: 'sep-v1', separator: true },
-          { id: 'v-preview', label: 'Full Page Preview', shortcut: 'Ctrl+Shift+V', role: 'menuitemcheckbox', checked: props.showPagePreview, disabled: !inWorkspace, onSelect: props.onTogglePagePreview },
+          { id: 'v-preview', label: 'Full Page Preview (vs. Single-Line Bar)', shortcut: 'Ctrl+Shift+V', role: 'menuitemcheckbox', checked: props.showPagePreview, disabled: !inWorkspace, onSelect: props.onTogglePagePreview },
           { id: 'v-expand', label: 'Expanded Editor Height', shortcut: 'Ctrl+Shift+E', role: 'menuitemcheckbox', checked: props.editorExpanded, disabled: !inWorkspace, onSelect: props.onToggleEditorExpanded },
           { id: 'v-wrap', label: 'Word Wrap in Editor', shortcut: 'Ctrl+Shift+W', role: 'menuitemcheckbox', checked: props.editorWordWrap, disabled: !inWorkspace, onSelect: props.onToggleEditorWordWrap },
           { id: 'v-large', label: 'Extra-Large Braille Display', role: 'menuitemcheckbox', checked: props.largeBrailleBar, disabled: !props.hasActiveDocument, onSelect: props.onToggleLargeBrailleBar },
@@ -273,7 +273,6 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
           ...(props.onAnnounceStatus
             ? [{ id: 't-status', label: 'Announce Document Status', shortcut: 'Alt+Shift+S', onSelect: props.onAnnounceStatus }]
             : []),
-          { id: 't-read', label: props.isReadingAloud ? 'Stop Reading Aloud' : 'Read Document Aloud', shortcut: 'Alt+R', disabled: !props.hasActiveDocument, onSelect: props.onToggleReadAloud },
           { id: 't-speech', label: 'Cycle Speech Output Mode', shortcut: 'Alt+Shift+V', onSelect: props.onCycleSpeechMode },
           { id: 'sep-t1', separator: true },
           { id: 't-display', label: 'Braille Display Hardware Settings...', shortcut: 'Alt+D', onSelect: props.onOpenDisplaySettings },

@@ -1124,7 +1124,7 @@ export const PageSettingsModal: React.FC<PageSettingsModalProps> = ({
                     Left Binding Margin (Cells)
                   </label>
                   <p className="text-xs text-slate-400 mb-2 tabular-nums">
-                    Added <strong>outside</strong> your {draftSettings.charsPerLine}-cell content line on save/export/emboss (hidden on screen in Print Display; total embossed width: {physicalSheetCols} cols).
+                    Added <strong>outside</strong> your {draftSettings.charsPerLine}-cell content line on save/export/emboss (hidden on screen for easier reading; total embossed width: {physicalSheetCols} cols).
                   </p>
                   <input
                     id="leftMarginInput"
@@ -1300,7 +1300,7 @@ export const PageSettingsModal: React.FC<PageSettingsModalProps> = ({
                         onChange={e => setDraftSettings(prev => ({ ...prev, header: { ...prev.header, location: e.target.value as any } }))}
                         className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm min-h-[44px]"
                       >
-                        <option value="none">None (No Header)</option>
+                        <option value="none">None / Off (Default — no header)</option>
                         <option value="top-left">Top Left</option>
                         <option value="top-center">Top Center</option>
                         <option value="top-right">Top Right</option>
@@ -1450,7 +1450,7 @@ export const PageSettingsModal: React.FC<PageSettingsModalProps> = ({
                   <label htmlFor="pageNumberTypeSelect" className="block text-sm font-semibold text-slate-200 mb-1">
                     Page Number Type
                   </label>
-                  <p className="text-xs text-slate-400 mb-1.5">Standard Braille format.</p>
+                  <p className="text-xs text-slate-400 mb-1.5">Off by default — turn on anytime if needed.</p>
                   <select
                     id="pageNumberTypeSelect"
                     value={draftSettings.pageNumber.type}
@@ -1460,7 +1460,7 @@ export const PageSettingsModal: React.FC<PageSettingsModalProps> = ({
                     <option value="braille-arabic">Braille Arabic Numerals (#a, #b, #c...)</option>
                     <option value="braille-roman">Braille Roman Numerals (#i, #ii, #iii...)</option>
                     <option value="print-reference">Print Page Reference (p.1, p.2...)</option>
-                    <option value="none">None (Do not print page numbers)</option>
+                    <option value="none">None / Off (Default — do not print page numbers)</option>
                   </select>
                 </div>
 

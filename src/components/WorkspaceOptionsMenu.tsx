@@ -26,7 +26,6 @@ import {
   ArrowRightLeft,
   RefreshCw,
   Volume2,
-  Pause,
   Check,
   Maximize2,
   PanelTop,
@@ -266,8 +265,8 @@ export const WorkspaceOptionsMenu: React.FC<WorkspaceOptionsMenuProps> = ({
   };
 
   const viewFormats: Array<{ id: DisplayMode; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+    { id: 'book-pages', label: 'Braille Page Layout', icon: BookMarked },
     { id: 'print', label: 'Print Display', icon: FileText },
-    { id: 'book-pages', label: 'Book Pages', icon: BookMarked },
     { id: 'dots', label: 'Braille Dots', icon: Eye },
     { id: 'ascii', label: 'ASCII BRF', icon: FileCode },
     { id: 'dual', label: 'Dual Print & Braille', icon: Columns },
@@ -886,28 +885,11 @@ export const WorkspaceOptionsMenu: React.FC<WorkspaceOptionsMenuProps> = ({
               5. Speech &amp; Low-Vision Accessibility
             </h3>
 
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => runAndClose(onToggleReadAloud)}
-                className={`px-3.5 py-3 rounded-xl border-2 text-sm font-bold flex items-center gap-2.5 min-h-[50px] ${
-                  isReadingAloud
-                    ? 'bg-rose-500/25 border-rose-400 text-rose-200'
-                    : 'bg-slate-950 border-slate-600 text-white hover:border-amber-400'
-                }`}
-              >
-                {isReadingAloud ? (
-                  <Pause className="w-5 h-5 shrink-0" aria-hidden="true" />
-                ) : (
-                  <Volume2 className="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true" />
-                )}
-                <span>{isReadingAloud ? 'Stop Reading' : 'Read Aloud'}</span>
-              </button>
-
+            <div>
               <button
                 type="button"
                 onClick={onCycleSpeechRate}
-                className="px-3.5 py-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-600 text-amber-300 font-bold text-sm min-h-[50px]"
+                className="w-full px-3.5 py-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-600 text-amber-300 font-bold text-sm min-h-[50px]"
               >
                 Voice Speed: {speechRate}x
               </button>

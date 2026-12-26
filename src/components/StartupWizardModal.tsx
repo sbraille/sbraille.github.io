@@ -488,16 +488,21 @@ export const StartupWizardModal: React.FC<StartupWizardModalProps> = ({
       linesPerPage: recPreset ? recPreset.lines : 28,
       charsPerLine: recPreset ? recPreset.chars : 34,
       margins: {
-        top: 1,
-        bottom: 1,
-        left: 7,
+        top: 0,
+        bottom: 0,
+        left: 6,
         right: 0
       },
+      header: {
+        text: '',
+        location: 'none',
+        suppressFirstPage: false
+      },
       pageNumber: {
-        type: 'braille-arabic',
+        type: 'none',
         location: 'top-right',
         startNumber: 1,
-        prefix: ''
+        prefix: '#'
       },
       brailleDisplay: {
         ...DEFAULT_BRAILLE_DISPLAY_CONFIG,
@@ -1858,7 +1863,7 @@ export const StartupWizardModal: React.FC<StartupWizardModalProps> = ({
                     <option value="braille-arabic">Braille Arabic (#a, #b, #c)</option>
                     <option value="braille-roman">Braille Roman (i, ii, iii)</option>
                     <option value="print-reference">Print Reference (a#a)</option>
-                    <option value="none">No Page Numbers</option>
+                    <option value="none">No Page Numbers (Off by Default)</option>
                   </select>
                 </div>
 

@@ -86,18 +86,63 @@ export const FooterCopyrightUpdates: React.FC<FooterCopyrightUpdatesProps> = ({
   const rowJustify =
     align === 'center' ? 'justify-center' : 'justify-start';
 
+  if (compact) {
+    return (
+      <div className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0 ${rowJustify} text-[11px] sm:text-xs text-slate-300 ${className}`}>
+        <span className="font-bold text-slate-100 whitespace-nowrap">
+          © {currentYear} SBraille · <span className="text-amber-300 tabular-nums">{displayVersion}</span>
+        </span>
+        <span className="hidden md:inline text-slate-600" aria-hidden="true">|</span>
+        <span className="hidden md:inline tabular-nums whitespace-nowrap">
+          Updated: <strong className="text-slate-100 font-semibold">{displayLastUpdated}</strong>
+        </span>
+        <button
+          type="button"
+          onClick={() => void handleUpdateAction()}
+          disabled={isChecking || isUpdating}
+          className={`inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded border font-semibold transition whitespace-nowrap cursor-pointer disabled:opacity-60 min-h-[24px] text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+            hasUpdate
+              ? 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400 text-emerald-100'
+              : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-amber-200'
+          }`}
+          aria-label={hasUpdate ? 'Apply update and reload SBraille' : 'Check for SBraille updates'}
+        >
+          {isChecking || isUpdating ? (
+            <Loader2 className="w-3 h-3 animate-spin shrink-0" aria-hidden="true" />
+          ) : hasUpdate ? (
+            <Download className="w-3 h-3 shrink-0" aria-hidden="true" />
+          ) : (
+            <RefreshCw className="w-3 h-3 shrink-0" aria-hidden="true" />
+          )}
+          <span>
+            {isUpdating
+              ? 'Updating...'
+              : isChecking
+              ? 'Checking...'
+              : hasUpdate
+              ? 'Update Ready'
+              : 'Updates'}
+          </span>
+        </button>
+        {manualFeedback && (
+          <span role="status" aria-live="polite" className="font-semibold text-emerald-300">
+            {manualFeedback}
+          </span>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className={`flex flex-col gap-1 min-w-0 ${alignClasses} ${className}`}>
       {/* Line 1: Copyright symbol + SBraille + Current Year + Build Number */}
-      <p className={`${compact ? 'text-xs' : 'text-xs sm:text-sm'} font-bold text-slate-100 leading-snug`}>
+      <p className="text-xs sm:text-sm font-bold text-slate-100 leading-snug">
         © {currentYear} SBraille · <span className="text-amber-300 tabular-nums">{displayVersion}</span>
       </p>
 
       {/* Line 2: Last updated time & date + Check for Updates button */}
       <div
-        className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 ${rowJustify} ${
-          compact ? 'text-[11px] sm:text-xs' : 'text-xs'
-        } text-slate-300`}
+        className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 ${rowJustify} text-xs text-slate-300`}
       >
         <span className="tabular-nums">
           Last updated:{' '}
@@ -108,9 +153,7 @@ export const FooterCopyrightUpdates: React.FC<FooterCopyrightUpdatesProps> = ({
           type="button"
           onClick={() => void handleUpdateAction()}
           disabled={isChecking || isUpdating}
-          className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-md border font-semibold transition whitespace-nowrap cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-            compact ? 'min-h-[28px] text-[11px]' : 'min-h-[34px] text-xs'
-          } ${
+          className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-md border font-semibold transition whitespace-nowrap cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 min-h-[34px] text-xs ${
             hasUpdate
               ? 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400 text-emerald-100'
               : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-amber-200'
@@ -162,9 +205,9 @@ export const AppFooter: React.FC<AppFooterProps> = ({
       aria-label="SBraille Application Status Footer"
       className="bg-slate-950 border-t border-slate-700 text-slate-200 shrink-0 z-30"
     >
-      <div className="w-full px-3 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
-        {/* Left: Compact Copyright + Last Updated & Check for Updates */}
-        <div className="flex flex-col gap-0.5 min-w-0">
+      <div className="w-full px-3 sm:px-4 py-1 flex flex-wrap items-center justify-between gap-2">
+        {/* Left: Slim single-row Copyright + Build + Last Updated & Updates */}
+        <div className="flex items-center min-w-0">
           <FooterCopyrightUpdates compact />
           <p className="sr-only">
             Current screen: {WINDOW_DISPLAY_NAMES[activeWindow]}
@@ -179,9 +222,9 @@ export const AppFooter: React.FC<AppFooterProps> = ({
             onClick={onRequestExit}
             disabled={isExiting}
             aria-label="Exit SBraille (Alt + F4)"
-            className="flex items-center justify-center gap-1.5 px-3 py-1 rounded-md bg-slate-800 hover:bg-rose-950 disabled:opacity-50 border border-slate-600 hover:border-rose-400 text-rose-200 text-xs font-semibold transition min-h-[30px] whitespace-nowrap cursor-pointer"
+            className="flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-md bg-slate-800 hover:bg-rose-950 disabled:opacity-50 border border-slate-600 hover:border-rose-400 text-rose-200 text-xs font-semibold transition min-h-[26px] whitespace-nowrap cursor-pointer"
           >
-            <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <LogOut className="w-3 h-3 shrink-0" aria-hidden="true" />
             <span>Exit</span>
           </button>
         </div>

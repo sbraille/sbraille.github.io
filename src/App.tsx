@@ -433,8 +433,8 @@ export default function App() {
 
   // Workspace View & Keyboard Toggles
   const [currentPage, setCurrentPage] = useState<number>(1);
-  // Default to readable Print Display (left margin hidden on screen, included on save/export/emboss)
-  const [displayMode, setDisplayMode] = useState<DisplayMode>('print');
+  // Default to Braille Page Layout (Braille dots page-by-page like Braille paper; left margin hidden on screen, included on save/export/emboss)
+  const [displayMode, setDisplayMode] = useState<DisplayMode>('book-pages');
   const [autoTranslate, setAutoTranslate] = useState<boolean>(true);
   const [settingsTab, setSettingsTab] = useState<SettingsTabId>('dimensions');
   const [tablesInitialView, setTablesInitialView] = useState<'browse' | 'customise'>('browse');
@@ -667,6 +667,7 @@ export default function App() {
       const migratedV5 = localStorage.getItem('sbraille_defaults_migrated_v5') === 'true';
       const migratedV6 = localStorage.getItem('sbraille_defaults_migrated_v6') === 'true';
       const migratedV7 = localStorage.getItem('sbraille_defaults_migrated_v7') === 'true';
+      const migratedV8 = localStorage.getItem('sbraille_defaults_migrated_v8') === 'true';
       const prefsRaw = localStorage.getItem(PREFS_STORAGE_KEY);
       if (prefsRaw) {
         const prefs = JSON.parse(prefsRaw);
@@ -744,7 +745,6 @@ export default function App() {
               },
               pageNumber: {
                 ...mergedSettings.pageNumber,
-                type: mergedSettings.pageNumber.type === 'none' ? 'braille-arabic' : mergedSettings.pageNumber.type,
                 location: 'top-right'
               }
             };
@@ -782,6 +782,28 @@ export default function App() {
             };
           }
 
+          // One-time upgrade: turn off untouched default header & page numbers so all 28 lines hold content by default
+          if (!migratedV8) {
+            const shouldTurnOffHeader =
+              mergedSettings.header.location !== 'none' &&
+              mergedSettings.header.text.trim() === '';
+            const shouldTurnOffPageNumbers =
+              mergedSettings.pageNumber.type === 'braille-arabic' &&
+              mergedSettings.pageNumber.location === 'top-right' &&
+              mergedSettings.pageNumber.startNumber === 1;
+            if (shouldTurnOffHeader || shouldTurnOffPageNumbers) {
+              mergedSettings = {
+                ...mergedSettings,
+                header: shouldTurnOffHeader
+                  ? { ...mergedSettings.header, location: 'none' }
+                  : mergedSettings.header,
+                pageNumber: shouldTurnOffPageNumbers
+                  ? { ...mergedSettings.pageNumber, type: 'none' }
+                  : mergedSettings.pageNumber
+              };
+            }
+          }
+
           setSettings(mergedSettings);
         }
       }
@@ -800,6 +822,9 @@ export default function App() {
       }
       if (!migratedV7) {
         localStorage.setItem('sbraille_defaults_migrated_v7', 'true');
+      }
+      if (!migratedV8) {
+        localStorage.setItem('sbraille_defaults_migrated_v8', 'true');
       }
     } catch {
       // Ignore malformed stored preferences
@@ -4383,15 +4408,15 @@ export default function App() {
           return;
         } else if (key === '1') {
           e.preventDefault();
-          setDisplayMode('print');
+          setDisplayMode('book-pages');
           setShowPagePreview(true);
-          screenReader.announce('Switched to Print Display', 'polite');
+          screenReader.announce('Switched to Braille Page Layout', 'polite');
           return;
         } else if (key === '2') {
           e.preventDefault();
-          setDisplayMode('book-pages');
+          setDisplayMode('print');
           setShowPagePreview(true);
-          screenReader.announce('Switched to Book Pages display', 'polite');
+          screenReader.announce('Switched to Print Display', 'polite');
           return;
         } else if (key === '3') {
           e.preventDefault();
@@ -6376,10 +6401,10 @@ export default function App() {
 
         {/* 2. PROFESSIONAL DESKTOP COMPOSER WORKSPACE (ONE UNIFIED TOOLBAR · CLEAN DISPLAY · FOCUSED EDITOR) */}
         {activeWindow === 'workspace' && (
-          <div className="flex-1 flex flex-col min-h-0 w-full px-2 sm:px-3.5 py-2 gap-2 overflow-hidden">
+          <div className="flex-1 flex flex-col min-h-0 w-full px-1.5 sm:px-2.5 py-1.5 gap-1.5 overflow-hidden">
             {/* SINGLE COMPACT DESKTOP WORKSPACE BAR — Eliminates scattered duplicate buttons for fast screen-reader & keyboard navigation */}
             <section
-              className="bg-slate-900 border border-slate-700 rounded-md px-3 py-1.5 shrink-0"
+              className="bg-slate-900 border border-slate-700 rounded-md px-2.5 py-1 shrink-0"
               aria-label="Document toolbar"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -6824,10 +6849,10 @@ export default function App() {
               )}
             </section>
 
-            {/* MIDDLE REGION: LARGE REFRESHABLE BRAILLE DISPLAY (Previous Line Above · Bold Braille Dots · Next Line Below) */}
+            {/* MIDDLE REGION: BRAILLE PAGE DISPLAY (Single active display: Braille Page Layout by default, or single-line bar when preview is toggled off) */}
             <section
               className={showPagePreview ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'shrink-0 flex flex-col'}
-              aria-label="Refreshable Braille Display directly above typing area"
+              aria-label={showPagePreview ? 'Braille Page Display directly above typing area' : 'Single-Line Braille Display directly above typing area'}
             >
               <BrailleDisplay
                 mode={displayMode}
@@ -7116,10 +7141,10 @@ export default function App() {
                     className={`w-full ${
                       showPagePreview
                         ? editorExpanded
-                          ? 'h-56 sm:h-64 md:h-72 lg:h-[340px]'
-                          : 'h-32 sm:h-40 md:h-48 lg:h-52'
+                          ? 'h-48 sm:h-56 md:h-64 lg:h-72'
+                          : 'h-24 sm:h-28 md:h-32 lg:h-36'
                         : 'flex-1 min-h-[180px] md:min-h-[260px]'
-                    } bg-slate-950 border border-slate-800 focus:border-amber-400/80 rounded-xl p-3.5 font-mono focus:outline-none resize-none md:resize-y leading-relaxed select-text ${
+                    } bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-md p-2.5 sm:p-3 font-mono focus:outline-none resize-none md:resize-y leading-relaxed select-text ${
                       editorWordWrap ? '' : 'overflow-x-auto whitespace-pre'
                     } ${
                       directBrailleFormat === 'unicode'
@@ -7177,10 +7202,10 @@ export default function App() {
                     className={`w-full ${
                       showPagePreview
                         ? editorExpanded
-                          ? 'h-48 sm:h-56 md:h-64 lg:h-[300px]'
-                          : 'h-28 sm:h-36 md:h-40 lg:h-44'
+                          ? 'h-44 sm:h-52 md:h-60 lg:h-64'
+                          : 'h-24 sm:h-28 md:h-32'
                         : 'flex-1 min-h-[160px] md:min-h-[220px]'
-                    } bg-slate-950 border border-slate-800 focus:border-sky-400/80 rounded-xl p-3.5 text-white placeholder-slate-400 focus:outline-none resize-none md:resize-y leading-relaxed select-text ${
+                    } bg-slate-950 border border-slate-700 focus:border-sky-400 rounded-md p-2.5 sm:p-3 text-white placeholder-slate-400 focus:outline-none resize-none md:resize-y leading-relaxed select-text ${
                       /urdu|punjabi.*shahmukhi|saraiki|sindhi|balochi|kashmiri|hindko/i.test(activeTableMeta.language)
                         ? 'sbraille-rtl-urdu'
                         : /arabic|persian|farsi|pashto|kurdish.*sorani/i.test(activeTableMeta.language)
@@ -7202,18 +7227,20 @@ export default function App() {
                     aria-label={`Print editor, ${activeTableMeta.language}`}
                     aria-describedby="sbraille-editor-status"
                   />
-                  {/* Live Translated Braille Dots Strip inside Translate Editor */}
-                  <div
-                    className="bg-slate-950/90 border border-slate-700 rounded-md px-3 py-1.5 flex items-center gap-2.5 overflow-x-auto"
-                    aria-label="Live translated Braille dots for current line"
-                  >
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400 shrink-0">
-                      Braille Dots:
-                    </span>
-                    <span className="braille-font text-xl sm:text-2xl text-amber-300 tracking-widest whitespace-pre">
-                      {((rawUnicode.split('\n')[Math.max(0, cursorPos.line - 1)] || rawUnicode).replace(/⠀+$/g, '') || '⠀')}
-                    </span>
-                  </div>
+                  {/* Live Translated Braille Dots Strip — shown only when full Braille Page Display isn't already showing dots right above */}
+                  {(!showPagePreview || displayMode === 'print') && (
+                    <div
+                      className="bg-slate-950/90 border border-slate-700 rounded-md px-3 py-1.5 flex items-center gap-2.5 overflow-x-auto"
+                      aria-label="Live translated Braille dots for current line"
+                    >
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400 shrink-0">
+                        Braille Dots:
+                      </span>
+                      <span className="braille-font text-xl sm:text-2xl text-amber-300 tracking-widest whitespace-pre">
+                        {((rawUnicode.split('\n')[Math.max(0, cursorPos.line - 1)] || rawUnicode).replace(/⠀+$/g, '') || '⠀')}
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -8006,14 +8033,14 @@ export default function App() {
           { id: 'replace', group: 'Edit', label: 'Find and Replace', shortcut: 'Ctrl+H', disabled: activeWindow !== 'workspace', onSelect: () => openFindBar('replace') },
           { id: 'goto', group: 'Edit', label: 'Go to Line or Braille Page', shortcut: 'Ctrl+G', disabled: activeWindow !== 'workspace', onSelect: () => setGoToModalOpen(true) },
           { id: 'clear', group: 'Edit', label: 'Clear Document Text', shortcut: 'Ctrl+Shift+Del', disabled: activeWindow !== 'workspace', onSelect: handleClearComposer },
-          { id: 'v-print', group: 'View', label: 'View: Print Display (Default)', shortcut: 'Alt+1', disabled: !hasActiveDocument, onSelect: () => { setDisplayMode('print'); setShowPagePreview(true); } },
-          { id: 'v-book', group: 'View', label: 'View: Book Pages Layout', shortcut: 'Alt+2', disabled: !hasActiveDocument, onSelect: () => { setDisplayMode('book-pages'); setShowPagePreview(true); } },
+          { id: 'v-book', group: 'View', label: 'View: Braille Page Layout (Default)', shortcut: 'Alt+1', disabled: !hasActiveDocument, onSelect: () => { setDisplayMode('book-pages'); setShowPagePreview(true); } },
+          { id: 'v-print', group: 'View', label: 'View: Print Display', shortcut: 'Alt+2', disabled: !hasActiveDocument, onSelect: () => { setDisplayMode('print'); setShowPagePreview(true); } },
           { id: 'v-dots', group: 'View', label: 'View: Braille Dots', shortcut: 'Alt+3', disabled: !hasActiveDocument, onSelect: () => { setDisplayMode('dots'); setShowPagePreview(true); } },
           { id: 'v-ascii', group: 'View', label: 'View: ASCII BRF', shortcut: 'Alt+4', disabled: !hasActiveDocument, onSelect: () => { setDisplayMode('ascii'); setShowPagePreview(true); } },
           { id: 'v-dual', group: 'View', label: 'View: Dual Print & Braille', shortcut: 'Alt+5', disabled: !hasActiveDocument, onSelect: () => { setDisplayMode('dual'); setShowPagePreview(true); } },
           { id: 'v-grid', group: 'View', label: 'View: 6-Dot Cell Inspector', shortcut: 'Alt+6', disabled: !hasActiveDocument, onSelect: () => { setDisplayMode('grid'); setShowPagePreview(true); } },
           { id: 'v-stream', group: 'View', label: 'View: Continuous Stream', shortcut: 'Alt+7', disabled: !hasActiveDocument, onSelect: () => { setDisplayMode('unformatted'); setShowPagePreview(true); } },
-          { id: 'v-preview', group: 'View', label: `Toggle Full Page Preview (${showPagePreview ? 'Shown' : 'Hidden'})`, shortcut: 'Ctrl+Shift+V', disabled: activeWindow !== 'workspace', onSelect: () => setShowPagePreview(prev => !prev) },
+          { id: 'v-preview', group: 'View', label: `Toggle Full Page Preview / Single-Line Bar (${showPagePreview ? 'Page View' : 'Single Line'})`, shortcut: 'Ctrl+Shift+V', disabled: activeWindow !== 'workspace', onSelect: () => setShowPagePreview(prev => !prev) },
           { id: 'wrap', group: 'View', label: `Toggle Word Wrap (${editorWordWrap ? 'On' : 'Off'})`, shortcut: 'Ctrl+Shift+W', disabled: activeWindow !== 'workspace', onSelect: () => setEditorWordWrap(prev => !prev) },
           { id: 'expand', group: 'View', label: `Toggle Expanded Editor (${editorExpanded ? 'Expanded' : 'Compact'})`, shortcut: 'Ctrl+Shift+E', disabled: activeWindow !== 'workspace', onSelect: () => setEditorExpanded(prev => !prev) },
           { id: 'font-in', group: 'View', label: 'Increase Editor Text Size', shortcut: 'Ctrl+]', disabled: activeWindow !== 'workspace', onSelect: () => setEditorFontStep(prev => Math.min(3, prev + 1)) },
@@ -8038,7 +8065,6 @@ export default function App() {
           { id: 'hdr-ftr', group: 'Insert', label: 'Running Header & Footer Settings', shortcut: 'Alt+Shift+F', onSelect: () => { setSettingsTab('headers'); navigateToWindow('settings', 'Opened Running Header and Footer Settings'); } },
           { id: 'options', group: 'Tools', label: 'Unified Editor & Document Options', shortcut: 'F8', disabled: activeWindow !== 'workspace', onSelect: () => setWorkspaceMenuOpen(true) },
           { id: 'status', group: 'Tools', label: 'Announce Document Status', shortcut: 'Alt+Shift+S', onSelect: handleAnnounceDocumentStatus },
-          { id: 'read-aloud', group: 'Tools', label: isReadingAloud ? 'Stop Reading Aloud' : 'Read Document Aloud', shortcut: 'Alt+R', disabled: !hasActiveDocument, onSelect: handleToggleReadAloud },
           { id: 'speech-mode', group: 'Tools', label: 'Cycle Speech Output Mode', shortcut: 'Alt+Shift+V', onSelect: handleCycleSpeechMode },
           { id: 'settings', group: 'Tools', label: 'Page Layout & Settings', shortcut: 'Alt+P', onSelect: () => navigateToWindow('settings', 'Opened Settings window') },
           { id: 'display-cfg', group: 'Tools', label: 'Refreshable Braille Display Settings', shortcut: 'Alt+D', onSelect: () => { setSettingsTab('braille-display'); navigateToWindow('settings', 'Opened Braille Display Settings'); } },

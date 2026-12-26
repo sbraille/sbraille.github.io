@@ -556,6 +556,122 @@ html[data-vision-theme="navy-yellow"] .braille-hardware-cell-blank {
   color: #60A5FA;
 }
 
+/* ============================================================================
+ * LOW-VISION BRAILLE PAGE PAPER & ULTRA-SHARP RAISED DOTS (ALL 4 THEMES)
+ * ============================================================================ */
+.braille-page-surface {
+  background-color: #FFFFFF;
+  border-color: #0F172A;
+  color: #000000;
+}
+
+.braille-page-dots {
+  font-family: 'Noto Sans Symbols 2', 'Segoe UI Symbol', 'Apple Braille', 'DejaVu Sans', 'JetBrains Mono', monospace;
+  letter-spacing: 0.16em;
+  font-weight: 800;
+  font-feature-settings: "liga" 0;
+  font-variant-ligatures: none;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-stroke: 0.55px currentColor;
+  text-rendering: geometricPrecision;
+  color: #000000;
+  background-color: transparent !important;
+}
+
+.braille-page-surface .braille-line-even {
+  background-color: rgba(15, 23, 42, 0.04);
+}
+
+.braille-page-surface .braille-line-row:hover {
+  background-color: rgba(29, 78, 216, 0.10);
+}
+
+.braille-page-surface .braille-line-active {
+  background-color: rgba(245, 158, 11, 0.18);
+  box-shadow: inset 0 0 0 2px rgba(180, 83, 9, 0.65);
+}
+
+html[data-vision-theme="high-contrast-light"] .braille-page-surface {
+  background-color: #FFFFFF;
+  border-color: #000000;
+  color: #000000;
+}
+
+html[data-vision-theme="high-contrast-light"] .braille-page-surface .braille-font,
+html[data-vision-theme="high-contrast-light"] .braille-page-surface .braille-page-dots {
+  color: #000000;
+  background-color: transparent !important;
+}
+
+html[data-vision-theme="high-contrast-dark"] .braille-page-surface {
+  background-color: #090F1D;
+  border-color: #FACC15;
+  color: #FEF08A;
+}
+
+html[data-vision-theme="high-contrast-dark"] .braille-page-surface .braille-page-dots {
+  color: #FEF08A;
+}
+
+html[data-vision-theme="high-contrast-dark"] .braille-page-surface .braille-line-even {
+  background-color: rgba(255, 255, 255, 0.035);
+}
+
+html[data-vision-theme="high-contrast-dark"] .braille-page-surface .braille-line-row:hover {
+  background-color: rgba(250, 204, 21, 0.12);
+}
+
+html[data-vision-theme="high-contrast-dark"] .braille-page-surface .braille-line-active {
+  background-color: rgba(250, 204, 21, 0.18);
+  box-shadow: inset 0 0 0 2px rgba(250, 204, 21, 0.7);
+}
+
+html[data-vision-theme="black-yellow"] .braille-page-surface {
+  background-color: #000000;
+  border-color: #FFFF00;
+  color: #FFFF00;
+}
+
+html[data-vision-theme="black-yellow"] .braille-page-surface .braille-page-dots {
+  color: #FFFF00;
+}
+
+html[data-vision-theme="black-yellow"] .braille-page-surface .braille-line-even {
+  background-color: #0F0F00;
+}
+
+html[data-vision-theme="black-yellow"] .braille-page-surface .braille-line-row:hover {
+  background-color: #242400;
+}
+
+html[data-vision-theme="black-yellow"] .braille-page-surface .braille-line-active {
+  background-color: #2A2A00;
+  box-shadow: inset 0 0 0 2px #FFFF00;
+}
+
+html[data-vision-theme="navy-yellow"] .braille-page-surface {
+  background-color: #04112B;
+  border-color: #FFE600;
+  color: #FFE600;
+}
+
+html[data-vision-theme="navy-yellow"] .braille-page-surface .braille-page-dots {
+  color: #FFE600;
+}
+
+html[data-vision-theme="navy-yellow"] .braille-page-surface .braille-line-even {
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+html[data-vision-theme="navy-yellow"] .braille-page-surface .braille-line-row:hover {
+  background-color: rgba(255, 230, 0, 0.12);
+}
+
+html[data-vision-theme="navy-yellow"] .braille-page-surface .braille-line-active {
+  background-color: rgba(255, 230, 0, 0.18);
+  box-shadow: inset 0 0 0 2px #FFE600;
+}
+
 /* Respect Android/OS reduced motion accessibility preferences */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

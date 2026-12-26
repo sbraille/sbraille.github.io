@@ -137,7 +137,7 @@ export const Header: React.FC<HeaderProps> = ({
       className="sticky top-0 z-40 bg-slate-900 border-b border-slate-700 text-white shrink-0"
       role="banner"
     >
-      <div className="w-full px-2.5 sm:px-3.5 h-12 flex items-center justify-between gap-2">
+      <div className="w-full px-2.5 sm:px-3.5 h-10 flex items-center justify-between gap-2">
         {/* Left: Compact Desktop App Menu, Back/Home, Brand & Active Document Title */}
         <div className="flex items-center gap-1.5 min-w-0">
           <button

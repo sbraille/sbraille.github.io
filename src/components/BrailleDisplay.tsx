@@ -23,7 +23,7 @@ import {
 } from '../utils/brailleDisplayCatalog';
 import { TactileBrailleCell } from './TactileBrailleCell';
 import { RefreshableBrailleHardwareStrip } from './RefreshableBrailleHardwareStrip';
-import { ChevronLeft, ChevronRight, BookOpen, Volume2, Pause, Lock } from 'lucide-react';
+import { ChevronLeft, ChevronRight, BookOpen, Lock } from 'lucide-react';
 
 interface BrailleDisplayProps {
   mode: DisplayMode;
@@ -105,7 +105,6 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
   onProFeatureBlocked
 }) => {
   const [inspectedCell, setInspectedCell] = useState<{ char: string; line: number; col: number; desc: string } | null>(null);
-  const [isPageSpeaking, setIsPageSpeaking] = useState<boolean>(false);
   const [tactilePinMode, setTactilePinMode] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('sbraille_tactile_pin_mode') === 'true';
@@ -318,7 +317,8 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
       const lineInPage = displayLines[idx].lineInPage;
       const isHeaderRow =
         lineInPage === settings.margins.top + 1 &&
-        (settings.header.location !== 'none' || settings.pageNumber.location === 'top-right');
+        ((settings.header.location !== 'none' && settings.header.text.trim().length > 0) ||
+          (settings.pageNumber.type !== 'none' && settings.pageNumber.location === 'top-right'));
       return !isHeaderRow || nonEmptyOnPage.length === 1;
     });
 
@@ -614,32 +614,23 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
     }
   };
 
-  const handleReadPageAloud = () => {
-    if (isPageSpeaking || screenReader.isSpeaking()) {
-      screenReader.stopSpeech();
-      setIsPageSpeaking(false);
-      screenReader.announce('Speech stopped', 'polite');
-    } else {
-      const pageText = activePageData.printLines.filter(l => l.trim()).join(' ') || activePageData.unicodeLines.join(' ');
-      if (!pageText.trim()) {
-        screenReader.announce(`Page ${currentPage} is empty`, 'polite');
-        return;
-      }
-      setIsPageSpeaking(true);
-      screenReader.readText(pageText, () => setIsPageSpeaking(false));
-    }
-  };
-
   const brailleFontSizeClass =
-    settings.appearance?.brailleSize === 'xlarge'
-      ? 'text-xl sm:text-3xl leading-loose'
+    extraLargeBrailleBar || settings.appearance?.brailleSize === 'xlarge'
+      ? 'text-3xl sm:text-4xl lg:text-[2.65rem] leading-[1.55]'
       : settings.appearance?.brailleSize === 'large'
-      ? 'text-lg sm:text-2xl leading-relaxed'
-      : 'text-base sm:text-lg leading-relaxed';
+      ? 'text-2xl sm:text-3xl lg:text-[2.2rem] leading-[1.55]'
+      : 'text-xl sm:text-2xl lg:text-[1.95rem] leading-[1.6]';
 
   const highContrast = settings.appearance?.highContrastDots === true;
   const showRuler = settings.appearance?.showLineRuler !== false;
-  const showBinding = settings.appearance?.showBindingGuide !== false && settings.margins.left > 0;
+  const stripLeadingMargin = (text: string, marginCells: number): string => {
+    if (!text || marginCells <= 0) return text;
+    let i = 0;
+    while (i < marginCells && i < text.length && (text[i] === ' ' || text[i] === '\u2800')) {
+      i++;
+    }
+    return i === marginCells ? text.slice(i) : text;
+  };
 
   // Compute cursor column relative to current wrapped segment when in display-model mode
   const activeRelativeCursorCol =
@@ -689,8 +680,8 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
   }, [inspectedCell, effectiveRawAscii, activeCursorLine, activeCursorCol, effectiveCodeTableId, tableId]);
 
   const DISPLAY_MODE_TABS: { id: DisplayMode; label: string; shortcut: string }[] = [
-    { id: 'print', label: 'Print Display', shortcut: 'Alt+1' },
-    { id: 'book-pages', label: 'Book Pages', shortcut: 'Alt+2' },
+    { id: 'book-pages', label: 'Braille Page Layout', shortcut: 'Alt+1' },
+    { id: 'print', label: 'Print Display', shortcut: 'Alt+2' },
     { id: 'dots', label: 'Braille Dots', shortcut: 'Alt+3' },
     { id: 'ascii', label: 'ASCII BRF + Dots', shortcut: 'Alt+4' },
     { id: 'dual', label: 'Dual Print & Braille', shortcut: 'Alt+5' },
@@ -720,8 +711,8 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
       : 'text-base sm:text-lg leading-relaxed';
 
   return (
-    <div className="flex flex-col h-full gap-2.5 overflow-hidden">
-      {/* Optional Full Document Preview (Print / Book Pages / Dots / ASCII / Dual / Cells / Stream) — Locked in Personal Use Only */}
+    <div className="flex flex-col h-full overflow-hidden">
+      {/* Optional Full Document Preview (Single unified display — Braille Page Layout by default) */}
       {showPagePreview && !personalUseSingleLineMode && (
         <div
           id="sbraille-display-region"
@@ -729,65 +720,98 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
           aria-label="Document Display Region"
           className="flex-1 min-h-0 flex flex-col bg-slate-950 text-slate-100 rounded-md overflow-hidden border border-slate-600 focus:outline-none"
         >
-          {/* Display Type Switcher Bar */}
-          {onChangeMode && (
-            <div
-              className="flex flex-wrap items-center justify-between gap-1 px-2.5 py-1 bg-slate-900 border-b border-slate-700 shrink-0"
-              role="tablist"
-              aria-label="Display View Modes"
-            >
-              <div className="flex flex-wrap items-center gap-1">
-                {DISPLAY_MODE_TABS.map(tab => {
-                  const isActive = mode === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => onChangeMode(tab.id)}
-                      className={`px-2 py-1 rounded text-xs font-semibold transition min-h-[28px] flex items-center gap-1 cursor-pointer ${
-                        isActive
-                          ? 'bg-amber-400 text-slate-950'
-                          : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
-                      }`}
-                      title={`${tab.label} (${tab.shortcut})`}
-                    >
-                      <span>{tab.label}</span>
-                    </button>
-                  );
-                })}
+          {/* Single Ultra-Compact Display Header Bar (Replaces multi-row tab strip + duplicate page info bar) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1 bg-slate-900 border-b border-slate-700 shrink-0 min-h-[34px]">
+            <div className="flex items-center gap-2 min-w-0">
+              <BookOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+              {onChangeMode ? (
+                <select
+                  value={mode}
+                  onChange={(e) => onChangeMode(e.target.value as DisplayMode)}
+                  aria-label="Display view format (Alt + 1 to Alt + 7)"
+                  className="bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded px-2 py-0.5 text-xs font-bold text-white min-h-[26px] cursor-pointer focus:border-amber-400"
+                >
+                  {DISPLAY_MODE_TABS.map(tab => (
+                    <option key={tab.id} value={tab.id}>
+                      {tab.label} ({tab.shortcut})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="text-xs font-bold text-white">Braille Page Layout</span>
+              )}
+              <span className="text-[11px] sm:text-xs text-slate-300 tabular-nums hidden sm:inline truncate">
+                {computedContentLines} content
+                {hasHeaderTextOrTopPageNum ? ' + 1 header' : ''} ({settings.linesPerPage} lines) · {settings.charsPerLine} cells
+                {settings.margins.left > 0 ? ` · ${settings.margins.left}-cell left margin hidden` : ''}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1">
+                <label htmlFor="sbraille-page-jump" className="text-[11px] text-slate-300 hidden md:inline">
+                  Page
+                </label>
+                <input
+                  id="sbraille-page-jump"
+                  type="number"
+                  min="1"
+                  max={limitEmbossingDisplayToFirstPage ? 1 : book.totalPages}
+                  value={effectiveCurrentPage}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value, 10);
+                    if (limitEmbossingDisplayToFirstPage && val > 1) {
+                      audioFeedback.playBoundaryBump();
+                      triggerEmbossingDisplayProPrompt();
+                      return;
+                    }
+                    if (val >= 1 && val <= book.totalPages) {
+                      onPageChange(val);
+                      scrollDisplayToTop();
+                      audioFeedback.playPageTurn();
+                    }
+                  }}
+                  className="w-11 text-center bg-slate-950 border border-slate-600 rounded py-0.5 text-xs font-mono font-bold text-amber-300 min-h-[26px] tabular-nums"
+                  aria-label={
+                    limitEmbossingDisplayToFirstPage
+                      ? 'Page 1 preview on Free Personal Edition'
+                      : 'Jump to page number'
+                  }
+                />
+                <span className="text-[11px] text-slate-300 font-mono tabular-nums">/ {book.totalPages}</span>
               </div>
+
               <button
                 type="button"
                 onClick={handleToggleTactilePins}
                 aria-pressed={tactilePinMode}
-                className={`px-2 py-1 rounded text-xs font-semibold border transition min-h-[28px] cursor-pointer ${
+                className={`px-2 py-0.5 rounded text-[11px] font-semibold border transition min-h-[26px] cursor-pointer whitespace-nowrap ${
                   tactilePinMode
-                    ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                    : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200'
+                    ? 'bg-amber-400 border-amber-300 text-slate-950'
+                    : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-100'
                 }`}
+                title="Switch between Unicode Braille dots and 6-dot tactile pin graphics"
               >
-                {tactilePinMode ? '6-Dot Pins: On' : 'Unicode Dots'}
+                {tactilePinMode ? '6-Dot Pins' : 'Bold Dots'}
               </button>
             </div>
-          )}
+          </div>
 
           {/* Free Plan First-Page-Only Embossing Display Notice */}
           {limitEmbossingDisplayToFirstPage && book.totalPages > 1 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-1.5 bg-amber-950/35 border-b border-amber-500/30 text-xs shrink-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1 bg-amber-950/35 border-b border-amber-500/30 text-xs shrink-0">
               <div className="flex items-center gap-2 text-amber-100">
                 <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
                 <span>
-                  Embossing Display Mode shows <strong className="text-white tabular-nums">Page 1 of {book.totalPages}</strong> on the Free Personal Edition.
+                  Page 1 preview of <strong className="text-white tabular-nums">{book.totalPages}</strong> on Free Edition.
                 </span>
               </div>
               <button
                 type="button"
                 onClick={triggerEmbossingDisplayProPrompt}
-                className="px-2.5 py-1 rounded bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="px-2 py-0.5 rounded bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                Unlock All Pages with Pro
+                Unlock All Pages
               </button>
             </div>
           )}
@@ -797,7 +821,7 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
             type="button"
             onClick={handlePrevPage}
             disabled={effectiveCurrentPage <= 1}
-            className={`w-full px-4 py-1.5 border-b transition-colors flex items-center justify-center gap-2 font-bold text-sm min-h-[38px] shrink-0 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-300 ${
+            className={`w-full px-3 py-1 border-b transition-colors flex items-center justify-center gap-1.5 font-bold text-xs sm:text-sm min-h-[34px] shrink-0 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-300 ${
               effectiveCurrentPage > 1
                 ? 'bg-sky-950 hover:bg-sky-900 border-sky-500/70 text-sky-100 cursor-pointer'
                 : 'bg-slate-900 border-slate-700 text-slate-500 cursor-not-allowed'
@@ -812,87 +836,16 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
             </span>
           </button>
 
-          {/* 0. DEFAULT PRINT DISPLAY MODE (Low-Vision Readable, Left Margin Hidden on Screen) */}
+          {/* 0. PRINT DISPLAY MODE (Low-Vision Readable, Left Margin Hidden on Screen) */}
           {mode === 'print' && (
             <div className="flex flex-col flex-1 min-h-0 overflow-hidden" role="region" aria-label="Print Display">
-              {/* Compact Info & Read Aloud Strip */}
-              <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2 bg-slate-900/90 border-b border-slate-700 shrink-0">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs sm:text-sm">
-                  <BookOpen className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
-                  <span className="font-bold text-white tabular-nums">
-                    Page {effectiveCurrentPage} of {book.totalPages}
-                  </span>
-                  <span className="text-slate-400 tabular-nums">
-                    · {computedContentLines} content lines
-                    {hasHeaderTextOrTopPageNum ? ' + 1 header line' : ''} ({settings.linesPerPage} total)
-                  </span>
-                  <span className="text-slate-400 hidden md:inline tabular-nums">
-                    · {settings.charsPerLine} chars/line
-                    {settings.margins.left > 0 ? ` (${settings.margins.left}-cell left margin hidden on screen)` : ''}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1">
-                    <input
-                      type="number"
-                      min="1"
-                      max={limitEmbossingDisplayToFirstPage ? 1 : book.totalPages}
-                      value={effectiveCurrentPage}
-                      onChange={(e) => {
-                        const val = parseInt(e.target.value, 10);
-                        if (limitEmbossingDisplayToFirstPage && val > 1) {
-                          audioFeedback.playBoundaryBump();
-                          triggerEmbossingDisplayProPrompt();
-                          return;
-                        }
-                        if (val >= 1 && val <= book.totalPages) {
-                          onPageChange(val);
-                          scrollDisplayToTop();
-                          audioFeedback.playPageTurn();
-                        }
-                      }}
-                      className="w-12 text-center bg-slate-950 border border-slate-600 rounded-md py-1 text-xs sm:text-sm font-mono font-bold text-amber-300 min-h-[38px] tabular-nums"
-                      aria-label="Jump to page number"
-                    />
-                    <span className="text-xs text-slate-300 font-mono tabular-nums">/ {book.totalPages}</span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleReadPageAloud}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-bold transition min-h-[40px] cursor-pointer ${
-                      isPageSpeaking
-                        ? 'bg-rose-500/20 border-rose-400 text-rose-200'
-                        : 'bg-slate-800 hover:bg-slate-700 text-white border-slate-600'
-                    }`}
-                    aria-label={isPageSpeaking ? 'Stop reading page aloud' : 'Read current page aloud'}
-                  >
-                    {isPageSpeaking ? (
-                      <>
-                        <Pause className="w-4 h-4 text-rose-300" aria-hidden="true" />
-                        <span className="hidden sm:inline">Stop</span>
-                      </>
-                    ) : (
-                      <>
-                        <Volume2 className="w-4 h-4 text-amber-300" aria-hidden="true" />
-                        <span className="hidden sm:inline">Read Page</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* Clean, Low-Vision Readable Print Page Surface (Left Margin Hidden on Screen) */}
               <div
                 ref={displayScrollRef}
-                className="flex-1 min-h-0 overflow-auto p-3 sm:p-5 bg-slate-950 flex justify-center"
+                className="flex-1 min-h-0 overflow-auto p-1.5 sm:p-2.5 bg-slate-950 flex justify-center"
               >
                 <div
-                  className={`w-full max-w-4xl border-2 rounded-2xl px-4 sm:px-7 py-4 sm:py-6 shadow-2xl ${
-                    highContrast
-                      ? 'bg-black border-yellow-400 text-yellow-100'
-                      : 'bg-slate-900 border-slate-600 text-white'
+                  className={`braille-page-surface w-full border-2 rounded-lg px-3 sm:px-6 py-3 sm:py-4 shadow-lg ${
+                    highContrast ? 'border-yellow-400' : ''
                   }`}
                 >
                   <div className={`font-sans select-text space-y-1.5 ${printFontSizeClass}`}>
@@ -987,150 +940,27 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
             </div>
           )}
 
-          {/* 1. Page-by-Page Book Preview Mode */}
+          {/* 1. Braille Page Layout (Default — Ultra-Crisp Low-Vision Braille Dots on Full-Width Paper, Left Margin Hidden on Screen) */}
           {mode === 'book-pages' && (
-        <div className="flex flex-col flex-1 overflow-hidden" role="region" aria-label="Braille Book Page Reader">
-          {/* Top Page Control Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-1.5 bg-slate-900/80 border-b border-slate-800 shrink-0">
-            <div className="flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-amber-400" aria-hidden="true" />
-              <span className="text-xs sm:text-sm font-bold text-white tabular-nums">
-                Page {effectiveCurrentPage} of {book.totalPages}
-              </span>
-              {limitEmbossingDisplayToFirstPage && book.totalPages > 1 && (
-                <span className="text-xs text-amber-300 hidden md:inline">
-                  · First Page Preview
-                </span>
-              )}
-              <span className="text-xs text-slate-400 hidden sm:inline tabular-nums">
-                {settings.linesPerPage} lines · {settings.charsPerLine} cells
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={handlePrevPage}
-                disabled={effectiveCurrentPage <= 1}
-                className="p-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-200"
-                aria-label="Previous Page (Alt + Left Arrow)"
-              >
-                <ChevronLeft className="w-5 h-5" aria-hidden="true" />
-              </button>
-
-              <div className="flex items-center gap-1 px-1">
-                <input
-                  type="number"
-                  min="1"
-                  max={limitEmbossingDisplayToFirstPage ? 1 : book.totalPages}
-                  value={effectiveCurrentPage}
-                  onChange={(e) => {
-                    const val = parseInt(e.target.value, 10);
-                    if (limitEmbossingDisplayToFirstPage && val > 1) {
-                      audioFeedback.playBoundaryBump();
-                      triggerEmbossingDisplayProPrompt();
-                      return;
-                    }
-                    if (val >= 1 && val <= book.totalPages) {
-                      onPageChange(val);
-                      audioFeedback.playPageTurn();
-                    }
-                  }}
-                  className="w-12 text-center bg-slate-950 border border-slate-700 rounded-md py-1 text-xs font-mono font-bold text-amber-400 min-h-[38px] tabular-nums"
-                  aria-label={
-                    limitEmbossingDisplayToFirstPage
-                      ? 'Page 1 preview on Free Personal Edition'
-                      : 'Jump to page number'
-                  }
-                />
-                <span className="text-xs text-slate-400 font-mono tabular-nums">/ {book.totalPages}</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleNextPage}
-                disabled={!limitEmbossingDisplayToFirstPage && effectiveCurrentPage >= book.totalPages}
-                className={`p-1.5 rounded-lg border transition min-h-[44px] min-w-[44px] flex items-center justify-center ${
-                  limitEmbossingDisplayToFirstPage && book.totalPages > 1
-                    ? 'border-amber-500/50 bg-amber-950/40 hover:bg-amber-900/50 text-amber-300 cursor-pointer'
-                    : 'border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200'
-                }`}
-                aria-label={
-                  limitEmbossingDisplayToFirstPage && book.totalPages > 1
-                    ? 'Next Page — SBraille Pro feature'
-                    : 'Next Page (Alt + Right Arrow)'
-                }
-                title={
-                  limitEmbossingDisplayToFirstPage && book.totalPages > 1
-                    ? 'Viewing Page 2+ in Embossing Display Mode is a Pro feature'
-                    : 'Next Page (Alt + Right Arrow)'
-                }
-              >
-                {limitEmbossingDisplayToFirstPage && book.totalPages > 1 ? (
-                  <Lock className="w-4 h-4" aria-hidden="true" />
-                ) : (
-                  <ChevronRight className="w-5 h-5" aria-hidden="true" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleReadPageAloud}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition min-h-[44px] ${
-                  isPageSpeaking
-                    ? 'bg-rose-500/20 border-rose-500/50 text-rose-300'
-                    : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
-                }`}
-                aria-label={isPageSpeaking ? 'Stop reading page aloud' : 'Read current braille page aloud'}
-              >
-                {isPageSpeaking ? (
-                  <>
-                    <Pause className="w-4 h-4 text-rose-400" aria-hidden="true" />
-                    <span className="hidden sm:inline">Stop</span>
-                  </>
-                ) : (
-                  <>
-                    <Volume2 className="w-4 h-4 text-amber-400" aria-hidden="true" />
-                    <span className="hidden sm:inline">Read Page</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* Physical Embossed Page Viewport */}
-          <div className="flex-1 overflow-auto p-2.5 sm:p-5 bg-slate-950 flex justify-center">
+        <div className="flex flex-col flex-1 min-h-0 overflow-hidden" role="region" aria-label="Braille Page Layout">
+          {/* Clean Full-Width Braille Paper Viewport (Left Margin Hidden on Screen for Easier Reading) */}
+          <div ref={displayScrollRef} className="flex-1 min-h-0 overflow-auto p-1.5 sm:p-2.5 bg-slate-950 flex justify-center">
             <div
-              className={`w-full max-w-4xl border-2 rounded-2xl p-3 sm:p-6 shadow-2xl relative ${
-                highContrast
-                  ? 'bg-black border-yellow-400'
-                  : 'bg-slate-900/95 border-slate-700'
+              className={`braille-page-surface w-full border-2 rounded-lg px-3 sm:px-5 py-2.5 sm:py-3.5 shadow-lg relative ${
+                highContrast ? 'border-yellow-400' : ''
               }`}
               style={{ minHeight: `${Math.max(12, settings.linesPerPage * 1.45)}rem` }}
             >
-              {showBinding && (
-                <div
-                  className="absolute top-0 bottom-0 left-0 bg-amber-500/5 border-r border-dashed border-amber-500/25 pointer-events-none flex flex-col justify-around items-center py-6"
-                  style={{ width: `${Math.max(2, settings.margins.left) * 1.15}rem` }}
-                  aria-hidden="true"
-                >
-                  <div className="w-2.5 h-2.5 rounded-full border border-amber-400/40 bg-slate-950/60" />
-                  <div className="w-2.5 h-2.5 rounded-full border border-amber-400/40 bg-slate-950/60" />
-                  <div className="w-2.5 h-2.5 rounded-full border border-amber-400/40 bg-slate-950/60" />
-                  <div className="w-2.5 h-2.5 rounded-full border border-amber-400/40 bg-slate-950/60" />
-                </div>
-              )}
-
-              <div className={`font-mono select-text space-y-1 ${brailleFontSizeClass}`}>
-                {activePageData?.unicodeLines.map((line, lineIdx) => {
-                  const isHeader =
-                    lineIdx === settings.margins.top &&
-                    (settings.header.location !== 'none' || settings.pageNumber.location === 'top-right');
-                  const isFooter =
-                    lineIdx === settings.linesPerPage - settings.margins.bottom - 1 &&
-                    settings.footer.location !== 'none';
-                  const asciiLine = activePageData.lines[lineIdx] || '';
+              <div className={`font-mono select-text space-y-0.5 ${brailleFontSizeClass}`}>
+                {activePageData?.unicodeLines.map((rawLine, lineIdx) => {
+                  const headerRowIdx = Math.max(0, settings.margins.top);
+                  const footerRowIdx = settings.linesPerPage + Math.max(0, settings.margins.top) - 1;
+                  const isHeader = hasHeaderTextOrTopPageNum && lineIdx === headerRowIdx;
+                  const isFooter = hasFooterTextOrBottomPageNum && lineIdx === footerRowIdx;
+                  const line = stripLeadingMargin(rawLine, settings.margins.left).replace(/[\u2800\s]+$/g, '');
+                  const asciiLine = stripLeadingMargin(activePageData.lines[lineIdx] || '', settings.margins.left).replace(/\s+$/g, '');
                   const isActiveOnDisplay = lineIdx === activeEmbossedLineInPage;
+                  const isEvenRow = lineIdx % 2 === 1;
 
                   return (
                     <div
@@ -1143,22 +973,24 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
                           if (targetIdx >= 0) setDisplayLineIdx(targetIdx);
                         }
                       }}
-                      className={`flex items-center group hover:bg-slate-800/50 rounded px-1 transition ${
-                        isActiveOnDisplay ? 'bg-amber-500/15 ring-1 ring-amber-400/50' : ''
+                      className={`braille-line-row flex items-center rounded px-2 py-0.5 transition ${
+                        isActiveOnDisplay
+                          ? 'braille-line-active'
+                          : isEvenRow
+                          ? 'braille-line-even'
+                          : ''
                       } ${
                         isHeader
-                          ? 'text-amber-300 font-bold border-b border-slate-800 pb-0.5'
+                          ? 'font-bold border-b-2 border-slate-500/60 pb-1.5 mb-1.5'
                           : isFooter
-                          ? 'text-sky-300 border-t border-slate-800 pt-0.5'
-                          : highContrast
-                          ? 'text-yellow-300'
-                          : 'text-slate-100'
+                          ? 'border-t-2 border-slate-500/60 pt-1.5 mt-1.5'
+                          : ''
                       }`}
                     >
                       {showRuler && (
                         <span
-                          className={`w-7 text-[11px] font-mono select-none shrink-0 tabular-nums ${
-                            isActiveOnDisplay ? 'text-amber-300 font-bold' : 'text-slate-400'
+                          className={`w-7 sm:w-8 text-xs sm:text-sm font-mono font-bold select-none shrink-0 tabular-nums mr-1.5 ${
+                            isActiveOnDisplay ? 'text-amber-400' : 'text-slate-400'
                           }`}
                           aria-hidden="true"
                         >
@@ -1167,9 +999,9 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
                       )}
 
                       {tactilePinMode ? (
-                        <div className="flex items-center gap-0.5 overflow-x-auto py-0.5">
+                        <div className="flex items-center gap-1 overflow-x-auto py-0.5">
                           {asciiLine.trim().length === 0 ? (
-                            <span className="text-slate-500 text-xs italic px-1">·</span>
+                            <span className="select-none">{'\u00A0'}</span>
                           ) : (
                             Array.from(asciiLine).map((ch, cellIdx) => (
                               <button
@@ -1179,21 +1011,21 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
                                 className="p-0.5 rounded hover:bg-amber-500/20 focus:bg-amber-500/25 transition shrink-0"
                                 aria-label={`Line ${lineIdx + 1}, Cell ${cellIdx + 1}: ${describeCellForTable(ch, tableId)}`}
                               >
-                                <TactileBrailleCell char={ch} size="xs" highContrast={highContrast} />
+                                <TactileBrailleCell char={ch} size={extraLargeBrailleBar ? 'sm' : 'xs'} highContrast={highContrast} />
                               </button>
                             ))
                           )}
                         </div>
                       ) : (
-                        <div className="braille-font tracking-widest whitespace-pre overflow-x-auto">
+                        <div className="braille-page-dots whitespace-pre overflow-x-auto min-h-[1.35em] flex-1">
                           {line.length === 0 ? (
-                            <span className="text-slate-500 select-none">·</span>
+                            <span className="select-none">{'\u00A0'}</span>
                           ) : (
                             Array.from(line).map((ch, cellIdx) => (
                               <span
                                 key={cellIdx}
                                 onClick={() => handleCellSelect(ch, lineIdx, cellIdx)}
-                                className="inline-block hover:bg-amber-400 hover:text-slate-950 rounded px-0.5 cursor-pointer transition"
+                                className="inline-block hover:bg-amber-400 hover:text-slate-950 rounded px-[1px] cursor-pointer transition"
                                 role="button"
                                 tabIndex={0}
                                 onKeyDown={(e) => {
@@ -1524,8 +1356,9 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
         </div>
       )}
 
-      {/* PROMINENT LARGE REFRESHABLE BRAILLE DISPLAY — ALWAYS ANCHORED IMMEDIATELY ABOVE THE TYPING AREA */}
-      <div className="shrink-0">
+      {/* SINGLE-LINE REFRESHABLE BRAILLE DISPLAY — SHOWN ONLY WHEN FULL PAGE PREVIEW IS OFF OR IN SINGLE-LINE MODE (never stacked below the page layout) */}
+      {(!showPagePreview || personalUseSingleLineMode) && (
+      <div id="sbraille-display-region" tabIndex={-1} aria-label="Single-Line Braille Display" className="shrink-0 focus:outline-none">
         <RefreshableBrailleHardwareStrip
           config={effectiveDisplayConfig}
           lines={displayLines}
@@ -1570,6 +1403,7 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
           }
         />
       </div>
+      )}
     </div>
   );
 };

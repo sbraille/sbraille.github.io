@@ -55,12 +55,12 @@ export type ParagraphIndentStyle = 'bana-2cell' | 'indent-3cell' | 'block';
 
 export interface PageLayoutSettings {
   preset: PagePreset;
-  linesPerPage: number;       // Total lines per page including header/footer line when enabled (default 28: 27 content + 1 header/page#, or 28 content when neither is enabled)
+  linesPerPage: number;       // Total lines per page (default 28: header & page numbers are off by default so all 28 hold content; turning either on reserves 1 line, leaving 27 content lines)
   charsPerLine: number;       // Content characters per line (NOT reduced by left margin; default 34, range 15-55)
   margins: {
     top: number;              // Extra blank lines ABOVE page block (0-5, default 0)
     bottom: number;           // Extra blank lines BELOW page block (0-5, default 0)
-    left: number;             // Binding margin cells added OUTSIDE charsPerLine on save/export/emboss (hidden on screen in Print Display; 0-10, default 6)
+    left: number;             // Binding margin cells added OUTSIDE charsPerLine on save/export/emboss (hidden on screen for easier reading; 0-10, default 6)
     right: number;            // reserved right cells inside charsPerLine (0-8, default 0)
   };
   header: {
@@ -91,12 +91,12 @@ export interface PageLayoutSettings {
 }
 
 export type DisplayMode = 
-  | 'print'         // Default Print Display (readable text, left margin hidden on screen, low-vision friendly)
+  | 'book-pages'    // Default Braille Page Layout (Braille dots page-by-page like Braille paper, left margin hidden on screen)
+  | 'print'         // Print Display (back-translated readable text, left margin hidden on screen)
   | 'dots'          // Unicode Braille Dots (⠁⠃⠉)
   | 'ascii'         // ASCII Braille (.BRF file format)
   | 'dual'          // Dual Print & Braille View
   | 'grid'          // 6-Dot Cell Inspector / Tactile Touch
-  | 'book-pages'    // Page-by-Page Book Layout View
   | 'unformatted'   // Raw unformatted stream
   | 'reading';      // Focused Braille/Text Reader with customizable Auto-Scroll
 
