@@ -32,7 +32,6 @@ import {
   ZoomIn,
   Square,
   Printer,
-  Cloud,
   Bookmark,
   Image as ImageIcon
 } from 'lucide-react';
@@ -62,11 +61,9 @@ interface WorkspaceOptionsMenuProps {
   onNewBlankDocument: () => void;
   onCloseKeepDraft: () => void;
   onDiscardAndExit: () => void;
-  onOpenCloudLibrary?: () => void;
   onOpenBookmarks?: () => void;
   onOpenTactileImage?: () => void;
   bookmarksCount?: number;
-  isCloudSynced?: boolean;
   // View Format & Page Preview
   displayMode: DisplayMode;
   onChangeDisplayMode: (mode: DisplayMode) => void;
@@ -147,11 +144,9 @@ export const WorkspaceOptionsMenu: React.FC<WorkspaceOptionsMenuProps> = ({
   onNewBlankDocument,
   onCloseKeepDraft,
   onDiscardAndExit,
-  onOpenCloudLibrary,
   onOpenBookmarks,
   onOpenTactileImage,
   bookmarksCount = 0,
-  isCloudSynced = false,
   displayMode,
   onChangeDisplayMode,
   showPagePreview,
@@ -370,21 +365,6 @@ export const WorkspaceOptionsMenu: React.FC<WorkspaceOptionsMenuProps> = ({
                 <FolderOpen className="w-6 h-6 text-sky-400 shrink-0" aria-hidden="true" />
                 <span>Open File</span>
               </button>
-
-              {onOpenCloudLibrary && (
-                <button
-                  type="button"
-                  onClick={() => runAndClose(onOpenCloudLibrary)}
-                  className={`px-4 py-3 rounded-xl border text-sm font-semibold flex items-center gap-3 min-h-[52px] text-left transition ${
-                    isCloudSynced
-                      ? 'bg-sky-500/15 hover:bg-sky-500/25 border-sky-400/70 text-sky-200'
-                      : 'bg-slate-950 hover:bg-slate-800 border-slate-600 text-white'
-                  }`}
-                >
-                  <Cloud className="w-6 h-6 text-sky-400 shrink-0" aria-hidden="true" />
-                  <span>{isCloudSynced ? 'Cloud Library (Synced)' : 'Cloud Library'}</span>
-                </button>
-              )}
 
               {onOpenBookmarks && (
                 <button

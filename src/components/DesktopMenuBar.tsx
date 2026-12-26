@@ -51,7 +51,6 @@ export interface DesktopMenuBarProps {
   onNavigateWindow: (win: AppWindowId, announce?: string) => void;
   onNewBlankDocument: () => void;
   onOpenFileFromDevice: () => void;
-  onOpenCloudLibrary: () => void;
   onCloseKeepDraft: () => void;
   onDiscardAndExit: () => void;
   onRequestExit: () => void;
@@ -141,7 +140,6 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
           { id: 'sep-f1', separator: true },
           { id: 'new', label: 'New Blank Document', shortcut: 'Ctrl+N', onSelect: props.onNewBlankDocument },
           { id: 'open', label: 'Open File from Device...', shortcut: 'Ctrl+O', onSelect: props.onOpenFileFromDevice },
-          { id: 'cloud', label: 'Cloud Document Library...', shortcut: 'Ctrl+Shift+O', onSelect: props.onOpenCloudLibrary },
           ...(props.recentFiles && props.recentFiles.length > 0 && props.onOpenRecentFile
             ? [
                 { id: 'sep-recent', separator: true } as DesktopMenuItem,

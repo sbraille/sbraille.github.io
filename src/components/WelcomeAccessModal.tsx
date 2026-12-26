@@ -3395,7 +3395,7 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                     </li>
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
-                      <span>Your saved Braille documents sync automatically with Cloud Library.</span>
+                      <span>Your exports and working drafts save directly to your device's SBraille Library folder.</span>
                     </li>
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />

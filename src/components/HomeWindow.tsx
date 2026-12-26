@@ -12,7 +12,6 @@ import {
   Sparkles,
   FileEdit,
   Printer,
-  Cloud,
   FolderCheck,
   Award,
 } from 'lucide-react';
@@ -59,11 +58,8 @@ interface HomeWindowProps {
   onOpenWizard?: () => void;
   onOpenGuide: () => void;
   onOpenPlansAndPricing?: () => void;
-  onOpenCloudLibrary?: () => void;
   onOpenLocalLibrary?: () => void;
   localLibraryHint?: string;
-  cloudDocsCount?: number;
-  isCloudSignedIn?: boolean;
 }
 
 interface StartMenuItem {
@@ -98,11 +94,8 @@ export const HomeWindow: React.FC<HomeWindowProps> = ({
   onOpenWizard,
   onOpenGuide,
   onOpenPlansAndPricing,
-  onOpenCloudLibrary,
   onOpenLocalLibrary,
   localLibraryHint,
-  cloudDocsCount = 0,
-  isCloudSignedIn = false,
 }) => {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -166,21 +159,6 @@ export const HomeWindow: React.FC<HomeWindowProps> = ({
       dataFileOpenTrigger: true,
       onSelect: onOpenBrfFile,
     });
-
-    if (onOpenCloudLibrary) {
-      items.push({
-        id: 'cloud',
-        label: isCloudSignedIn
-          ? `Cloud Library & Google Drive (${cloudDocsCount})`
-          : 'Cloud Library & Google Drive',
-        description: isCloudSignedIn
-          ? 'Sync saved books and access your SBraille folder in Google Drive.'
-          : 'Sign in to save books online and create your SBraille folder in Google Drive.',
-        shortcut: 'Alt + Shift + C',
-        icon: <Cloud className="w-5 h-5 text-sky-400 shrink-0" aria-hidden="true" />,
-        onSelect: onOpenCloudLibrary,
-      });
-    }
 
     if (onOpenLocalLibrary) {
       items.push({
@@ -262,9 +240,6 @@ export const HomeWindow: React.FC<HomeWindowProps> = ({
     onOpenSavedDraft,
     onNewBlankDocument,
     onOpenBrfFile,
-    onOpenCloudLibrary,
-    isCloudSignedIn,
-    cloudDocsCount,
     onOpenLocalLibrary,
     localLibraryHint,
     onOpenEmboss,

@@ -161,7 +161,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
           { command: 'Open Quick Command Palette (Search & Run Any Command)', keys: 'Ctrl + K  or  Ctrl + Shift + P', scope: 'Everywhere' },
           { command: 'Open Keyboard Shortcuts Reference', keys: 'F1  or  Ctrl + /  or  Alt + /', scope: 'Everywhere' },
           { command: 'New Blank Document (Word / Duxbury standard)', keys: 'Ctrl + N  or  Alt + N', scope: 'Everywhere' },
-          { command: 'Open File / Open Cloud Document Library', keys: 'Ctrl + O  /  Ctrl + Shift + O', scope: 'Everywhere' },
+          { command: 'Open File from Device', keys: 'Ctrl + O', scope: 'Everywhere' },
           { command: 'Go to Start Menu / Home Screen', keys: 'Ctrl + Shift + H', scope: 'Everywhere' },
           { command: 'Save & Export / Save As (.BRF, DOCX, PDF)', keys: 'Ctrl + S / Ctrl + Shift + S / F12', scope: 'Active Document' },
           { command: 'Print / Direct Braille Emboss Center', keys: 'Ctrl + P  or  Alt + X', scope: 'Active Document' },
@@ -1142,8 +1142,8 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                         <kbd className="font-mono text-amber-400 font-bold">Ctrl + K / Ctrl + Shift + P</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
-                        <span>New / Open / Cloud Library:</span>
-                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + N / O / Shift + O</kbd>
+                        <span>New / Open File:</span>
+                        <kbd className="font-mono text-amber-400 font-bold">Ctrl + N / O</kbd>
                       </div>
                       <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex justify-between gap-2">
                         <span>Save &amp; Export / Save As:</span>

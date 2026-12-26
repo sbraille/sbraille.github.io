@@ -51,23 +51,7 @@ function createFirestoreInstance(): Firestore {
 export const db = createFirestoreInstance();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
-googleProvider.addScope('https://www.googleapis.com/auth/drive.file');
 googleProvider.setCustomParameters({ prompt: 'select_account' });
-
-// Strictly in-memory cache for Google Drive OAuth access token (never written to localStorage/sessionStorage).
-let cachedGoogleDriveAccessToken: string | null = null;
-
-export function getGoogleDriveAccessToken(): string | null {
-  return cachedGoogleDriveAccessToken;
-}
-
-export function setGoogleDriveAccessToken(token: string | null): void {
-  cachedGoogleDriveAccessToken = token || null;
-}
-
-export function clearGoogleDriveAccessToken(): void {
-  cachedGoogleDriveAccessToken = null;
-}
 
 const PENDING_EMAIL_LINK_STORAGE_KEY = 'sbraille_pending_email_link_v1';
 
@@ -188,28 +172,7 @@ export function getSafeEmailContinueUrl(): string {
 
 export async function signInWithGoogleForCloudSync(): Promise<User> {
   const result = await signInWithPopup(auth, googleProvider);
-  const credential = GoogleAuthProvider.credentialFromResult(result);
-  cachedGoogleDriveAccessToken = credential?.accessToken || null;
   return result.user;
-}
-
-export async function connectGoogleDriveAccount(): Promise<{
-  user: User;
-  accessToken: string;
-}> {
-  const driveProvider = new GoogleAuthProvider();
-  driveProvider.addScope('https://www.googleapis.com/auth/drive.file');
-  driveProvider.setCustomParameters({ prompt: 'select_account' });
-  const result = await signInWithPopup(auth, driveProvider);
-  const credential = GoogleAuthProvider.credentialFromResult(result);
-  const token = credential?.accessToken || null;
-  if (!token) {
-    throw new Error(
-      'Google did not return Drive permission. Please allow Google Drive access when prompted.'
-    );
-  }
-  cachedGoogleDriveAccessToken = token;
-  return { user: result.user, accessToken: token };
 }
 
 export async function signUpWithEmailPassword(
@@ -348,7 +311,6 @@ export async function changeFirebaseUserPassword(
 }
 
 export async function signOutFromCloudSync(): Promise<void> {
-  cachedGoogleDriveAccessToken = null;
   await signOut(auth);
 }
 

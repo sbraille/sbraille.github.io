@@ -100,25 +100,6 @@ import {
   getSavedBoldOutlines,
   applyBoldOutlines
 } from './utils/visionTheme';
-import { onAuthStateChanged, type User } from 'firebase/auth';
-import {
-  auth,
-  signInWithGoogleForCloudSync,
-  connectGoogleDriveAccount,
-  getGoogleDriveAccessToken,
-  clearGoogleDriveAccessToken,
-  signOutFromCloudSync
-} from './firebase';
-import {
-  ensureSBrailleDriveFolder,
-  listSBrailleDriveFiles,
-  saveDocumentToDriveFolder,
-  downloadDriveFileText,
-  deleteDriveFile,
-  DriveAuthError,
-  type DriveFolderInfo,
-  type DriveFileRecord
-} from './utils/googleDriveService';
 import {
   ACTIVE_TEMP_DRAFT_FILENAME,
   SBRAILLE_LIBRARY_FOLDER_NAME,
@@ -145,19 +126,7 @@ import {
   updateLocalBookmark,
   removeLocalBookmark
 } from './utils/bookmarksStore';
-import {
-  CloudBrailleDocumentRecord,
-  saveDocumentToCloud,
-  syncResumePositionToCloud,
-  renameCloudDocument,
-  deleteCloudDocument,
-  subscribeCloudDocuments,
-  fetchCloudBookmarks,
-  saveCloudBookmark,
-  deleteCloudBookmark
-} from './utils/cloudLibraryService';
 import { BookmarksPanelModal } from './components/BookmarksPanelModal';
-import { CloudLibraryModal } from './components/CloudLibraryModal';
 import { isIncomingEmailLinkSignIn } from './firebase';
 import { TactileImageModal } from './components/TactileImageModal';
 import { FirestoreErrorBoundary } from './components/FirestoreErrorBoundary';
@@ -589,26 +558,6 @@ export default function App() {
   // Tactile Image Converter (JPG / PNG -> Raised-Dot Braille)
   const [tactileImageModalOpen, setTactileImageModalOpen] = useState<boolean>(false);
 
-  // Feature #41: Cloud Document Library & Cross-Device Sync (Firebase Auth + Firestore)
-  const [cloudUser, setCloudUser] = useState<User | null>(null);
-  const [cloudAuthReady, setCloudAuthReady] = useState<boolean>(false);
-  const [cloudLibraryOpen, setCloudLibraryOpen] = useState<boolean>(false);
-  const [cloudDocs, setCloudDocs] = useState<CloudBrailleDocumentRecord[]>([]);
-  const [cloudDocsLoading, setCloudDocsLoading] = useState<boolean>(false);
-  const [cloudSyncing, setCloudSyncing] = useState<boolean>(false);
-  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
-  const [activeCloudDocId, setActiveCloudDocId] = useState<string | null>(null);
-  const [autoCloudSync, setAutoCloudSync] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
-    return localStorage.getItem('sbraille_auto_cloud_sync') !== 'false';
-  });
-
-  // Google Drive dedicated "SBraille" folder state (OAuth token itself lives strictly in memory in src/firebase.ts)
-  const [driveFolder, setDriveFolder] = useState<DriveFolderInfo | null>(null);
-  const [driveFiles, setDriveFiles] = useState<DriveFileRecord[]>([]);
-  const [driveLoading, setDriveLoading] = useState<boolean>(false);
-  const [driveBusy, setDriveBusy] = useState<boolean>(false);
-  const [driveError, setDriveError] = useState<string | null>(null);
   const [localLibraryHint, setLocalLibraryHint] = useState<string>('');
 
   // External Hardware Perkins Keyboard (F-D-S J-K-L) — disabled by default so touch/virtual keyboards work cleanly
@@ -637,8 +586,6 @@ export default function App() {
   const findInputRef = useRef<HTMLInputElement>(null);
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const savedCursorIndexRef = useRef<number>(0);
-  const lastCloudContentHashRef = useRef<string>('');
-  const lastCloudResumeHashRef = useRef<string>('');
   const menuCloseBtnRef = useRef<HTMLButtonElement>(null);
   const menuNavRef = useRef<HTMLElement>(null);
   const prevMenuFocusRef = useRef<HTMLElement | null>(null);
@@ -1093,30 +1040,12 @@ export default function App() {
   }, [hasActiveDocument, documentTitle, printText, rawAscii, directInputText, directBrailleFormat, tableId, settings, editorMode, isManualSixKeyDocument]);
 
   // =========================================================================
-  // FEATURE #39 (SMART AUTO-BOOKMARK & RESUME) + FEATURE #41 (CLOUD LIBRARY)
+  // FEATURE #39 (SMART AUTO-BOOKMARK & RESUME)
   // =========================================================================
   const activeDocBookmarkKey = useMemo(
-    () => makeDocumentBookmarkKey(documentTitle, activeCloudDocId),
-    [documentTitle, activeCloudDocId]
+    () => makeDocumentBookmarkKey(documentTitle, null),
+    [documentTitle]
   );
-
-  // Listen to Firebase Auth state for Cloud Document Library
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setCloudUser(u);
-      setCloudAuthReady(true);
-      if (!u) {
-        clearGoogleDriveAccessToken();
-        setCloudDocs([]);
-        setCloudDocsLoading(false);
-        setActiveCloudDocId(null);
-        setDriveFolder(null);
-        setDriveFiles([]);
-        setDriveError(null);
-      }
-    });
-    return () => unsub();
-  }, []);
 
   // Load local SBraille Library folder status for the Start Menu description
   useEffect(() => {
@@ -1156,29 +1085,6 @@ export default function App() {
     }, 2500);
     return () => window.clearTimeout(timer);
   }, [hasActiveDocument, documentTitle, editorMode, tableId, printText, rawAscii, directInputText, directBrailleFormat]);
-
-  // Subscribe to user's Cloud Document Library ONLY when auth is ready & signed in
-  useEffect(() => {
-    if (!cloudAuthReady || !cloudUser?.uid) {
-      setCloudDocs([]);
-      setCloudDocsLoading(false);
-      return;
-    }
-    setCloudDocsLoading(true);
-    setCloudSyncError(null);
-    const unsubscribe = subscribeCloudDocuments(
-      cloudUser,
-      (records) => {
-        setCloudDocs(records);
-        setCloudDocsLoading(false);
-      },
-      (err) => {
-        setCloudDocsLoading(false);
-        setCloudSyncError(err.message || 'Unable to sync Cloud Library right now.');
-      }
-    );
-    return () => unsubscribe();
-  }, [cloudAuthReady, cloudUser?.uid]);
 
   // Load local bookmarks whenever the active document key changes
   useEffect(() => {
@@ -1229,84 +1135,6 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [hasActiveDocument, activeDocBookmarkKey, documentTitle, editorMode, directInputText, printText, cursorPos.line, cursorPos.col, currentPage]);
 
-  // Debounced Cloud Resume Position sync (only when linked to a cloud doc & position changed)
-  useEffect(() => {
-    if (!hasActiveDocument || !autoCloudSync || !cloudUser || !activeCloudDocId) return;
-    const idx = Math.max(0, savedCursorIndexRef.current);
-    const resumeHash = `${activeCloudDocId}|${idx}|${cursorPos.line}|${cursorPos.col}|${currentPage}`;
-    if (resumeHash === lastCloudResumeHashRef.current) return;
-
-    const timer = window.setTimeout(() => {
-      lastCloudResumeHashRef.current = resumeHash;
-      void syncResumePositionToCloud(cloudUser, activeCloudDocId, {
-        cursorIndex: idx,
-        line: Math.max(1, cursorPos.line),
-        col: Math.max(1, cursorPos.col),
-        page: Math.max(1, currentPage),
-      }).catch(() => {
-        // Ignore transient offline errors; local checkpoint already saved
-      });
-    }, 5000);
-    return () => window.clearTimeout(timer);
-  }, [hasActiveDocument, autoCloudSync, cloudUser, activeCloudDocId, cursorPos.line, cursorPos.col, currentPage]);
-
-  // Debounced Cloud Document content auto-sync when editing an open cloud book
-  useEffect(() => {
-    if (!hasActiveDocument || !autoCloudSync || !cloudUser || !activeCloudDocId) return;
-    const contentHash = `${activeCloudDocId}|${documentTitle}|${editorMode}|${tableId}|${directBrailleFormat}|${printText.length}:${printText.slice(0, 64)}:${printText.slice(-64)}|${rawAscii.length}:${rawAscii.slice(0, 64)}:${rawAscii.slice(-64)}|${directInputText.length}`;
-    if (contentHash === lastCloudContentHashRef.current) return;
-
-    const timer = window.setTimeout(() => {
-      lastCloudContentHashRef.current = contentHash;
-      setCloudSyncing(true);
-      const wordCount = printText.trim().length > 0 ? printText.trim().split(/\s+/).length : 0;
-      void saveDocumentToCloud(cloudUser, {
-        docId: activeCloudDocId,
-        title: documentTitle || 'Untitled_Braille_Book',
-        editorMode,
-        tableId,
-        printText,
-        rawAscii,
-        directInputText,
-        directBrailleFormat,
-        wordCount,
-        cellCount: rawAscii.length,
-        lastCursorIndex: Math.max(0, savedCursorIndexRef.current),
-        lastLine: Math.max(1, cursorPos.line),
-        lastCol: Math.max(1, cursorPos.col),
-        lastPage: Math.max(1, currentPage),
-        bookmarksCount: docBookmarks.length,
-      })
-        .then(() => {
-          setCloudSyncError(null);
-        })
-        .catch((err) => {
-          setCloudSyncError(err instanceof Error ? err.message : 'Auto-sync paused while offline.');
-        })
-        .finally(() => {
-          setCloudSyncing(false);
-        });
-    }, 4500);
-
-    return () => window.clearTimeout(timer);
-  }, [
-    hasActiveDocument,
-    autoCloudSync,
-    cloudUser,
-    activeCloudDocId,
-    documentTitle,
-    editorMode,
-    tableId,
-    directBrailleFormat,
-    printText,
-    rawAscii,
-    directInputText,
-    cursorPos.line,
-    cursorPos.col,
-    currentPage,
-    docBookmarks.length,
-  ]);
-
   const handleAddBookmark = useCallback(
     (label: string, note: string) => {
       const sourceText = editorMode === 'braille' ? directInputText : printText;
@@ -1320,7 +1148,7 @@ export default function App() {
         col: Math.max(1, cursorPos.col),
         page: Math.max(1, currentPage),
         excerpt,
-        syncedToCloud: Boolean(cloudUser && activeCloudDocId),
+        syncedToCloud: false,
       });
       setDocBookmarks(getDocumentBookmarks(activeDocBookmarkKey));
       audioFeedback.playDotClick(5);
@@ -1328,13 +1156,8 @@ export default function App() {
         `Saved bookmark "${item.label}" at line ${item.line}, page ${item.page}.`,
         'assertive'
       );
-      if (cloudUser && activeCloudDocId) {
-        void saveCloudBookmark(cloudUser, activeCloudDocId, item).catch(() => {
-          // Local bookmark preserved
-        });
-      }
     },
-    [editorMode, directInputText, printText, activeDocBookmarkKey, cursorPos.line, cursorPos.col, currentPage, cloudUser, activeCloudDocId]
+    [editorMode, directInputText, printText, activeDocBookmarkKey, cursorPos.line, cursorPos.col, currentPage]
   );
 
   const handleQuickDropBookmark = useCallback(() => {
@@ -1344,16 +1167,11 @@ export default function App() {
 
   const handleUpdateBookmark = useCallback(
     (bookmarkId: string, label: string, note: string) => {
-      const updated = updateLocalBookmark(activeDocBookmarkKey, bookmarkId, { label, note });
+      updateLocalBookmark(activeDocBookmarkKey, bookmarkId, { label, note });
       setDocBookmarks(getDocumentBookmarks(activeDocBookmarkKey));
       screenReader.announce(`Updated bookmark "${label}".`, 'polite');
-      if (updated && cloudUser && activeCloudDocId) {
-        void saveCloudBookmark(cloudUser, activeCloudDocId, updated).catch(() => {
-          // Ignore transient sync error
-        });
-      }
     },
-    [activeDocBookmarkKey, cloudUser, activeCloudDocId]
+    [activeDocBookmarkKey]
   );
 
   const handleDeleteBookmark = useCallback(
@@ -1361,249 +1179,11 @@ export default function App() {
       const nextList = removeLocalBookmark(activeDocBookmarkKey, bookmarkId);
       setDocBookmarks(nextList);
       screenReader.announce('Bookmark removed.', 'polite');
-      if (cloudUser && activeCloudDocId) {
-        void deleteCloudBookmark(cloudUser, activeCloudDocId, bookmarkId, nextList.length).catch(() => {
-          // Ignore transient sync error
-        });
-      }
     },
-    [activeDocBookmarkKey, cloudUser, activeCloudDocId]
+    [activeDocBookmarkKey]
   );
 
-  const handleToggleAutoCloudSync = useCallback((enabled: boolean) => {
-    setAutoCloudSync(enabled);
-    try {
-      localStorage.setItem('sbraille_auto_cloud_sync', String(enabled));
-    } catch {
-      // Ignore storage error
-    }
-    screenReader.announce(
-      enabled ? 'Automatic cloud sync enabled.' : 'Automatic cloud sync paused. Manual save remains available.',
-      'polite'
-    );
-  }, []);
 
-  const refreshGoogleDriveFolder = useCallback(async (tokenOverride?: string) => {
-    const token = tokenOverride || getGoogleDriveAccessToken();
-    if (!token) {
-      setDriveFolder(null);
-      setDriveFiles([]);
-      return;
-    }
-    setDriveLoading(true);
-    setDriveError(null);
-    try {
-      const folder = await ensureSBrailleDriveFolder(token);
-      setDriveFolder(folder);
-      const files = await listSBrailleDriveFiles(token, folder.folderId);
-      setDriveFiles(files);
-    } catch (err) {
-      if (err instanceof DriveAuthError) {
-        clearGoogleDriveAccessToken();
-        setDriveFolder(null);
-        setDriveFiles([]);
-      }
-      const msg = err instanceof Error ? err.message : 'Unable to access Google Drive SBraille folder.';
-      setDriveError(msg);
-      throw err;
-    } finally {
-      setDriveLoading(false);
-    }
-  }, []);
-
-  const handleConnectGoogleDrive = useCallback(async () => {
-    setDriveBusy(true);
-    setDriveError(null);
-    try {
-      const { user, accessToken } = await connectGoogleDriveAccount();
-      setCloudUser(user);
-      const folder = await ensureSBrailleDriveFolder(accessToken);
-      setDriveFolder(folder);
-      const files = await listSBrailleDriveFiles(accessToken, folder.folderId);
-      setDriveFiles(files);
-      screenReader.announce(
-        `Google Drive connected. Your ${folder.folderName} folder is ready.`,
-        'assertive'
-      );
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Could not connect Google Drive.';
-      setDriveError(msg);
-      screenReader.announce(msg, 'assertive');
-    } finally {
-      setDriveBusy(false);
-    }
-  }, []);
-
-  const handleSaveCurrentToDrive = useCallback(
-    async (overwriteFileId?: string) => {
-      const token = getGoogleDriveAccessToken();
-      if (!token) {
-        await handleConnectGoogleDrive();
-        return;
-      }
-      setDriveBusy(true);
-      setDriveError(null);
-      try {
-        const folder = driveFolder || (await ensureSBrailleDriveFolder(token));
-        setDriveFolder(folder);
-        const safeBase = (documentTitle || 'Untitled_Braille_Book')
-          .replace(/[<>:"/\\|?*]/g, '_')
-          .trim() || 'Untitled_Braille_Book';
-        const filename = `${safeBase}.sbraille.json`;
-        const content = JSON.stringify(
-          {
-            format: 'sbraille-document-v1',
-            title: documentTitle || 'Untitled_Braille_Book',
-            editorMode,
-            tableId,
-            printText,
-            rawAscii,
-            directInputText,
-            directBrailleFormat,
-            savedAt: new Date().toISOString(),
-          },
-          null,
-          2
-        );
-        await saveDocumentToDriveFolder(
-          token,
-          folder.folderId,
-          filename,
-          content,
-          'application/json',
-          overwriteFileId
-        );
-        const files = await listSBrailleDriveFiles(token, folder.folderId);
-        setDriveFiles(files);
-        screenReader.announce(
-          overwriteFileId
-            ? `Updated ${filename} in your Google Drive SBraille folder.`
-            : `Saved ${filename} to your Google Drive SBraille folder.`,
-          'assertive'
-        );
-      } catch (err) {
-        if (err instanceof DriveAuthError) {
-          clearGoogleDriveAccessToken();
-          setDriveFolder(null);
-        }
-        const msg = err instanceof Error ? err.message : 'Could not save file to Google Drive.';
-        setDriveError(msg);
-        screenReader.announce(msg, 'assertive');
-      } finally {
-        setDriveBusy(false);
-      }
-    },
-    [
-      driveFolder,
-      documentTitle,
-      editorMode,
-      tableId,
-      printText,
-      rawAscii,
-      directInputText,
-      directBrailleFormat,
-      handleConnectGoogleDrive,
-    ]
-  );
-
-  const handleOpenDriveFile = useCallback(
-    async (file: DriveFileRecord) => {
-      const token = getGoogleDriveAccessToken();
-      if (!token) {
-        setDriveError('Please connect Google Drive first to open this file.');
-        return;
-      }
-      setDriveBusy(true);
-      setDriveError(null);
-      try {
-        const text = await downloadDriveFileText(token, file.id);
-        let loaded = false;
-        if (file.name.toLowerCase().endsWith('.json')) {
-          try {
-            const parsed = JSON.parse(text) as {
-              title?: string;
-              editorMode?: 'print' | 'braille';
-              tableId?: LiblouisTableId;
-              printText?: string;
-              rawAscii?: string;
-              directInputText?: string;
-              directBrailleFormat?: 'unicode' | 'ascii';
-            };
-            if (typeof parsed.printText === 'string' || typeof parsed.rawAscii === 'string' || typeof parsed.directInputText === 'string') {
-              const nextTable: LiblouisTableId =
-                parsed.tableId && getAllAvailableTables().some((t) => t.id === parsed.tableId)
-                  ? parsed.tableId
-                  : tableId;
-              const nextFormat = parsed.directBrailleFormat === 'ascii' ? 'ascii' : 'unicode';
-              const nextAscii =
-                parsed.rawAscii ||
-                (parsed.printText ? translateTextToAsciiBraille(parsed.printText, nextTable) : '');
-              const nextDirect =
-                parsed.directInputText ||
-                (nextFormat === 'ascii' ? nextAscii : asciiToUnicodeEditable(nextAscii));
-              setDocumentTitle(parsed.title || file.name.replace(/\.sbraille\.json$/i, ''));
-              setTableId(nextTable);
-              setPrintText(parsed.printText || '');
-              setRawAscii(nextAscii);
-              setDirectBrailleFormat(nextFormat);
-              setDirectInputText(nextDirect);
-              setEditorMode(parsed.editorMode === 'braille' ? 'braille' : 'print');
-              setHasActiveDocument(true);
-              setActiveWindow('workspace');
-              loaded = true;
-            }
-          } catch {
-            // Fall through to plain text open
-          }
-        }
-        if (!loaded) {
-          setDocumentTitle(file.name.replace(/\.[a-z0-9]+$/i, '') || 'Drive_Document');
-          setPrintText(text);
-          setRawAscii(translateTextToAsciiBraille(text, tableId));
-          setEditorMode('print');
-          setHasActiveDocument(true);
-          setActiveWindow('workspace');
-        }
-        screenReader.announce(`Opened ${file.name} from your Google Drive SBraille folder.`, 'assertive');
-      } catch (err) {
-        if (err instanceof DriveAuthError) {
-          clearGoogleDriveAccessToken();
-          setDriveFolder(null);
-        }
-        const msg = err instanceof Error ? err.message : 'Could not open file from Google Drive.';
-        setDriveError(msg);
-        screenReader.announce(msg, 'assertive');
-      } finally {
-        setDriveBusy(false);
-      }
-    },
-    [tableId]
-  );
-
-  const handleDeleteDriveFile = useCallback(
-    async (fileId: string) => {
-      const token = getGoogleDriveAccessToken();
-      if (!token) return;
-      setDriveBusy(true);
-      setDriveError(null);
-      try {
-        await deleteDriveFile(token, fileId);
-        setDriveFiles((prev) => prev.filter((f) => f.id !== fileId));
-        screenReader.announce('Deleted file from your Google Drive SBraille folder.', 'assertive');
-      } catch (err) {
-        if (err instanceof DriveAuthError) {
-          clearGoogleDriveAccessToken();
-          setDriveFolder(null);
-        }
-        const msg = err instanceof Error ? err.message : 'Could not delete file from Google Drive.';
-        setDriveError(msg);
-        screenReader.announce(msg, 'assertive');
-      } finally {
-        setDriveBusy(false);
-      }
-    },
-    []
-  );
 
   const handleOpenLocalLibrary = useCallback(async () => {
     const res = await openLocalLibraryFolder();
@@ -1616,217 +1196,7 @@ export default function App() {
     }
   }, []);
 
-  const handleSignInGoogleCloud = useCallback(async () => {
-    setCloudSyncError(null);
-    const signedIn = await signInWithGoogleForCloudSync();
-    setCloudUser(signedIn);
-    const driveToken = getGoogleDriveAccessToken();
-    if (driveToken) {
-      void refreshGoogleDriveFolder(driveToken).catch(() => {
-        // Non-blocking: user can reconnect from Cloud Library modal
-      });
-    }
-    screenReader.announce(
-      `Signed in to Cloud Document Library as ${signedIn.displayName || signedIn.email || 'your Google account'}. Creating your SBraille folder in Google Drive.`,
-      'assertive'
-    );
-  }, [refreshGoogleDriveFolder]);
 
-  const handleSignOutGoogleCloud = useCallback(async () => {
-    await signOutFromCloudSync();
-    clearGoogleDriveAccessToken();
-    setCloudUser(null);
-    setCloudDocs([]);
-    setActiveCloudDocId(null);
-    setDriveFolder(null);
-    setDriveFiles([]);
-    setDriveError(null);
-    screenReader.announce('Signed out from Cloud Document Library and Google Drive. Local drafts remain on this device.', 'assertive');
-  }, []);
-
-  const handleSaveCurrentToCloud = useCallback(
-    async (asNewCopy = false) => {
-      if (!cloudUser) return;
-      setCloudSyncing(true);
-      setCloudSyncError(null);
-      try {
-        const targetId = asNewCopy ? null : activeCloudDocId;
-        const wordCount = printText.trim().length > 0 ? printText.trim().split(/\s+/).length : 0;
-        const savedId = await saveDocumentToCloud(cloudUser, {
-          docId: targetId,
-          title: documentTitle || 'Untitled_Braille_Book',
-          editorMode,
-          tableId,
-          printText,
-          rawAscii,
-          directInputText,
-          directBrailleFormat,
-          wordCount,
-          cellCount: rawAscii.length,
-          lastCursorIndex: Math.max(0, savedCursorIndexRef.current),
-          lastLine: Math.max(1, cursorPos.line),
-          lastCol: Math.max(1, cursorPos.col),
-          lastPage: Math.max(1, currentPage),
-          bookmarksCount: docBookmarks.length,
-        });
-
-        setActiveCloudDocId(savedId);
-        lastCloudContentHashRef.current = `${savedId}|${documentTitle}|${editorMode}|${tableId}|${directBrailleFormat}|${printText.length}:${printText.slice(0, 64)}:${printText.slice(-64)}|${rawAscii.length}:${rawAscii.slice(0, 64)}:${rawAscii.slice(-64)}|${directInputText.length}`;
-        lastCloudResumeHashRef.current = `${savedId}|${Math.max(0, savedCursorIndexRef.current)}|${cursorPos.line}|${cursorPos.col}|${currentPage}`;
-
-        // Migrate any local bookmarks to the new cloud document key and upload to Firestore
-        const newDocKey = makeDocumentBookmarkKey(documentTitle, savedId);
-        if (docBookmarks.length > 0) {
-          const syncedList = docBookmarks.map((b) => ({
-            ...b,
-            docKey: newDocKey,
-            syncedToCloud: true,
-          }));
-          saveDocumentBookmarks(newDocKey, syncedList);
-          setDocBookmarks(syncedList);
-          for (const bm of syncedList) {
-            await saveCloudBookmark(cloudUser, savedId, bm);
-          }
-        }
-
-        audioFeedback.playDotClick(6);
-        screenReader.announce(
-          asNewCopy
-            ? `Saved a new copy of ${documentTitle} to your Cloud Library.`
-            : `Synced ${documentTitle} to your Cloud Library.`,
-          'assertive'
-        );
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Unable to save to Cloud Library.';
-        setCloudSyncError(msg);
-        throw err;
-      } finally {
-        setCloudSyncing(false);
-      }
-    },
-    [
-      cloudUser,
-      activeCloudDocId,
-      documentTitle,
-      editorMode,
-      tableId,
-      printText,
-      rawAscii,
-      directInputText,
-      directBrailleFormat,
-      cursorPos.line,
-      cursorPos.col,
-      currentPage,
-      docBookmarks,
-    ]
-  );
-
-  const handleOpenCloudDocument = useCallback(
-    async (docRecord: CloudBrailleDocumentRecord) => {
-      const nextTable: LiblouisTableId = getAllAvailableTables().some((t) => t.id === docRecord.tableId)
-        ? docRecord.tableId
-        : tableId;
-      const nextFormat = docRecord.directBrailleFormat === 'ascii' ? 'ascii' : 'unicode';
-      const nextAscii =
-        docRecord.rawAscii ||
-        (docRecord.printText ? translateTextToAsciiBraille(docRecord.printText, nextTable) : '');
-      const nextDirect =
-        docRecord.directInputText ||
-        (nextFormat === 'ascii' ? nextAscii : asciiToUnicodeEditable(nextAscii));
-
-      setDocumentTitle(docRecord.title);
-      setTableId(nextTable);
-      setPrintText(docRecord.printText);
-      setRawAscii(nextAscii);
-      setDirectBrailleFormat(nextFormat);
-      setDirectInputText(nextDirect);
-      setEditorMode(docRecord.editorMode);
-      setIsManualSixKeyDocument(docRecord.editorMode === 'braille');
-      setActiveCloudDocId(docRecord.id);
-      setHasActiveDocument(true);
-
-      const docKey = makeDocumentBookmarkKey(docRecord.title, docRecord.id);
-      const sourceText = docRecord.editorMode === 'braille' ? nextDirect : docRecord.printText;
-      const safeIdx = Math.max(0, Math.min(docRecord.lastCursorIndex || 0, sourceText.length));
-      const safeLine = Math.max(1, docRecord.lastLine || 1);
-      const safeCol = Math.max(1, docRecord.lastCol || 1);
-      const safePage = isFreePersonalPlanUser ? 1 : Math.max(1, docRecord.lastPage || 1);
-
-      savedCursorIndexRef.current = safeIdx;
-      setCursorPos({ line: safeLine, col: safeCol });
-      setCurrentPage(safePage);
-
-      lastCloudContentHashRef.current = `${docRecord.id}|${docRecord.title}|${docRecord.editorMode}|${nextTable}|${nextFormat}|${docRecord.printText.length}:${docRecord.printText.slice(0, 64)}:${docRecord.printText.slice(-64)}|${nextAscii.length}:${nextAscii.slice(0, 64)}:${nextAscii.slice(-64)}|${nextDirect.length}`;
-      lastCloudResumeHashRef.current = `${docRecord.id}|${safeIdx}|${safeLine}|${safeCol}|${safePage}`;
-
-      if (safeIdx > 0 || safeLine > 1 || safePage > 1) {
-        const checkpoint: ResumeCheckpoint = {
-          docKey,
-          title: docRecord.title,
-          cursorIndex: safeIdx,
-          line: safeLine,
-          col: safeCol,
-          page: safePage,
-          excerpt: extractLineExcerptAt(sourceText, safeIdx),
-          updatedAt: docRecord.updatedAtMs || Date.now(),
-        };
-        saveResumeCheckpoint(checkpoint);
-        setResumeBanner(checkpoint);
-      } else {
-        setResumeBanner(null);
-      }
-
-      if (cloudUser) {
-        try {
-          const cloudBms = await fetchCloudBookmarks(cloudUser, docRecord.id, docKey);
-          saveDocumentBookmarks(docKey, cloudBms);
-          setDocBookmarks(cloudBms);
-        } catch {
-          setDocBookmarks(getDocumentBookmarks(docKey));
-        }
-      }
-
-      setCloudLibraryOpen(false);
-      setMenuOpen(false);
-      setWorkspaceMenuOpen(false);
-      setActiveWindow('workspace');
-      requestAnimationFrame(() => {
-        if (editorTextareaRef.current) {
-          editorTextareaRef.current.focus();
-          editorTextareaRef.current.setSelectionRange(safeIdx, safeIdx);
-        }
-      });
-      screenReader.announce(
-        `Opened ${docRecord.title} from Cloud Library. Resumed at line ${safeLine}, column ${safeCol}, page ${safePage}.`,
-        'assertive'
-      );
-    },
-    [tableId, cloudUser, isFreePersonalPlanUser]
-  );
-
-  const handleRenameCloudDocument = useCallback(
-    async (docId: string, nextTitle: string) => {
-      if (!cloudUser) return;
-      await renameCloudDocument(cloudUser, docId, nextTitle);
-      if (activeCloudDocId === docId) {
-        setDocumentTitle(nextTitle);
-      }
-      screenReader.announce(`Renamed cloud document to ${nextTitle}.`, 'polite');
-    },
-    [cloudUser, activeCloudDocId]
-  );
-
-  const handleDeleteCloudDocument = useCallback(
-    async (docId: string) => {
-      if (!cloudUser) return;
-      await deleteCloudDocument(cloudUser, docId);
-      if (activeCloudDocId === docId) {
-        setActiveCloudDocId(null);
-      }
-      screenReader.announce('Deleted document from Cloud Library.', 'polite');
-    },
-    [cloudUser, activeCloudDocId]
-  );
 
   // Move focus into Menu drawer when opened, trap Tab inside, and restore focus on close
   useEffect(() => {
@@ -2243,7 +1613,6 @@ export default function App() {
       const ext = (payload.ext || '').toLowerCase();
       const isBrailleExt = ext === '.brf' || ext === '.brl' || ext === '.btf' || ext === '.bse';
       setDocumentTitle(baseName);
-      setActiveCloudDocId(null);
       setResumeBanner(null);
       setCurrentPage(1);
       setCursorPos({ line: 1, col: 1 });
@@ -2340,7 +1709,6 @@ export default function App() {
     setCursorPos({ line: 1, col: 1 });
     savedCursorIndexRef.current = 0;
     setInspectedCellAtCursor(null);
-    setActiveCloudDocId(null);
     setResumeBanner(null);
     setHasActiveDocument(true);
     try {
@@ -2398,7 +1766,6 @@ export default function App() {
     setCursorPos({ line: 1, col: 1 });
     savedCursorIndexRef.current = 0;
     setInspectedCellAtCursor(null);
-    setActiveCloudDocId(null);
     setResumeBanner(null);
     setSaveStatus('ready');
     setLastSavedTime('');
@@ -2815,7 +2182,6 @@ export default function App() {
       const restoredMode = parsed.editorMode === 'print' ? 'print' : 'braille';
       const restoredSource = restoredMode === 'braille' ? nextDirect : nextPrint;
       const savedCkpt = getResumeCheckpoint(makeDocumentBookmarkKey(restoredTitle, null));
-      setActiveCloudDocId(null);
 
       if (savedCkpt && (savedCkpt.cursorIndex > 0 || savedCkpt.line > 1 || savedCkpt.page > 1)) {
         const safeIdx = Math.max(0, Math.min(savedCkpt.cursorIndex, restoredSource.length));
@@ -3199,7 +2565,6 @@ export default function App() {
         syncFromAscii(translatedAscii);
         setEditorMode('print');
         setIsManualSixKeyDocument(false);
-        setActiveCloudDocId(null);
         const priorCkpt = getResumeCheckpoint(makeDocumentBookmarkKey(cleanName, null));
         if (priorCkpt && (priorCkpt.cursorIndex > 0 || priorCkpt.line > 1 || priorCkpt.page > 1)) {
           const safeIdx = Math.max(0, Math.min(priorCkpt.cursorIndex, imported.content.length));
@@ -4555,11 +3920,6 @@ export default function App() {
             handleCloseDocumentKeepDraft();
             return;
           }
-        } else if (ck === 'o' && e.shiftKey) {
-          e.preventDefault();
-          setCloudLibraryOpen(true);
-          screenReader.announce('Opened Cloud Document Library', 'polite');
-          return;
         } else if (e.key === '/') {
           e.preventDefault();
           setGuideChapter('shortcuts-reference');
@@ -4767,11 +4127,6 @@ export default function App() {
             setBookmarksModalOpen(true);
             screenReader.announce('Opened Bookmarks and Resume Position panel', 'polite');
           }
-          return;
-        } else if (key === 'c' && e.shiftKey) {
-          e.preventDefault();
-          setCloudLibraryOpen(true);
-          screenReader.announce('Opened Cloud Document Library', 'polite');
           return;
         } else if (key === 'q' && e.shiftKey) {
           e.preventDefault();
@@ -5041,7 +4396,6 @@ export default function App() {
     menuOpen,
     workspaceMenuOpen,
     bookmarksModalOpen,
-    cloudLibraryOpen,
     tactileImageModalOpen,
     renameModalOpen,
     goToModalOpen,
@@ -5093,7 +4447,6 @@ export default function App() {
       !menuOpen &&
       !workspaceMenuOpen &&
       !bookmarksModalOpen &&
-      !cloudLibraryOpen &&
       !tactileImageModalOpen &&
       !renameModalOpen &&
       !goToModalOpen &&
@@ -5152,7 +4505,6 @@ export default function App() {
     menuOpen,
     workspaceMenuOpen,
     bookmarksModalOpen,
-    cloudLibraryOpen,
     tactileImageModalOpen,
     renameModalOpen,
     goToModalOpen,
@@ -6087,10 +5439,6 @@ export default function App() {
         }}
         onNewBlankDocument={() => handleNewBlankDocument(false)}
         onOpenFileFromDevice={() => { void triggerOpenFilePicker(); }}
-        onOpenCloudLibrary={() => {
-          setCloudLibraryOpen(true);
-          screenReader.announce('Opened Cloud Document Library', 'polite');
-        }}
         onCloseKeepDraft={handleCloseDocumentKeepDraft}
         onDiscardAndExit={handleRequestDiscardDocument}
         onRequestExit={handleRequestExitApp}
@@ -6831,16 +6179,10 @@ export default function App() {
               setShowWelcomeOverlayManually(true);
               screenReader.announce('Opened Official SBraille Pro Plans and Book Conversion Rates.', 'polite');
             }}
-            onOpenCloudLibrary={() => {
-              setCloudLibraryOpen(true);
-              screenReader.announce('Opened Cloud Document Library.', 'polite');
-            }}
             onOpenLocalLibrary={() => {
               void handleOpenLocalLibrary();
             }}
             localLibraryHint={localLibraryHint}
-            cloudDocsCount={cloudDocs.length}
-            isCloudSignedIn={Boolean(cloudUser)}
             visionTheme={visionTheme}
             onChangeVisionTheme={handleSetVisionTheme}
             textScale={textScale}
@@ -7777,10 +7119,6 @@ export default function App() {
               onNewBlankDocument={() => handleNewBlankDocument(false)}
               onCloseKeepDraft={handleCloseDocumentKeepDraft}
               onDiscardAndExit={handleRequestDiscardDocument}
-              onOpenCloudLibrary={() => {
-                setCloudLibraryOpen(true);
-                screenReader.announce('Opened Cloud Document Library', 'polite');
-              }}
               onOpenBookmarks={() => {
                 setBookmarksModalOpen(true);
                 screenReader.announce('Opened Bookmarks and Resume Position panel', 'polite');
@@ -7790,7 +7128,6 @@ export default function App() {
                 screenReader.announce('Opened Tactile Image Converter', 'polite');
               }}
               bookmarksCount={docBookmarks.length}
-              isCloudSynced={Boolean(cloudUser && activeCloudDocId)}
               displayMode={displayMode}
               onChangeDisplayMode={(m) => {
                 setDisplayMode(m);
@@ -8376,47 +7713,12 @@ export default function App() {
         onClose={() => setProFeaturePrompt(null)}
       />
 
-      {/* FEATURE #39 (BOOKMARKS & RESUME) + FEATURE #41 (CLOUD DOCUMENT LIBRARY) WRAPPED IN FIRESTORE ERROR BOUNDARY */}
+      {/* FEATURE #39 (BOOKMARKS & RESUME) */}
       <FirestoreErrorBoundary
         onReset={() => {
-          setCloudLibraryOpen(false);
           setBookmarksModalOpen(false);
-          setCloudSyncError(null);
         }}
       >
-        <CloudLibraryModal
-          isOpen={cloudLibraryOpen}
-          onClose={() => setCloudLibraryOpen(false)}
-          cloudUser={cloudUser}
-          authReady={cloudAuthReady}
-          documents={cloudDocs}
-          isLoadingDocs={cloudDocsLoading}
-          isSyncingNow={cloudSyncing}
-          syncError={cloudSyncError}
-          activeCloudDocId={activeCloudDocId}
-          currentDocumentTitle={documentTitle}
-          hasActiveDocument={hasActiveDocument}
-          autoCloudSync={autoCloudSync}
-          onToggleAutoCloudSync={handleToggleAutoCloudSync}
-          onSignInGoogle={handleSignInGoogleCloud}
-          onSignOutGoogle={handleSignOutGoogleCloud}
-          onSaveCurrentToCloud={handleSaveCurrentToCloud}
-          onOpenCloudDocument={handleOpenCloudDocument}
-          onRenameCloudDocument={handleRenameCloudDocument}
-          onDeleteCloudDocument={handleDeleteCloudDocument}
-          driveConnected={Boolean(getGoogleDriveAccessToken() && driveFolder)}
-          driveFolder={driveFolder}
-          driveFiles={driveFiles}
-          driveLoading={driveLoading}
-          driveBusy={driveBusy}
-          driveError={driveError}
-          onConnectGoogleDrive={handleConnectGoogleDrive}
-          onRefreshGoogleDrive={() => refreshGoogleDriveFolder()}
-          onSaveCurrentToDrive={handleSaveCurrentToDrive}
-          onOpenDriveFile={handleOpenDriveFile}
-          onDeleteDriveFile={handleDeleteDriveFile}
-        />
-
         <BookmarksPanelModal
           isOpen={bookmarksModalOpen}
           onClose={() => setBookmarksModalOpen(false)}
@@ -8430,7 +7732,7 @@ export default function App() {
           )}
           resumeCheckpoint={getResumeCheckpoint(activeDocBookmarkKey)}
           bookmarks={docBookmarks}
-          isCloudSynced={Boolean(cloudUser && activeCloudDocId)}
+          isCloudSynced={false}
           onAddBookmark={handleAddBookmark}
           onJumpToPosition={jumpToDocumentPosition}
           onUpdateBookmark={handleUpdateBookmark}
@@ -8477,7 +7779,6 @@ export default function App() {
         actions={([
           { id: 'new', group: 'File', label: 'New Blank Document', shortcut: 'Ctrl+N', onSelect: () => handleNewBlankDocument(false) },
           { id: 'open', group: 'File', label: 'Open File from Device...', shortcut: 'Ctrl+O', onSelect: () => { void triggerOpenFilePicker(); } },
-          { id: 'cloud', group: 'File', label: 'Open Cloud Document Library', shortcut: 'Ctrl+Shift+O', onSelect: () => setCloudLibraryOpen(true) },
           { id: 'save', group: 'File', label: 'Save & Export / Save As (.BRF / DOCX / PDF)', shortcut: 'Ctrl+S / Ctrl+Shift+S / F12', disabled: !hasActiveDocument, onSelect: () => navigateToWindow('export', 'Opened Save and Export window') },
           { id: 'rename', group: 'File', label: 'Rename Document...', shortcut: 'F2', disabled: !hasActiveDocument, onSelect: () => setRenameModalOpen(true) },
           { id: 'emboss', group: 'File', label: 'Print / Direct Braille Emboss Center', shortcut: 'Ctrl+P', disabled: !hasActiveDocument, onSelect: () => navigateToWindow('emboss', 'Opened Direct Braille Embossing Center') },

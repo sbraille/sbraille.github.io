@@ -1,5 +1,4 @@
 import type { User } from 'firebase/auth';
-import { ensureCloudUserProfile } from './cloudLibraryService';
 import { storeSignedLicensePass } from './licensePass';
 import {
   clearPendingSignupProfile,
@@ -27,12 +26,6 @@ export async function exchangeFirebaseUserForSBrailleSession(
   firebaseUser: User,
   deviceInfo?: Partial<UserDeviceAndIpInfo>
 ): Promise<SBrailleFirebaseExchangeResult> {
-  try {
-    await ensureCloudUserProfile(firebaseUser);
-  } catch {
-    // Non-blocking: Cloud Library retries profile creation when opened
-  }
-
   const signupProfile = readPendingSignupProfile(firebaseUser.email);
   const idToken = await firebaseUser.getIdToken(true);
   const res = await fetch('/api/user/firebase-login', {
