@@ -84,7 +84,7 @@ jobs:
           '
 
   build-web:
-    name: "1/4 Web Bundle (${{ needs.prepare-version.outputs.display_version }})"
+    name: "1/4 Web Bundle (Offline App)"
     needs: prepare-version
     runs-on: ubuntu-latest
     steps:
