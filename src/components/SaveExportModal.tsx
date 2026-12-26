@@ -579,6 +579,8 @@ export const SaveExportModal: React.FC<SaveExportModalProps> = ({
       const savedMessage =
         outcome.method === 'desktop-library'
           ? `Saved ${outcome.filename} to your SBraille Library folder`
+          : outcome.method === 'android-library'
+          ? `Saved ${outcome.filename} to ${outcome.savedPath || 'Downloads/SBraille Library'}`
           : outcome.method === 'web-library'
           ? `Saved ${outcome.filename} to your SBraille Library folder`
           : `Saved and downloaded ${outcome.filename}`;

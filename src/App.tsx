@@ -691,6 +691,7 @@ export default function App() {
       const migratedV6 = localStorage.getItem('sbraille_defaults_migrated_v6') === 'true';
       const migratedV7 = localStorage.getItem('sbraille_defaults_migrated_v7') === 'true';
       const migratedV8 = localStorage.getItem('sbraille_defaults_migrated_v8') === 'true';
+      const migratedV9 = localStorage.getItem('sbraille_defaults_migrated_v9') === 'true';
       const prefsRaw = localStorage.getItem(PREFS_STORAGE_KEY);
       if (prefsRaw) {
         const prefs = JSON.parse(prefsRaw);
@@ -827,6 +828,14 @@ export default function App() {
             }
           }
 
+          // One-time upgrade: switch old default 2-cell paragraph indent to flush-left block style so lines start at cell 1
+          if (!migratedV9 && mergedSettings.paragraphIndent === 'bana-2cell') {
+            mergedSettings = {
+              ...mergedSettings,
+              paragraphIndent: 'block'
+            };
+          }
+
           setSettings(mergedSettings);
         }
       }
@@ -848,6 +857,9 @@ export default function App() {
       }
       if (!migratedV8) {
         localStorage.setItem('sbraille_defaults_migrated_v8', 'true');
+      }
+      if (!migratedV9) {
+        localStorage.setItem('sbraille_defaults_migrated_v9', 'true');
       }
     } catch {
       // Ignore malformed stored preferences

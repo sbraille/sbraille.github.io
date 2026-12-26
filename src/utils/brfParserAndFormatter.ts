@@ -128,7 +128,7 @@ export const DEFAULT_PAGE_SETTINGS: PageLayoutSettings = {
     startNumber: 1,
     prefix: '#'
   },
-  paragraphIndent: 'bana-2cell',
+  paragraphIndent: 'block',
   appearance: {
     brailleSize: 'normal',
     showLineRuler: true,
@@ -197,7 +197,7 @@ interface WrappedLineMeta {
 function wrapTextWithMeta(
   text: string,
   maxWidth: number,
-  indentStyle: ParagraphIndentStyle = 'bana-2cell'
+  indentStyle: ParagraphIndentStyle = 'block'
 ): WrappedLineMeta[] {
   if (maxWidth <= 0) maxWidth = 40;
   const lines: WrappedLineMeta[] = [];
@@ -308,7 +308,7 @@ function wrapTextWithMeta(
  * user-typed spaces and standalone cells (like Dot 5 ", Dots 1-4-6 %, etc.).
  * Handles paragraph indent styles (BANA standard: 2-cell indent on first line of paragraph).
  */
-export function wrapText(text: string, maxWidth: number, indentStyle: ParagraphIndentStyle = 'bana-2cell'): string[] {
+export function wrapText(text: string, maxWidth: number, indentStyle: ParagraphIndentStyle = 'block'): string[] {
   return wrapTextWithMeta(text, maxWidth, indentStyle).map((item) => item.line);
 }
 
@@ -436,7 +436,7 @@ export function formatBrailleBook(
     // but keep the newly started final page when the user inserts a manual page break (Ctrl+Enter)
     if (section.trim().length === 0 && rawSections.length > 1 && !isLastSection) continue;
 
-    const wrappedBodyItems = wrapTextWithMeta(section, printableWidth, paragraphIndent || 'bana-2cell');
+    const wrappedBodyItems = wrapTextWithMeta(section, printableWidth, paragraphIndent || 'block');
 
     for (let i = 0; i < wrappedBodyItems.length; i += contentLinesPerPage) {
       currentPageIndex++;

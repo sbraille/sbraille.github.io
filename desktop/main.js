@@ -517,7 +517,21 @@ function registerIpcHandlers() {
     try {
       const dirs = ensureLibraryDirs();
       const rawName = payload && typeof payload.filename === 'string' ? payload.filename : 'SBraille_Document';
-      const bytes = payload && payload.bytes ? Buffer.from(payload.bytes) : Buffer.alloc(0);
+      let bytes = Buffer.alloc(0);
+      if (payload && payload.bytes) {
+        if (Buffer.isBuffer(payload.bytes)) {
+          bytes = payload.bytes;
+        } else if (ArrayBuffer.isView(payload.bytes)) {
+          bytes = Buffer.from(payload.bytes.buffer, payload.bytes.byteOffset, payload.bytes.byteLength);
+        } else if (payload.bytes instanceof ArrayBuffer) {
+          bytes = Buffer.from(payload.bytes);
+        } else if (typeof payload.bytes.byteLength === 'number') {
+          bytes = Buffer.from(new Uint8Array(payload.bytes));
+        }
+      }
+      if (bytes.length === 0) {
+        return { ok: false, error: 'Exported file data was empty.' };
+      }
       const targetPath = resolveUniqueLibraryPath(dirs.libraryPath, rawName);
       if (!path.resolve(targetPath).startsWith(path.resolve(dirs.libraryPath))) {
         return { ok: false, error: 'Invalid export path.' };
@@ -688,6 +702,11 @@ function createWindow(startUrl) {
   });
 
   mainWindow.webContents.on('will-navigate', (event, url) => {
+    // Never let exported blob/data PDFs or documents navigate/open inside the app window
+    if (url.startsWith('blob:') || url.startsWith('data:application/pdf') || url.startsWith('data:application/octet-stream')) {
+      event.preventDefault();
+      return;
+    }
     if (!isLocalAppUrl(url) && !isFirebaseAuthPopupUrl(url)) {
       event.preventDefault();
       shell.openExternal(url).catch(() => {});

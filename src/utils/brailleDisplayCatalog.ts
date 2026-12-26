@@ -1614,13 +1614,12 @@ export function buildBrailleDisplayLines({
             const coreUnicode = Array.from(rawLineUnicode).slice(leadCount).join('').replace(/[ \u2800]+$/, '');
             if (coreAscii.length <= safeWidth) {
               const maxLead = Math.max(0, safeWidth - coreAscii.length);
-              const keptLead = leadCount > Math.floor(safeWidth * 0.5) ? maxLead : Math.min(2, maxLead);
+              const keptLead = leadCount > Math.floor(safeWidth * 0.5) ? maxLead : 0;
               rawLineAscii = ' '.repeat(keptLead) + coreAscii;
               rawLineUnicode = '⠀'.repeat(keptLead) + coreUnicode;
             } else {
-              const keptLead = Math.min(2, leadCount);
-              rawLineAscii = ' '.repeat(keptLead) + coreAscii;
-              rawLineUnicode = '⠀'.repeat(keptLead) + coreUnicode;
+              rawLineAscii = coreAscii;
+              rawLineUnicode = coreUnicode;
             }
           }
         }
