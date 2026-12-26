@@ -13,11 +13,42 @@ const PREFERRED_PORT = 43821;
 const PORT_FALLBACK_COUNT = 20;
 const WINDOW_STATE_FILE = path.join(app.getPath('userData'), 'sbraille-window-state.json');
 const RECENT_FILES_FILE = path.join(app.getPath('userData'), 'sbraille-recent-files.json');
+const SBRAILLE_LIBRARY_DIR = path.join(app.getPath('documents'), 'SBraille Library');
+const SBRAILLE_TEMP_DIR = path.join(SBRAILLE_LIBRARY_DIR, 'Temp');
 const MAX_RECENT_FILES = 8;
 const MAX_OPEN_FILE_BYTES = 10 * 1024 * 1024; // 10 MB safety cap
 const SUPPORTED_OPEN_EXTS = new Set([
   '.brf', '.brl', '.btf', '.bse', '.txt', '.md', '.csv', '.html', '.htm', '.xml', '.rtf'
 ]);
+
+function sanitizeLibraryFilename(rawName) {
+  const base = path.basename(String(rawName || 'SBraille_Document'));
+  const clean = base.replace(/[<>:"/\\|?*\u0000-\u001F]/g, '_').replace(/\.+$/g, '').trim();
+  return clean || 'SBraille_Document';
+}
+
+function ensureLibraryDirs() {
+  try {
+    fs.mkdirSync(SBRAILLE_LIBRARY_DIR, { recursive: true });
+    fs.mkdirSync(SBRAILLE_TEMP_DIR, { recursive: true });
+  } catch {
+    // Non-fatal fallback
+  }
+  return { libraryPath: SBRAILLE_LIBRARY_DIR, tempPath: SBRAILLE_TEMP_DIR };
+}
+
+function resolveUniqueLibraryPath(dirPath, rawName) {
+  const safeName = sanitizeLibraryFilename(rawName);
+  const ext = path.extname(safeName);
+  const stem = ext ? safeName.slice(0, -ext.length) : safeName;
+  let candidate = path.join(dirPath, safeName);
+  let counter = 1;
+  while (fs.existsSync(candidate) && counter < 500) {
+    candidate = path.join(dirPath, `${stem} (${counter})${ext}`);
+    counter++;
+  }
+  return candidate;
+}
 
 // Ensure NVDA, JAWS, Narrator, Orca, and VoiceOver always receive the full accessibility tree
 app.commandLine.appendSwitch('force-renderer-accessibility');
@@ -464,6 +495,95 @@ function registerIpcHandlers() {
     mainWindow.maximize();
     return true;
   });
+
+  ipcMain.handle('sbraille:get-library-info', () => {
+    const dirs = ensureLibraryDirs();
+    let filesCount = 0;
+    try {
+      const entries = fs.readdirSync(dirs.libraryPath, { withFileTypes: true });
+      filesCount = entries.filter((e) => e.isFile()).length;
+    } catch {
+      filesCount = 0;
+    }
+    return {
+      ok: true,
+      libraryPath: dirs.libraryPath,
+      tempPath: dirs.tempPath,
+      filesCount
+    };
+  });
+
+  ipcMain.handle('sbraille:save-export-file', (_event, payload) => {
+    try {
+      const dirs = ensureLibraryDirs();
+      const rawName = payload && typeof payload.filename === 'string' ? payload.filename : 'SBraille_Document';
+      const bytes = payload && payload.bytes ? Buffer.from(payload.bytes) : Buffer.alloc(0);
+      const targetPath = resolveUniqueLibraryPath(dirs.libraryPath, rawName);
+      if (!path.resolve(targetPath).startsWith(path.resolve(dirs.libraryPath))) {
+        return { ok: false, error: 'Invalid export path.' };
+      }
+      fs.writeFileSync(targetPath, bytes);
+      return { ok: true, filePath: targetPath, filename: path.basename(targetPath) };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : 'Could not save file to SBraille Library.' };
+    }
+  });
+
+  ipcMain.handle('sbraille:write-temp-file', (_event, payload) => {
+    try {
+      const dirs = ensureLibraryDirs();
+      const safeName = sanitizeLibraryFilename(
+        payload && typeof payload.filename === 'string' ? payload.filename : 'active-working-draft.sbraille.json'
+      );
+      const targetPath = path.join(dirs.tempPath, safeName);
+      if (!path.resolve(targetPath).startsWith(path.resolve(dirs.tempPath))) {
+        return { ok: false, error: 'Invalid temp file path.' };
+      }
+      const content = payload && typeof payload.content === 'string' ? payload.content : '';
+      fs.writeFileSync(targetPath, content, 'utf8');
+      return { ok: true, filePath: targetPath };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : 'Could not write temp file.' };
+    }
+  });
+
+  ipcMain.handle('sbraille:read-temp-file', (_event, filename) => {
+    try {
+      const dirs = ensureLibraryDirs();
+      const safeName = sanitizeLibraryFilename(filename || 'active-working-draft.sbraille.json');
+      const targetPath = path.join(dirs.tempPath, safeName);
+      if (!path.resolve(targetPath).startsWith(path.resolve(dirs.tempPath)) || !fs.existsSync(targetPath)) {
+        return { ok: false, error: 'Temp file not found.' };
+      }
+      return { ok: true, content: fs.readFileSync(targetPath, 'utf8') };
+    } catch {
+      return { ok: false, error: 'Could not read temp file.' };
+    }
+  });
+
+  ipcMain.handle('sbraille:delete-temp-file', (_event, filename) => {
+    try {
+      const dirs = ensureLibraryDirs();
+      const safeName = sanitizeLibraryFilename(filename || 'active-working-draft.sbraille.json');
+      const targetPath = path.join(dirs.tempPath, safeName);
+      if (path.resolve(targetPath).startsWith(path.resolve(dirs.tempPath)) && fs.existsSync(targetPath)) {
+        fs.unlinkSync(targetPath);
+      }
+      return { ok: true };
+    } catch {
+      return { ok: false };
+    }
+  });
+
+  ipcMain.handle('sbraille:open-library-folder', async () => {
+    try {
+      const dirs = ensureLibraryDirs();
+      await shell.openPath(dirs.libraryPath);
+      return { ok: true, libraryPath: dirs.libraryPath };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : 'Could not open SBraille Library folder.' };
+    }
+  });
 }
 
 function createWindow(startUrl) {
@@ -526,6 +646,17 @@ function createWindow(startUrl) {
   ses.on('select-bluetooth-device', (event, deviceList, callback) => {
     event.preventDefault();
     callback(deviceList && deviceList.length > 0 ? deviceList[0].deviceId : '');
+  });
+
+  // Always save browser-triggered downloads directly into ~/Documents/SBraille Library (never open PDF inline)
+  ses.on('will-download', (_event, item) => {
+    try {
+      const dirs = ensureLibraryDirs();
+      const targetPath = resolveUniqueLibraryPath(dirs.libraryPath, item.getFilename());
+      item.setSavePath(targetPath);
+    } catch {
+      // Allow default download fallback
+    }
   });
 
   // Allow Firebase Auth / Google Sign-In popups in a clean accessible window;
@@ -691,6 +822,7 @@ if (!gotSingleLock) {
   });
 
   app.whenReady().then(async () => {
+    ensureLibraryDirs();
     registerIpcHandlers();
     createSplashWindow();
     const started = await startLocalOfflineServer();

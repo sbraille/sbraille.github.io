@@ -6,7 +6,6 @@ import {
   getDocs,
   limit,
   onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -243,54 +242,77 @@ export async function deleteCloudDocument(user: User, docId: string): Promise<vo
   }
 }
 
+export function friendlyCloudLibraryError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error || '');
+  const lower = raw.toLowerCase();
+  if (lower.includes('permission-denied') || lower.includes('missing or insufficient permissions')) {
+    return 'Cloud Library access requires a verified email address. Please verify your email or sign in with Google.';
+  }
+  if (lower.includes('requires an index') || lower.includes('failed-precondition')) {
+    return 'Cloud Library index is updating. Please refresh in a moment or use your Google Drive SBraille folder.';
+  }
+  if (lower.includes('offline') || lower.includes('network') || lower.includes('unavailable')) {
+    return 'You appear to be offline. Local drafts remain safe on this device until you reconnect.';
+  }
+  if (raw.startsWith('{') && raw.includes('"error"')) {
+    try {
+      const parsed = JSON.parse(raw) as { error?: string };
+      if (parsed.error) return friendlyCloudLibraryError(new Error(parsed.error));
+    } catch {
+      // Fall through
+    }
+  }
+  return raw || 'Unable to sync Cloud Library right now. Please try again.';
+}
+
 export function subscribeCloudDocuments(
   user: User,
   onDocs: (docs: CloudBrailleDocumentRecord[]) => void,
   onError: (err: Error) => void
 ): Unsubscribe {
   const colPath = `users/${user.uid}/documents`;
+  // Avoid combining where('ownerId', '==', ...) with orderBy('updatedAt') because that requires
+  // a composite index; sort by updatedAtMs client-side so Cloud Library works out of the box.
   const q = query(
     collection(db, 'users', user.uid, 'documents'),
     where('ownerId', '==', user.uid),
-    orderBy('updatedAt', 'desc'),
-    limit(50)
+    limit(100)
   );
 
   return onSnapshot(
     q,
     (snapshot) => {
-      const records: CloudBrailleDocumentRecord[] = snapshot.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          ownerId: String(data.ownerId || user.uid),
-          title: String(data.title || 'Untitled_Braille_Book'),
-          editorMode: data.editorMode === 'braille' ? 'braille' : 'print',
-          tableId: String(data.tableId || 'ur-pk-g2') as LiblouisTableId,
-          printText: String(data.printText || ''),
-          rawAscii: String(data.rawAscii || ''),
-          directInputText: String(data.directInputText || ''),
-          directBrailleFormat: data.directBrailleFormat === 'ascii' ? 'ascii' : 'unicode',
-          wordCount: Number(data.wordCount || 0),
-          cellCount: Number(data.cellCount || 0),
-          lastCursorIndex: Number(data.lastCursorIndex || 0),
-          lastLine: Math.max(1, Number(data.lastLine || 1)),
-          lastCol: Math.max(1, Number(data.lastCol || 1)),
-          lastPage: Math.max(1, Number(data.lastPage || 1)),
-          bookmarksCount: Number(data.bookmarksCount || 0),
-          deviceLabel: String(data.deviceLabel || 'Web Browser'),
-          createdAtMs: timestampToMs(data.createdAt),
-          updatedAtMs: timestampToMs(data.updatedAt),
-        };
-      });
+      const records: CloudBrailleDocumentRecord[] = snapshot.docs
+        .map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            ownerId: String(data.ownerId || user.uid),
+            title: String(data.title || 'Untitled_Braille_Book'),
+            editorMode: (data.editorMode === 'braille' ? 'braille' : 'print') as 'print' | 'braille',
+            tableId: String(data.tableId || 'ur-pk-g2') as LiblouisTableId,
+            printText: String(data.printText || ''),
+            rawAscii: String(data.rawAscii || ''),
+            directInputText: String(data.directInputText || ''),
+            directBrailleFormat: (data.directBrailleFormat === 'ascii' ? 'ascii' : 'unicode') as 'unicode' | 'ascii',
+            wordCount: Number(data.wordCount || 0),
+            cellCount: Number(data.cellCount || 0),
+            lastCursorIndex: Number(data.lastCursorIndex || 0),
+            lastLine: Math.max(1, Number(data.lastLine || 1)),
+            lastCol: Math.max(1, Number(data.lastCol || 1)),
+            lastPage: Math.max(1, Number(data.lastPage || 1)),
+            bookmarksCount: Number(data.bookmarksCount || 0),
+            deviceLabel: String(data.deviceLabel || 'Web Browser'),
+            createdAtMs: timestampToMs(data.createdAt),
+            updatedAtMs: timestampToMs(data.updatedAt),
+          };
+        })
+        .sort((a, b) => b.updatedAtMs - a.updatedAtMs);
       onDocs(records);
     },
     (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, colPath);
-      } catch (wrapped) {
-        onError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
-      }
+      console.error('Firestore Error: ', colPath, error);
+      onError(new Error(friendlyCloudLibraryError(error)));
     }
   );
 }

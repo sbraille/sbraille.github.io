@@ -26,6 +26,7 @@ import {
   TactileConversionResult
 } from '../utils/tactileImageEngine';
 import { screenReader } from '../utils/screenReaderAssistant';
+import { saveExportToLibraryOrDownload } from '../utils/sbrailleLibraryStore';
 
 interface TactileImageModalProps {
   isOpen: boolean;
@@ -190,10 +191,8 @@ export const TactileImageModal: React.FC<TactileImageModalProps> = ({
     if (!result) return;
     const svg = exportTactileSvg(result, options.caption);
     const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    triggerDownload(url, `${getSafeFileBase()}.svg`);
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-    screenReader.announce('Downloaded tactile vector SVG for swell paper or Tiger embosser.', 'polite');
+    void saveExportToLibraryOrDownload(blob, `${getSafeFileBase()}.svg`);
+    screenReader.announce('Saved tactile vector SVG for swell paper or Tiger embosser.', 'polite');
   };
 
   const handleDownloadPng = () => {
@@ -201,17 +200,15 @@ export const TactileImageModal: React.FC<TactileImageModalProps> = ({
     const dataUrl = exportTactilePngDataUrl(result, options.caption);
     if (!dataUrl) return;
     triggerDownload(dataUrl, `${getSafeFileBase()}-tactile.png`);
-    screenReader.announce('Downloaded high-contrast tactile PNG image.', 'polite');
+    screenReader.announce('Saved high-contrast tactile PNG image.', 'polite');
   };
 
   const handleDownloadBrf = () => {
     if (!result) return;
     const content = result.asciiText.replace(/\n/g, '\r\n');
     const blob = new Blob([content], { type: 'text/plain;charset=ascii' });
-    const url = URL.createObjectURL(blob);
-    triggerDownload(url, `${getSafeFileBase()}.brf`);
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-    screenReader.announce('Downloaded 6-dot tactile BRF file.', 'polite');
+    void saveExportToLibraryOrDownload(blob, `${getSafeFileBase()}.brf`);
+    screenReader.announce('Saved 6-dot tactile BRF file.', 'polite');
   };
 
   const handleCopyBraille = async () => {

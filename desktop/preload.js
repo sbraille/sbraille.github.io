@@ -31,4 +31,10 @@ contextBridge.exposeInMainWorld('sbrailleDesktop', {
   clearRecentFiles: () => ipcRenderer.invoke('sbraille:clear-recent-files'),
   minimizeWindow: () => ipcRenderer.invoke('sbraille:minimize-window'),
   toggleMaximizeWindow: () => ipcRenderer.invoke('sbraille:toggle-maximize-window'),
+  getLibraryInfo: () => ipcRenderer.invoke('sbraille:get-library-info'),
+  saveExportFile: (payload) => ipcRenderer.invoke('sbraille:save-export-file', payload),
+  writeTempFile: (payload) => ipcRenderer.invoke('sbraille:write-temp-file', payload),
+  readTempFile: (filename) => ipcRenderer.invoke('sbraille:read-temp-file', filename),
+  deleteTempFile: (filename) => ipcRenderer.invoke('sbraille:delete-temp-file', filename),
+  openLibraryFolder: () => ipcRenderer.invoke('sbraille:open-library-folder'),
 });

@@ -7,6 +7,7 @@
 import JSZip from 'jszip';
 import { FormattedBook, PageLayoutSettings } from '../types/braille';
 import { asciiCharToMask } from './brailleCore';
+import { saveExportToLibraryOrDownload } from './sbrailleLibraryStore';
 
 export interface FileProgressInfo {
   percent: number;
@@ -2386,12 +2387,5 @@ export async function exportDocumentFile(
 }
 
 export function triggerBlobDownload(result: ExportedFileResult): void {
-  const url = URL.createObjectURL(result.blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = result.filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  void saveExportToLibraryOrDownload(result.blob, result.filename);
 }

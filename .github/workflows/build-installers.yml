@@ -335,7 +335,7 @@ jobs:
           name: sbraille-dist
           path: mobile/www
 
-      - name: "Step 5/6: Install Capacitor, sync Android, stamp build number & add Home Screen shortcut"
+      - name: "Step 5/6: Install Capacitor, sync Android, stamp build number & configure permissions"
         working-directory: mobile
         env:
           BUILD_NUMBER: ${{ needs.prepare-version.outputs.build_number }}
@@ -360,7 +360,37 @@ jobs:
             fs.writeFileSync(gradlePath, gradle, "utf8");
             console.log("Updated build.gradle:", buildNum, verFull);
 
-            // Patch MainActivity.java to offer a one-tap Home Screen shortcut once on first launch
+            // Patch AndroidManifest.xml to declare necessary permissions for files, Bluetooth Braille displays, embossers & notifications
+            const manifestPath = "android/app/src/main/AndroidManifest.xml";
+            if (fs.existsSync(manifestPath)) {
+              let manifest = fs.readFileSync(manifestPath, "utf8");
+              const extraEntries = [
+                `<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />`,
+                `<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />`,
+                `<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />`,
+                `<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />`,
+                `<uses-permission android:name="android.permission.BLUETOOTH_SCAN" />`,
+                `<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />`,
+                `<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />`,
+                `<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />`,
+                `<uses-feature android:name="android.hardware.bluetooth" android:required="false" />`,
+                `<uses-feature android:name="android.hardware.usb.host" android:required="false" />`
+              ];
+              const toInsert = extraEntries.filter((line) => {
+                const nameMatch = line.match(/android:name="([^"]+)"/);
+                return nameMatch && !manifest.includes(`android:name="${nameMatch[1]}"`);
+              });
+              if (toInsert.length > 0) {
+                manifest = manifest.replace("</manifest>", "    " + toInsert.join("\n    ") + "\n</manifest>");
+                fs.writeFileSync(manifestPath, manifest, "utf8");
+                console.log("Patched AndroidManifest.xml with", toInsert.length, "permissions/features.");
+              }
+            }
+
+            // Patch MainActivity.java:
+            // 1. Do NOT prompt for a pinned Home Screen shortcut (Android 8+ always asks users when requested; app icon already installs in App Drawer).
+            // 2. Request necessary runtime permissions once on first launch (Bluetooth, Notifications, Storage on older Android).
+            // 3. Create Documents/SBraille Library/Temp folder on device storage when available.
             const findMainActivity = (dir) => {
               for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
                 const full = `${dir}/${entry.name}`;
@@ -380,47 +410,72 @@ jobs:
               const patched = [
                 `package ${pkg};`,
                 "",
-                "import android.content.Intent;",
+                "import android.Manifest;",
                 "import android.content.SharedPreferences;",
-                "import android.content.pm.ShortcutInfo;",
-                "import android.content.pm.ShortcutManager;",
-                "import android.graphics.drawable.Icon;",
+                "import android.content.pm.PackageManager;",
                 "import android.os.Build;",
                 "import android.os.Bundle;",
+                "import android.os.Environment;",
+                "import androidx.core.app.ActivityCompat;",
+                "import androidx.core.content.ContextCompat;",
                 "import com.getcapacitor.BridgeActivity;",
+                "import java.io.File;",
+                "import java.util.ArrayList;",
+                "import java.util.List;",
                 "",
                 "public class MainActivity extends BridgeActivity {",
+                "  private static final int REQ_SBRAILLE_PERMISSIONS = 1042;",
+                "",
                 "  @Override",
                 "  public void onCreate(Bundle savedInstanceState) {",
                 "    super.onCreate(savedInstanceState);",
-                "    requestHomeScreenShortcutOnce();",
+                "    ensureSBrailleLibraryFolders();",
+                "    requestInitialPermissionsOnce();",
                 "  }",
                 "",
-                "  private void requestHomeScreenShortcutOnce() {",
-                "    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;",
+                "  private void ensureSBrailleLibraryFolders() {",
+                "    try {",
+                "      File docs = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS);",
+                "      File library = new File(docs, \"SBraille Library\");",
+                "      File temp = new File(library, \"Temp\");",
+                "      if (!temp.exists()) temp.mkdirs();",
+                "    } catch (Exception ignored) {}",
+                "  }",
+                "",
+                "  private void requestInitialPermissionsOnce() {",
                 "    SharedPreferences prefs = getSharedPreferences(\"sbraille_prefs\", MODE_PRIVATE);",
-                "    if (prefs.getBoolean(\"home_shortcut_requested\", false)) return;",
-                "    ShortcutManager sm = getSystemService(ShortcutManager.class);",
-                "    if (sm == null || !sm.isRequestPinShortcutSupported()) return;",
-                "    prefs.edit().putBoolean(\"home_shortcut_requested\", true).apply();",
-                "",
-                "    Intent launchIntent = new Intent(this, MainActivity.class);",
-                "    launchIntent.setAction(Intent.ACTION_MAIN);",
-                "    launchIntent.addCategory(Intent.CATEGORY_LAUNCHER);",
-                "",
-                "    ShortcutInfo shortcut = new ShortcutInfo.Builder(this, \"sbraille_home\")",
-                "      .setShortLabel(\"SBraille\")",
-                "      .setLongLabel(\"SBraille - Braille Book Composer\")",
-                "      .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))",
-                "      .setIntent(launchIntent)",
-                "      .build();",
-                "    sm.requestPinShortcut(shortcut, null);",
+                "    if (prefs.getBoolean(\"initial_permissions_requested_v1\", false)) return;",
+                "    List<String> needed = new ArrayList<>();",
+                "    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {",
+                "      if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {",
+                "        needed.add(Manifest.permission.BLUETOOTH_CONNECT);",
+                "      }",
+                "      if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {",
+                "        needed.add(Manifest.permission.BLUETOOTH_SCAN);",
+                "      }",
+                "    }",
+                "    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {",
+                "      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {",
+                "        needed.add(Manifest.permission.POST_NOTIFICATIONS);",
+                "      }",
+                "    } else {",
+                "      if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {",
+                "        needed.add(Manifest.permission.READ_EXTERNAL_STORAGE);",
+                "      }",
+                "      if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q && ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {",
+                "        needed.add(Manifest.permission.WRITE_EXTERNAL_STORAGE);",
+                "      }",
+                "    }",
+                "    prefs.edit().putBoolean(\"initial_permissions_requested_v1\", true).apply();",
+                "    if (!needed.isEmpty()) {",
+                "      ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), REQ_SBRAILLE_PERMISSIONS);",
+                "    }",
                 "  }",
                 "}",
                 ""
               ].join("\n");
               fs.writeFileSync(mainPath, patched, "utf8");
-              console.log("Patched MainActivity.java for first-launch Home Screen shortcut:", mainPath);
+              console.log("Patched MainActivity.java for runtime permissions and SBraille Library folders:", mainPath);
             }
           '
           echo "Android project synced and ready for Gradle."
@@ -557,7 +612,7 @@ jobs:
             Standalone offline-ready native installers for **SBraille ${{ needs.prepare-version.outputs.display_version }}** (`${{ steps.tag.outputs.value }}`):
 
             - **Windows (`.exe`):** `SBraille-nsis-${{ needs.prepare-version.outputs.version_full }}-Windows.exe` (installer with Desktop & Start Menu shortcuts) and `SBraille-portable-${{ needs.prepare-version.outputs.version_full }}-Windows.exe` (no install needed)
-            - **Android (`.apk`):** `SBraille-${{ needs.prepare-version.outputs.version_full }}-Android.apk` (phones, tablets, BrailleNote Touch Plus, Braille Sense 6 — prompts to add a Home Screen shortcut on first launch)
+            - **Android (`.apk`):** `SBraille-${{ needs.prepare-version.outputs.version_full }}-Android.apk` (phones, tablets, BrailleNote Touch Plus, Braille Sense 6 — installs into All Apps and requests necessary permissions on first launch)
             - **Linux (`.AppImage` / `.deb`):** `SBraille-${{ needs.prepare-version.outputs.version_full }}-Linux.AppImage` and `SBraille-${{ needs.prepare-version.outputs.version_full }}-Linux.deb`
             - **macOS (`.dmg`):** `SBraille-${{ needs.prepare-version.outputs.version_full }}-macOS.dmg` (attached automatically when GitHub's macOS runner is available)
 

@@ -20,6 +20,10 @@ import {
   CloudBrailleDocumentRecord,
   ensureCloudUserProfile,
 } from '../utils/cloudLibraryService';
+import {
+  DriveFileRecord,
+  DriveFolderInfo,
+} from '../utils/googleDriveService';
 import { getTableMetaById } from '../utils/liblouisTables';
 import { FirebaseAuthPanel } from './FirebaseAuthPanel';
 
@@ -43,6 +47,18 @@ interface CloudLibraryModalProps {
   onOpenCloudDocument: (doc: CloudBrailleDocumentRecord) => Promise<void>;
   onRenameCloudDocument: (docId: string, nextTitle: string) => Promise<void>;
   onDeleteCloudDocument: (docId: string) => Promise<void>;
+  // Google Drive dedicated SBraille folder props
+  driveConnected?: boolean;
+  driveFolder?: DriveFolderInfo | null;
+  driveFiles?: DriveFileRecord[];
+  driveLoading?: boolean;
+  driveBusy?: boolean;
+  driveError?: string | null;
+  onConnectGoogleDrive?: () => Promise<void>;
+  onRefreshGoogleDrive?: () => Promise<void>;
+  onSaveCurrentToDrive?: (overwriteFileId?: string) => Promise<void>;
+  onOpenDriveFile?: (file: DriveFileRecord) => Promise<void>;
+  onDeleteDriveFile?: (fileId: string) => Promise<void>;
 }
 
 function formatDateLabel(ms: number): string {
@@ -83,12 +99,25 @@ export const CloudLibraryModal: React.FC<CloudLibraryModalProps> = ({
   onOpenCloudDocument,
   onRenameCloudDocument,
   onDeleteCloudDocument,
+  driveConnected = false,
+  driveFolder = null,
+  driveFiles = [],
+  driveLoading = false,
+  driveBusy = false,
+  driveError = null,
+  onConnectGoogleDrive,
+  onRefreshGoogleDrive,
+  onSaveCurrentToDrive,
+  onOpenDriveFile,
+  onDeleteDriveFile,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDriveDeleteId, setConfirmDriveDeleteId] = useState<string | null>(null);
+  const [confirmDriveOverwriteFile, setConfirmDriveOverwriteFile] = useState<DriveFileRecord | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
 
@@ -133,6 +162,13 @@ export const CloudLibraryModal: React.FC<CloudLibraryModalProps> = ({
       await ensureCloudUserProfile(user);
     } catch {
       // Non-blocking: App auth listener also ensures profile sync
+    }
+    if (onRefreshGoogleDrive && user.providerData.some((p) => p.providerId === 'google.com')) {
+      try {
+        await onRefreshGoogleDrive();
+      } catch {
+        // Non-blocking: user can click Connect Google Drive anytime
+      }
     }
   };
 
@@ -315,6 +351,191 @@ export const CloudLibraryModal: React.FC<CloudLibraryModalProps> = ({
                   </div>
                 )}
               </div>
+
+              {/* Google Drive SBraille Folder Section */}
+              {onConnectGoogleDrive && (
+                <section
+                  aria-labelledby="google-drive-section-heading"
+                  className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3
+                        id="google-drive-section-heading"
+                        className="text-sm font-bold text-white flex items-center gap-2"
+                      >
+                        <Cloud className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                        <span>Google Drive — SBraille Folder</span>
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        {driveConnected && driveFolder
+                          ? `Connected · Files are stored in your Google Drive folder "${driveFolder.folderName}".`
+                          : 'Connect Google Drive to automatically create your SBraille folder and store books in your own Drive.'}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!driveConnected ? (
+                        <button
+                          type="button"
+                          disabled={driveBusy}
+                          onClick={() => {
+                            void onConnectGoogleDrive();
+                          }}
+                          className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs min-h-[40px] cursor-pointer"
+                        >
+                          {driveBusy ? 'Connecting...' : 'Connect Google Drive'}
+                        </button>
+                      ) : (
+                        <>
+                          {onRefreshGoogleDrive && (
+                            <button
+                              type="button"
+                              disabled={driveLoading || driveBusy}
+                              onClick={() => {
+                                void onRefreshGoogleDrive();
+                              }}
+                              className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 min-h-[40px] cursor-pointer"
+                            >
+                              <RefreshCw className={`w-3.5 h-3.5 ${driveLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                              <span>Refresh</span>
+                            </button>
+                          )}
+                          {hasActiveDocument && onSaveCurrentToDrive && (
+                            <button
+                              type="button"
+                              disabled={driveBusy}
+                              onClick={() => {
+                                const safeBase = (currentDocumentTitle || 'Untitled_Braille_Book')
+                                  .replace(/[<>:"/\\|?*]/g, '_')
+                                  .trim();
+                                const targetName = `${safeBase}.sbraille.json`;
+                                const existing = driveFiles.find(
+                                  (f) => f.name.toLowerCase() === targetName.toLowerCase()
+                                );
+                                if (existing) {
+                                  setConfirmDriveOverwriteFile(existing);
+                                } else {
+                                  void onSaveCurrentToDrive();
+                                }
+                              }}
+                              className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 min-h-[40px] cursor-pointer"
+                            >
+                              <CloudUpload className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>{driveBusy ? 'Saving...' : 'Save to Google Drive'}</span>
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {driveError && (
+                    <div role="alert" className="text-xs text-rose-300 bg-rose-950/50 border border-rose-500/40 rounded-lg px-3 py-2">
+                      {driveError}
+                    </div>
+                  )}
+
+                  {confirmDriveOverwriteFile && onSaveCurrentToDrive && (
+                    <div
+                      role="alertdialog"
+                      aria-label="Confirm overwriting existing Google Drive file"
+                      className="bg-amber-950/40 border border-amber-400/60 rounded-lg p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <span className="text-amber-100">
+                        &ldquo;{confirmDriveOverwriteFile.name}&rdquo; already exists in your Google Drive SBraille folder. Replace it?
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDriveOverwriteFile(null)}
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const targetId = confirmDriveOverwriteFile.id;
+                            setConfirmDriveOverwriteFile(null);
+                            void onSaveCurrentToDrive(targetId);
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold cursor-pointer"
+                        >
+                          Replace File
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {driveConnected && (
+                    driveLoading ? (
+                      <div className="text-xs text-slate-400 py-2">Loading files from your SBraille folder...</div>
+                    ) : driveFiles.length === 0 ? (
+                      <div className="text-xs text-slate-400 py-1">
+                        Your Google Drive SBraille folder is ready and currently empty.
+                      </div>
+                    ) : (
+                      <ul className="divide-y divide-slate-800 border border-slate-800 rounded-lg overflow-hidden">
+                        {driveFiles.map((file) => {
+                          const confirming = confirmDriveDeleteId === file.id;
+                          return (
+                            <li
+                              key={file.id}
+                              className="px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs hover:bg-slate-900/60"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-semibold text-white truncate">{file.name}</div>
+                                <div className="text-slate-400">
+                                  Updated {new Date(file.modifiedTime).toLocaleDateString()}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                {onOpenDriveFile && (
+                                  <button
+                                    type="button"
+                                    disabled={driveBusy}
+                                    onClick={() => {
+                                      void onOpenDriveFile(file);
+                                      onClose();
+                                    }}
+                                    className="px-3 py-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold cursor-pointer min-h-[34px]"
+                                  >
+                                    Open
+                                  </button>
+                                )}
+                                {onDeleteDriveFile && (
+                                  confirming ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        void onDeleteDriveFile(file.id);
+                                        setConfirmDriveDeleteId(null);
+                                      }}
+                                      className="px-2.5 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-bold cursor-pointer min-h-[34px]"
+                                    >
+                                      Confirm Delete
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDriveDeleteId(file.id)}
+                                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 border border-slate-700 text-rose-300 cursor-pointer min-h-[34px] min-w-[34px] flex items-center justify-center"
+                                      aria-label={`Delete ${file.name} from Google Drive`}
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                    </button>
+                                  )
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )
+                  )}
+                </section>
+              )}
 
               {/* Search Filter */}
               <div className="flex items-center gap-2 bg-slate-950 border border-slate-700 focus-within:border-sky-400 rounded-xl px-3">

@@ -5,6 +5,7 @@
  */
 
 import { FormattedBook, PageLayoutSettings } from '../types/braille';
+import { saveExportToLibraryOrDownload } from './sbrailleLibraryStore';
 
 export type EmbosserConnectionMode = 'usb' | 'serial' | 'system-print' | 'network';
 
@@ -4630,14 +4631,7 @@ export function downloadRawEmbossSpool(bytes: Uint8Array, baseName: string, ext:
   const copy = new Uint8Array(bytes.length);
   copy.set(bytes);
   const blob = new Blob([copy.buffer], { type: 'application/octet-stream' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  void saveExportToLibraryOrDownload(blob, fileName);
   return fileName;
 }
 

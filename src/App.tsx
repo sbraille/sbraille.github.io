@@ -104,8 +104,28 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   auth,
   signInWithGoogleForCloudSync,
+  connectGoogleDriveAccount,
+  getGoogleDriveAccessToken,
+  clearGoogleDriveAccessToken,
   signOutFromCloudSync
 } from './firebase';
+import {
+  ensureSBrailleDriveFolder,
+  listSBrailleDriveFiles,
+  saveDocumentToDriveFolder,
+  downloadDriveFileText,
+  deleteDriveFile,
+  DriveAuthError,
+  type DriveFolderInfo,
+  type DriveFileRecord
+} from './utils/googleDriveService';
+import {
+  ACTIVE_TEMP_DRAFT_FILENAME,
+  SBRAILLE_LIBRARY_FOLDER_NAME,
+  getLocalLibraryStatus,
+  openLocalLibraryFolder,
+  writeTempWorkingFile
+} from './utils/sbrailleLibraryStore';
 import {
   FindSearchMode,
   findAdvancedBrailleMatches,
@@ -202,6 +222,12 @@ declare global {
       clearRecentFiles?: () => Promise<boolean>;
       minimizeWindow?: () => Promise<boolean>;
       toggleMaximizeWindow?: () => Promise<boolean>;
+      getLibraryInfo?: () => Promise<{ ok: boolean; libraryPath?: string; tempPath?: string; filesCount?: number }>;
+      saveExportFile?: (payload: { filename: string; bytes: ArrayBuffer }) => Promise<{ ok: boolean; filePath?: string; filename?: string; error?: string }>;
+      writeTempFile?: (payload: { filename: string; content: string }) => Promise<{ ok: boolean; filePath?: string; error?: string }>;
+      readTempFile?: (filename: string) => Promise<{ ok: boolean; content?: string; error?: string }>;
+      deleteTempFile?: (filename: string) => Promise<{ ok: boolean }>;
+      openLibraryFolder?: () => Promise<{ ok: boolean; libraryPath?: string; error?: string }>;
     };
   }
 }
@@ -576,6 +602,14 @@ export default function App() {
     if (typeof window === 'undefined') return true;
     return localStorage.getItem('sbraille_auto_cloud_sync') !== 'false';
   });
+
+  // Google Drive dedicated "SBraille" folder state (OAuth token itself lives strictly in memory in src/firebase.ts)
+  const [driveFolder, setDriveFolder] = useState<DriveFolderInfo | null>(null);
+  const [driveFiles, setDriveFiles] = useState<DriveFileRecord[]>([]);
+  const [driveLoading, setDriveLoading] = useState<boolean>(false);
+  const [driveBusy, setDriveBusy] = useState<boolean>(false);
+  const [driveError, setDriveError] = useState<string | null>(null);
+  const [localLibraryHint, setLocalLibraryHint] = useState<string>('');
 
   // External Hardware Perkins Keyboard (F-D-S J-K-L) — disabled by default so touch/virtual keyboards work cleanly
   const [extConfig, setExtConfig] = useState<ExternalKeyboardConfig>(DEFAULT_EXTERNAL_KEYBOARD_CONFIG);
@@ -1072,13 +1106,56 @@ export default function App() {
       setCloudUser(u);
       setCloudAuthReady(true);
       if (!u) {
+        clearGoogleDriveAccessToken();
         setCloudDocs([]);
         setCloudDocsLoading(false);
         setActiveCloudDocId(null);
+        setDriveFolder(null);
+        setDriveFiles([]);
+        setDriveError(null);
       }
     });
     return () => unsub();
   }, []);
+
+  // Load local SBraille Library folder status for the Start Menu description
+  useEffect(() => {
+    void getLocalLibraryStatus().then((status) => {
+      if (status.mode === 'desktop' && status.folderPath) {
+        setLocalLibraryHint(`Saves exports and temporary drafts in ${status.folderPath}.`);
+      } else if (status.mode === 'web-linked') {
+        setLocalLibraryHint(`Connected to your ${SBRAILLE_LIBRARY_FOLDER_NAME} folder for exports and temporary drafts.`);
+      } else if (status.mode === 'web-available') {
+        setLocalLibraryHint(`Choose a local ${SBRAILLE_LIBRARY_FOLDER_NAME} folder for exports and working drafts.`);
+      } else {
+        setLocalLibraryHint(`Exports save directly to your device Downloads folder.`);
+      }
+    });
+  }, []);
+
+  // Mirror active working document into SBraille Library/Temp/ while editing
+  useEffect(() => {
+    if (!hasActiveDocument) return;
+    const timer = window.setTimeout(() => {
+      const tempPayload = JSON.stringify(
+        {
+          format: 'sbraille-temp-draft-v1',
+          title: documentTitle || 'Untitled_Braille_Book',
+          editorMode,
+          tableId,
+          printText,
+          rawAscii,
+          directInputText,
+          directBrailleFormat,
+          updatedAt: new Date().toISOString(),
+        },
+        null,
+        2
+      );
+      void writeTempWorkingFile(ACTIVE_TEMP_DRAFT_FILENAME, tempPayload);
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [hasActiveDocument, documentTitle, editorMode, tableId, printText, rawAscii, directInputText, directBrailleFormat]);
 
   // Subscribe to user's Cloud Document Library ONLY when auth is ready & signed in
   useEffect(() => {
@@ -1306,22 +1383,265 @@ export default function App() {
     );
   }, []);
 
+  const refreshGoogleDriveFolder = useCallback(async (tokenOverride?: string) => {
+    const token = tokenOverride || getGoogleDriveAccessToken();
+    if (!token) {
+      setDriveFolder(null);
+      setDriveFiles([]);
+      return;
+    }
+    setDriveLoading(true);
+    setDriveError(null);
+    try {
+      const folder = await ensureSBrailleDriveFolder(token);
+      setDriveFolder(folder);
+      const files = await listSBrailleDriveFiles(token, folder.folderId);
+      setDriveFiles(files);
+    } catch (err) {
+      if (err instanceof DriveAuthError) {
+        clearGoogleDriveAccessToken();
+        setDriveFolder(null);
+        setDriveFiles([]);
+      }
+      const msg = err instanceof Error ? err.message : 'Unable to access Google Drive SBraille folder.';
+      setDriveError(msg);
+      throw err;
+    } finally {
+      setDriveLoading(false);
+    }
+  }, []);
+
+  const handleConnectGoogleDrive = useCallback(async () => {
+    setDriveBusy(true);
+    setDriveError(null);
+    try {
+      const { user, accessToken } = await connectGoogleDriveAccount();
+      setCloudUser(user);
+      const folder = await ensureSBrailleDriveFolder(accessToken);
+      setDriveFolder(folder);
+      const files = await listSBrailleDriveFiles(accessToken, folder.folderId);
+      setDriveFiles(files);
+      screenReader.announce(
+        `Google Drive connected. Your ${folder.folderName} folder is ready.`,
+        'assertive'
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not connect Google Drive.';
+      setDriveError(msg);
+      screenReader.announce(msg, 'assertive');
+    } finally {
+      setDriveBusy(false);
+    }
+  }, []);
+
+  const handleSaveCurrentToDrive = useCallback(
+    async (overwriteFileId?: string) => {
+      const token = getGoogleDriveAccessToken();
+      if (!token) {
+        await handleConnectGoogleDrive();
+        return;
+      }
+      setDriveBusy(true);
+      setDriveError(null);
+      try {
+        const folder = driveFolder || (await ensureSBrailleDriveFolder(token));
+        setDriveFolder(folder);
+        const safeBase = (documentTitle || 'Untitled_Braille_Book')
+          .replace(/[<>:"/\\|?*]/g, '_')
+          .trim() || 'Untitled_Braille_Book';
+        const filename = `${safeBase}.sbraille.json`;
+        const content = JSON.stringify(
+          {
+            format: 'sbraille-document-v1',
+            title: documentTitle || 'Untitled_Braille_Book',
+            editorMode,
+            tableId,
+            printText,
+            rawAscii,
+            directInputText,
+            directBrailleFormat,
+            savedAt: new Date().toISOString(),
+          },
+          null,
+          2
+        );
+        await saveDocumentToDriveFolder(
+          token,
+          folder.folderId,
+          filename,
+          content,
+          'application/json',
+          overwriteFileId
+        );
+        const files = await listSBrailleDriveFiles(token, folder.folderId);
+        setDriveFiles(files);
+        screenReader.announce(
+          overwriteFileId
+            ? `Updated ${filename} in your Google Drive SBraille folder.`
+            : `Saved ${filename} to your Google Drive SBraille folder.`,
+          'assertive'
+        );
+      } catch (err) {
+        if (err instanceof DriveAuthError) {
+          clearGoogleDriveAccessToken();
+          setDriveFolder(null);
+        }
+        const msg = err instanceof Error ? err.message : 'Could not save file to Google Drive.';
+        setDriveError(msg);
+        screenReader.announce(msg, 'assertive');
+      } finally {
+        setDriveBusy(false);
+      }
+    },
+    [
+      driveFolder,
+      documentTitle,
+      editorMode,
+      tableId,
+      printText,
+      rawAscii,
+      directInputText,
+      directBrailleFormat,
+      handleConnectGoogleDrive,
+    ]
+  );
+
+  const handleOpenDriveFile = useCallback(
+    async (file: DriveFileRecord) => {
+      const token = getGoogleDriveAccessToken();
+      if (!token) {
+        setDriveError('Please connect Google Drive first to open this file.');
+        return;
+      }
+      setDriveBusy(true);
+      setDriveError(null);
+      try {
+        const text = await downloadDriveFileText(token, file.id);
+        let loaded = false;
+        if (file.name.toLowerCase().endsWith('.json')) {
+          try {
+            const parsed = JSON.parse(text) as {
+              title?: string;
+              editorMode?: 'print' | 'braille';
+              tableId?: LiblouisTableId;
+              printText?: string;
+              rawAscii?: string;
+              directInputText?: string;
+              directBrailleFormat?: 'unicode' | 'ascii';
+            };
+            if (typeof parsed.printText === 'string' || typeof parsed.rawAscii === 'string' || typeof parsed.directInputText === 'string') {
+              const nextTable: LiblouisTableId =
+                parsed.tableId && getAllAvailableTables().some((t) => t.id === parsed.tableId)
+                  ? parsed.tableId
+                  : tableId;
+              const nextFormat = parsed.directBrailleFormat === 'ascii' ? 'ascii' : 'unicode';
+              const nextAscii =
+                parsed.rawAscii ||
+                (parsed.printText ? translateTextToAsciiBraille(parsed.printText, nextTable) : '');
+              const nextDirect =
+                parsed.directInputText ||
+                (nextFormat === 'ascii' ? nextAscii : asciiToUnicodeEditable(nextAscii));
+              setDocumentTitle(parsed.title || file.name.replace(/\.sbraille\.json$/i, ''));
+              setTableId(nextTable);
+              setPrintText(parsed.printText || '');
+              setRawAscii(nextAscii);
+              setDirectBrailleFormat(nextFormat);
+              setDirectInputText(nextDirect);
+              setEditorMode(parsed.editorMode === 'braille' ? 'braille' : 'print');
+              setHasActiveDocument(true);
+              setActiveWindow('workspace');
+              loaded = true;
+            }
+          } catch {
+            // Fall through to plain text open
+          }
+        }
+        if (!loaded) {
+          setDocumentTitle(file.name.replace(/\.[a-z0-9]+$/i, '') || 'Drive_Document');
+          setPrintText(text);
+          setRawAscii(translateTextToAsciiBraille(text, tableId));
+          setEditorMode('print');
+          setHasActiveDocument(true);
+          setActiveWindow('workspace');
+        }
+        screenReader.announce(`Opened ${file.name} from your Google Drive SBraille folder.`, 'assertive');
+      } catch (err) {
+        if (err instanceof DriveAuthError) {
+          clearGoogleDriveAccessToken();
+          setDriveFolder(null);
+        }
+        const msg = err instanceof Error ? err.message : 'Could not open file from Google Drive.';
+        setDriveError(msg);
+        screenReader.announce(msg, 'assertive');
+      } finally {
+        setDriveBusy(false);
+      }
+    },
+    [tableId]
+  );
+
+  const handleDeleteDriveFile = useCallback(
+    async (fileId: string) => {
+      const token = getGoogleDriveAccessToken();
+      if (!token) return;
+      setDriveBusy(true);
+      setDriveError(null);
+      try {
+        await deleteDriveFile(token, fileId);
+        setDriveFiles((prev) => prev.filter((f) => f.id !== fileId));
+        screenReader.announce('Deleted file from your Google Drive SBraille folder.', 'assertive');
+      } catch (err) {
+        if (err instanceof DriveAuthError) {
+          clearGoogleDriveAccessToken();
+          setDriveFolder(null);
+        }
+        const msg = err instanceof Error ? err.message : 'Could not delete file from Google Drive.';
+        setDriveError(msg);
+        screenReader.announce(msg, 'assertive');
+      } finally {
+        setDriveBusy(false);
+      }
+    },
+    []
+  );
+
+  const handleOpenLocalLibrary = useCallback(async () => {
+    const res = await openLocalLibraryFolder();
+    screenReader.announce(res.message, 'assertive');
+    const status = await getLocalLibraryStatus();
+    if (status.mode === 'desktop' && status.folderPath) {
+      setLocalLibraryHint(`Saves exports and temporary drafts in ${status.folderPath}.`);
+    } else if (status.mode === 'web-linked') {
+      setLocalLibraryHint(`Connected to your ${SBRAILLE_LIBRARY_FOLDER_NAME} folder for exports and temporary drafts.`);
+    }
+  }, []);
+
   const handleSignInGoogleCloud = useCallback(async () => {
     setCloudSyncError(null);
     const signedIn = await signInWithGoogleForCloudSync();
     setCloudUser(signedIn);
+    const driveToken = getGoogleDriveAccessToken();
+    if (driveToken) {
+      void refreshGoogleDriveFolder(driveToken).catch(() => {
+        // Non-blocking: user can reconnect from Cloud Library modal
+      });
+    }
     screenReader.announce(
-      `Signed in to Cloud Document Library as ${signedIn.displayName || signedIn.email || 'your Google account'}.`,
+      `Signed in to Cloud Document Library as ${signedIn.displayName || signedIn.email || 'your Google account'}. Creating your SBraille folder in Google Drive.`,
       'assertive'
     );
-  }, []);
+  }, [refreshGoogleDriveFolder]);
 
   const handleSignOutGoogleCloud = useCallback(async () => {
     await signOutFromCloudSync();
+    clearGoogleDriveAccessToken();
     setCloudUser(null);
     setCloudDocs([]);
     setActiveCloudDocId(null);
-    screenReader.announce('Signed out from Cloud Document Library. Local drafts remain on this device.', 'assertive');
+    setDriveFolder(null);
+    setDriveFiles([]);
+    setDriveError(null);
+    screenReader.announce('Signed out from Cloud Document Library and Google Drive. Local drafts remain on this device.', 'assertive');
   }, []);
 
   const handleSaveCurrentToCloud = useCallback(
@@ -6515,6 +6835,10 @@ export default function App() {
               setCloudLibraryOpen(true);
               screenReader.announce('Opened Cloud Document Library.', 'polite');
             }}
+            onOpenLocalLibrary={() => {
+              void handleOpenLocalLibrary();
+            }}
+            localLibraryHint={localLibraryHint}
             cloudDocsCount={cloudDocs.length}
             isCloudSignedIn={Boolean(cloudUser)}
             visionTheme={visionTheme}
@@ -8080,6 +8404,17 @@ export default function App() {
           onOpenCloudDocument={handleOpenCloudDocument}
           onRenameCloudDocument={handleRenameCloudDocument}
           onDeleteCloudDocument={handleDeleteCloudDocument}
+          driveConnected={Boolean(getGoogleDriveAccessToken() && driveFolder)}
+          driveFolder={driveFolder}
+          driveFiles={driveFiles}
+          driveLoading={driveLoading}
+          driveBusy={driveBusy}
+          driveError={driveError}
+          onConnectGoogleDrive={handleConnectGoogleDrive}
+          onRefreshGoogleDrive={() => refreshGoogleDriveFolder()}
+          onSaveCurrentToDrive={handleSaveCurrentToDrive}
+          onOpenDriveFile={handleOpenDriveFile}
+          onDeleteDriveFile={handleDeleteDriveFile}
         />
 
         <BookmarksPanelModal

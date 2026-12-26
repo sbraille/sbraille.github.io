@@ -47,6 +47,7 @@ import {
 import { getBrailleChart } from '../utils/brailleCharts';
 import { asciiToUnicode } from '../utils/brailleCore';
 import { screenReader } from '../utils/screenReaderAssistant';
+import { saveExportToLibraryOrDownload } from '../utils/sbrailleLibraryStore';
 
 interface TablesWindowProps {
   currentTableId: LiblouisTableId;
@@ -349,14 +350,7 @@ export const TablesWindow: React.FC<TablesWindowProps> = ({
 
   const triggerTextDownload = (content: string, filename: string, mime = 'text/plain;charset=utf-8') => {
     const blob = new Blob([content], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    void saveExportToLibraryOrDownload(blob, filename);
   };
 
   const handleExportLiblouis = (id: LiblouisTableId) => {

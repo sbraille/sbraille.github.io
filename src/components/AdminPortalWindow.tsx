@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { forceBrowserFileDownload } from '../utils/sbrailleLibraryStore';
 import {
   DEFAULT_ADMIN_SYSTEM_CONFIG,
   DEFAULT_ADMIN_EMAIL_SETTINGS,
@@ -810,14 +811,7 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
     );
     const csvContent = [header.map(escapeCsv).join(','), ...rows].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `SBraille_Registered_Users_${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    forceBrowserFileDownload(blob, `SBraille_Registered_Users_${new Date().toISOString().slice(0, 10)}.csv`);
     announcePolite(`Exported ${usersList.length} registered SBraille user accounts to CSV.`);
   }, [announcePolite, usersList]);
 
@@ -1437,14 +1431,7 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
     const cleanBase = (file.fileName || 'User_Document').replace(/\.[a-z0-9]+$/i, '');
     const outName = `${cleanBase}_${file.userFullName.replace(/[^a-zA-Z0-9_-]/g, '_')}.${ext}`;
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = outName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    forceBrowserFileDownload(blob, outName);
     announcePolite(`Retrieved and downloaded "${outName}".`);
   };
 

@@ -37,8 +37,8 @@ import {
   getDefaultExportBaseName,
   getExportFileExtension,
   sanitizeExportFilename,
-  triggerBlobDownload
 } from '../utils/documentFileCodec';
+import { saveExportToLibraryOrDownload } from '../utils/sbrailleLibraryStore';
 
 import { asciiToUnicode } from '../utils/brailleCore';
 import {
@@ -573,17 +573,24 @@ export const SaveExportModal: React.FC<SaveExportModalProps> = ({
         }
       );
 
-      triggerBlobDownload(result);
-      onExportCompleted?.(result.filename, formatId);
+      const outcome = await saveExportToLibraryOrDownload(result.blob, result.filename);
+      onExportCompleted?.(outcome.filename, formatId);
+
+      const savedMessage =
+        outcome.method === 'desktop-library'
+          ? `Saved ${outcome.filename} to your SBraille Library folder`
+          : outcome.method === 'web-library'
+          ? `Saved ${outcome.filename} to your SBraille Library folder`
+          : `Saved and downloaded ${outcome.filename}`;
 
       setExportProgress({
         active: false,
         formatLabel,
         percent: 100,
-        stage: `Saved and downloaded ${result.filename}`,
-        completedFile: result.filename
+        stage: savedMessage,
+        completedFile: outcome.filename
       });
-      screenReader.announce(`Saved and downloaded ${result.filename}`, 'assertive');
+      screenReader.announce(savedMessage, 'assertive');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to export this file format.';
       setExportProgress({
