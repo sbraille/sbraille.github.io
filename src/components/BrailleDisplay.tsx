@@ -115,6 +115,8 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
   const effectiveCurrentPage = limitEmbossingDisplayToFirstPage ? 1 : currentPage;
   const activePageData = book.pages[effectiveCurrentPage - 1] || book.pages[0];
   const displayScrollRef = useRef<HTMLDivElement>(null);
+  const prevEffectivePageRef = useRef<number>(effectiveCurrentPage);
+  const prevVisibleLineCountRef = useRef<number>(0);
 
   const triggerEmbossingDisplayProPrompt = useCallback(() => {
     const desc =
@@ -579,7 +581,9 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
     const desc = describeCellForTable(char, tableId);
     setInspectedCell({ char, line, col, desc });
     audioFeedback.playDotClick(2);
-    screenReader.announce(`Line ${line + 1}, Cell ${col + 1}. ${desc}`, 'polite');
+    const mask = asciiCharToMask(char);
+    const dots = maskToDotList(mask);
+    screenReader.announce(dots.length > 0 ? `Dots ${dots.join(' ')}` : 'Blank cell', 'polite');
     if (onCellClick) onCellClick(char, line, col);
   };
 
@@ -623,14 +627,61 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
 
   const highContrast = settings.appearance?.highContrastDots === true;
   const showRuler = settings.appearance?.showLineRuler !== false;
-  const stripLeadingMargin = (text: string, marginCells: number): string => {
+  const stripLeadingMargin = useCallback((text: string, marginCells: number): string => {
     if (!text || marginCells <= 0) return text;
     let i = 0;
     while (i < marginCells && i < text.length && (text[i] === ' ' || text[i] === '\u2800')) {
       i++;
     }
     return i === marginCells ? text.slice(i) : text;
-  };
+  }, []);
+
+  // Only show lines up to the last non-empty line on the current page (like a real sheet that grows as you type)
+  const visibleBrailleLineCount = useMemo(() => {
+    const unicodeRows = activePageData?.unicodeLines || [];
+    const asciiRows = activePageData?.lines || [];
+    let lastNonEmpty = -1;
+    const total = Math.max(unicodeRows.length, asciiRows.length);
+    for (let i = 0; i < total; i++) {
+      const strippedUnicode = stripLeadingMargin(unicodeRows[i] || '', settings.margins.left).replace(/[\u2800\s]+$/g, '');
+      const strippedAscii = stripLeadingMargin(asciiRows[i] || '', settings.margins.left).replace(/\s+$/g, '');
+      if (strippedUnicode.length > 0 || strippedAscii.length > 0) {
+        lastNonEmpty = i;
+      }
+    }
+    return Math.max(1, lastNonEmpty + 1);
+  }, [activePageData, settings.margins.left, stripLeadingMargin]);
+
+  const visiblePrintLineCount = useMemo(() => {
+    const printRows = activePageData?.printLines || [];
+    const asciiRows = activePageData?.lines || [];
+    let lastNonEmpty = -1;
+    const total = Math.max(printRows.length, asciiRows.length);
+    for (let i = 0; i < total; i++) {
+      const cleanPrint = (printRows[i] || '').replace(/\s+$/, '');
+      const cleanAscii = stripLeadingMargin(asciiRows[i] || '', settings.margins.left).replace(/\s+$/g, '');
+      if (cleanPrint.trim().length > 0 || cleanAscii.length > 0) {
+        lastNonEmpty = i;
+      }
+    }
+    return Math.max(1, lastNonEmpty + 1);
+  }, [activePageData, settings.margins.left, stripLeadingMargin]);
+
+  // Auto-scroll page sheet downward when content grows on the active page; keep manual page switches at top
+  useEffect(() => {
+    const currentCount = mode === 'print' ? visiblePrintLineCount : visibleBrailleLineCount;
+    if (prevEffectivePageRef.current === effectiveCurrentPage && currentCount > prevVisibleLineCountRef.current) {
+      if (displayScrollRef.current && (mode === 'book-pages' || mode === 'print')) {
+        displayScrollRef.current.scrollTop = displayScrollRef.current.scrollHeight;
+      }
+    } else if (prevEffectivePageRef.current !== effectiveCurrentPage) {
+      if (displayScrollRef.current) {
+        displayScrollRef.current.scrollTop = 0;
+      }
+    }
+    prevEffectivePageRef.current = effectiveCurrentPage;
+    prevVisibleLineCountRef.current = currentCount;
+  }, [effectiveCurrentPage, visibleBrailleLineCount, visiblePrintLineCount, mode]);
 
   // Compute cursor column relative to current wrapped segment when in display-model mode
   const activeRelativeCursorCol =
@@ -841,7 +892,7 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
             <div className="flex flex-col flex-1 min-h-0 overflow-hidden" role="region" aria-label="Print Display">
               <div
                 ref={displayScrollRef}
-                className="flex-1 min-h-0 overflow-auto p-1.5 sm:p-2.5 bg-slate-950 flex justify-center"
+                className="flex-1 min-h-0 overflow-auto p-1.5 sm:p-2.5 bg-slate-950 flex justify-center items-start"
               >
                 <div
                   className={`braille-page-surface w-full border-2 rounded-lg px-3 sm:px-6 py-3 sm:py-4 shadow-lg ${
@@ -850,8 +901,8 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
                 >
                   <div className={`font-sans select-text space-y-1.5 ${printFontSizeClass}`}>
                     {(() => {
-                      const rawPrintRows = activePageData?.printLines || [];
-                      const rawAsciiRows = activePageData?.lines || [];
+                      const rawPrintRows = (activePageData?.printLines || []).slice(0, visiblePrintLineCount);
+                      const rawAsciiRows = (activePageData?.lines || []).slice(0, visiblePrintLineCount);
                       const hasHeaderRow = hasHeaderTextOrTopPageNum;
                       const headerRowIdx = Math.max(0, settings.margins.top);
                       const footerRowIdx = settings.linesPerPage + Math.max(0, settings.margins.top) - 1;
@@ -944,15 +995,14 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
           {mode === 'book-pages' && (
         <div className="flex flex-col flex-1 min-h-0 overflow-hidden" role="region" aria-label="Braille Page Layout">
           {/* Clean Full-Width Braille Paper Viewport (Left Margin Hidden on Screen for Easier Reading) */}
-          <div ref={displayScrollRef} className="flex-1 min-h-0 overflow-auto p-1.5 sm:p-2.5 bg-slate-950 flex justify-center">
+          <div ref={displayScrollRef} className="flex-1 min-h-0 overflow-auto p-1.5 sm:p-2.5 bg-slate-950 flex justify-center items-start">
             <div
               className={`braille-page-surface w-full border-2 rounded-lg px-3 sm:px-5 py-2.5 sm:py-3.5 shadow-lg relative ${
                 highContrast ? 'border-yellow-400' : ''
               }`}
-              style={{ minHeight: `${Math.max(12, settings.linesPerPage * 1.45)}rem` }}
             >
               <div className={`font-mono select-text space-y-0.5 ${brailleFontSizeClass}`}>
-                {activePageData?.unicodeLines.map((rawLine, lineIdx) => {
+                {(activePageData?.unicodeLines || []).slice(0, visibleBrailleLineCount).map((rawLine, lineIdx) => {
                   const headerRowIdx = Math.max(0, settings.margins.top);
                   const footerRowIdx = settings.linesPerPage + Math.max(0, settings.margins.top) - 1;
                   const isHeader = hasHeaderTextOrTopPageNum && lineIdx === headerRowIdx;
@@ -999,46 +1049,30 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
                       )}
 
                       {tactilePinMode ? (
-                        <div className="flex items-center gap-1 overflow-x-auto py-0.5">
-                          {asciiLine.trim().length === 0 ? (
-                            <span className="select-none">{'\u00A0'}</span>
-                          ) : (
-                            Array.from(asciiLine).map((ch, cellIdx) => (
-                              <button
-                                key={cellIdx}
-                                type="button"
-                                onClick={() => handleCellSelect(ch, lineIdx, cellIdx)}
-                                className="p-0.5 rounded hover:bg-amber-500/20 focus:bg-amber-500/25 transition shrink-0"
-                                aria-label={`Line ${lineIdx + 1}, Cell ${cellIdx + 1}: ${describeCellForTable(ch, tableId)}`}
-                              >
-                                <TactileBrailleCell char={ch} size={extraLargeBrailleBar ? 'sm' : 'xs'} highContrast={highContrast} />
-                              </button>
-                            ))
-                          )}
+                        <div className="flex-1 min-w-0">
+                          <span className="sr-only">{line || '\u00A0'}</span>
+                          <div className="flex items-center gap-1 overflow-x-auto py-0.5" aria-hidden="true">
+                            {asciiLine.trim().length === 0 ? (
+                              <span className="select-none">{'\u00A0'}</span>
+                            ) : (
+                              Array.from(asciiLine).map((ch, cellIdx) => (
+                                <span
+                                  key={cellIdx}
+                                  onClick={() => handleCellSelect(ch, lineIdx, cellIdx)}
+                                  className="p-0.5 rounded hover:bg-amber-500/20 transition shrink-0 cursor-pointer"
+                                >
+                                  <TactileBrailleCell char={ch} size={extraLargeBrailleBar ? 'sm' : 'xs'} highContrast={highContrast} />
+                                </span>
+                              ))
+                            )}
+                          </div>
                         </div>
                       ) : (
                         <div className="braille-page-dots whitespace-pre overflow-x-auto min-h-[1.35em] flex-1">
                           {line.length === 0 ? (
                             <span className="select-none">{'\u00A0'}</span>
                           ) : (
-                            Array.from(line).map((ch, cellIdx) => (
-                              <span
-                                key={cellIdx}
-                                onClick={() => handleCellSelect(ch, lineIdx, cellIdx)}
-                                className="inline-block hover:bg-amber-400 hover:text-slate-950 rounded px-[1px] cursor-pointer transition"
-                                role="button"
-                                tabIndex={0}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault();
-                                    handleCellSelect(ch, lineIdx, cellIdx);
-                                  }
-                                }}
-                                aria-label={`Line ${lineIdx + 1}, Cell ${cellIdx + 1}: ${describeCellForTable(ch, tableId)}`}
-                              >
-                                {ch === ' ' ? '⠀' : ch}
-                              </span>
-                            ))
+                            line
                           )}
                         </div>
                       )}
@@ -1063,18 +1097,19 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
                     {idx + 1}
                   </span>
                   {tactilePinMode ? (
-                    <div className="flex flex-wrap items-center gap-1 py-0.5">
-                      {Array.from(asciiLine || ' ').map((ch, cellIdx) => (
-                        <button
-                          key={cellIdx}
-                          type="button"
-                          onClick={() => handleCellSelect(ch, idx, cellIdx)}
-                          className="p-0.5 rounded hover:bg-amber-500/20 transition"
-                          aria-label={`Line ${idx + 1}, Cell ${cellIdx + 1}: ${describeCellForTable(ch, tableId)}`}
-                        >
-                          <TactileBrailleCell char={ch} size="xs" highContrast={highContrast} />
-                        </button>
-                      ))}
+                    <div className="flex-1 min-w-0">
+                      <span className="sr-only">{line || '⠀'}</span>
+                      <div className="flex flex-wrap items-center gap-1 py-0.5" aria-hidden="true">
+                        {Array.from(asciiLine || ' ').map((ch, cellIdx) => (
+                          <span
+                            key={cellIdx}
+                            onClick={() => handleCellSelect(ch, idx, cellIdx)}
+                            className="p-0.5 rounded hover:bg-amber-500/20 transition cursor-pointer"
+                          >
+                            <TactileBrailleCell char={ch} size="xs" highContrast={highContrast} />
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   ) : (
                     <span className={`braille-font tracking-widest whitespace-pre-wrap break-words ${highContrast ? 'text-yellow-300' : 'text-amber-300'}`}>
@@ -1151,18 +1186,19 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
                       {resolvedPrintLine || <span className="italic text-slate-500">Empty line</span>}
                     </div>
                     {tactilePinMode ? (
-                      <div className="flex flex-wrap items-center gap-1 bg-slate-950 p-2.5 rounded-lg border border-slate-800 overflow-x-auto">
-                        {Array.from(asciiLine || ' ').map((ch, cellIdx) => (
-                          <button
-                            key={cellIdx}
-                            type="button"
-                            onClick={() => handleCellSelect(ch, idx, cellIdx)}
-                            className="p-0.5 rounded hover:bg-amber-500/20 transition"
-                            aria-label={`Line ${idx + 1}, Cell ${cellIdx + 1}: ${describeCellForTable(ch, tableId)}`}
-                          >
-                            <TactileBrailleCell char={ch} size="xs" highContrast={highContrast} />
-                          </button>
-                        ))}
+                      <div className="flex-1 min-w-0">
+                        <span className="sr-only">{brailleLine || '⠀'}</span>
+                        <div className="flex flex-wrap items-center gap-1 bg-slate-950 p-2.5 rounded-lg border border-slate-800 overflow-x-auto" aria-hidden="true">
+                          {Array.from(asciiLine || ' ').map((ch, cellIdx) => (
+                            <span
+                              key={cellIdx}
+                              onClick={() => handleCellSelect(ch, idx, cellIdx)}
+                              className="p-0.5 rounded hover:bg-amber-500/20 transition cursor-pointer"
+                            >
+                              <TactileBrailleCell char={ch} size="xs" highContrast={highContrast} />
+                            </span>
+                          ))}
+                        </div>
                       </div>
                     ) : (
                       <div className={`text-lg sm:text-xl font-mono braille-font tracking-widest bg-slate-950 p-2.5 rounded-lg border border-slate-800 overflow-x-auto whitespace-pre-wrap break-words ${highContrast ? 'text-yellow-300' : 'text-amber-400'}`}>
@@ -1251,7 +1287,10 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
                           ? 'border-amber-400 ring-1 ring-amber-400 bg-amber-500/10'
                           : 'border-slate-800 hover:border-amber-400'
                       }`}
-                      aria-label={`Inspect cell ${i + 1}: ${describeCellForTable(ch, tableId)}`}
+                      aria-label={(() => {
+                        const cellDots = maskToDotList(asciiCharToMask(ch));
+                        return cellDots.length > 0 ? `Dots ${cellDots.join(' ')}` : 'Blank cell';
+                      })()}
                     >
                       <TactileBrailleCell char={ch} size="xs" highContrast={highContrast} />
                       <span className="braille-font text-sm text-amber-300 leading-none" aria-hidden="true">

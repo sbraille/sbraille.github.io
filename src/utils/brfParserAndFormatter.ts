@@ -429,8 +429,12 @@ export function formatBrailleBook(
   const pages: FormattedPage[] = [];
   let currentPageIndex = 0;
 
-  for (const section of rawSections) {
-    if (section.trim().length === 0 && rawSections.length > 1) continue;
+  for (let sectionIdx = 0; sectionIdx < rawSections.length; sectionIdx++) {
+    const section = rawSections[sectionIdx];
+    const isLastSection = sectionIdx === rawSections.length - 1;
+    // Skip empty intermediate sections from imported BRF double breaks,
+    // but keep the newly started final page when the user inserts a manual page break (Ctrl+Enter)
+    if (section.trim().length === 0 && rawSections.length > 1 && !isLastSection) continue;
 
     const wrappedBodyItems = wrapTextWithMeta(section, printableWidth, paragraphIndent || 'bana-2cell');
 
@@ -611,6 +615,11 @@ export function parseImportedBrf(
   }
 
   const hasFormFeeds = asciiContent.includes('\x0C');
+  if (hasFormFeeds) {
+    // Strip a trailing end-of-file Form Feed common in imported BRF files so it does not create an empty final page
+    asciiContent = asciiContent.replace(/(?:\r?\n)*\x0C\s*$/, '');
+    unicodeContent = unicodeContent.replace(/(?:\r?\n)*\x0C\s*$/, '');
+  }
   let detectedLinesPerPage = existingSettings.linesPerPage;
   let detectedCharsPerLine = existingSettings.charsPerLine;
   let pageCount = 1;

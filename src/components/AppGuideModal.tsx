@@ -214,6 +214,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
           { command: 'Open Page Numbers Settings Directly', keys: 'Alt + Y', scope: 'Everywhere' },
           { command: 'Open Typing Sounds & Margin Bell Settings Directly', keys: 'Alt + Shift + N', scope: 'Everywhere' },
           { command: 'Check for Updates & Downloads in Settings', keys: 'Alt + Shift + U', scope: 'Everywhere' },
+          { command: 'Insert Manual Page Break (Force New Braille Page)', keys: 'Ctrl + Enter', scope: 'Typing Workspace' },
           { command: 'Open Tactile Image Converter (JPG / PNG to Braille)', keys: 'Alt + Shift + I', scope: 'Typing Workspace' },
           { command: 'Open User Guide (Introduction)', keys: 'Alt + G', scope: 'Everywhere' },
           { command: 'Open Braille Reference Charts for Active Table', keys: 'Alt + J', scope: 'Everywhere' },
@@ -670,7 +671,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                   <div className="p-3.5 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
                     <h3 className="font-bold text-emerald-300 text-sm">Direct Braille Embossing — 260 Models &amp; Index FanFold-D V5 Default</h3>
                     <p className="text-slate-300 leading-relaxed">
-                      Press <kbd className="text-amber-400">Alt + X</kbd> to emboss straight from SBraille over <strong>WebUSB, WebSerial (COM), OS Print Queue, or LAN</strong>. Defaults to <strong>Index FanFold-D V5</strong> with V5 escape sequences and double-sided Interpoint, and supports <strong>260 embosser models across 33 global brands</strong>.
+                      Press <kbd className="text-amber-400">Alt + X</kbd> to emboss straight from SBraille over <strong>WebUSB, WebSerial (COM), OS Print Queue, or LAN</strong>. Defaults to <strong>Index FanFold-D V5</strong> with V5 escape sequences—<strong>Double-Sided (Interpoint)</strong> by default for <strong>SBraille Pro</strong> users (on supported embossers) and <strong>Single-Sided (Simplex)</strong> by default for <strong>Free Personal Edition</strong> users—and supports <strong>260 embosser models across 33 global brands</strong>.
                     </p>
                   </div>
 

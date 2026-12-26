@@ -6023,6 +6023,14 @@ export function translateTextToAsciiBraille(
 ): string {
   if (!text) return '';
 
+  // Preserve manual Form Feed (\x0C) page breaks untouched across all Braille tables and custom rules
+  if (text.includes('\x0C')) {
+    return text
+      .split('\x0C')
+      .map(part => translateTextToAsciiBraille(part, tableId, tempCharOverrides))
+      .join('\x0C');
+  }
+
   const baseTableId = resolveEffectiveBaseTableId(tableId);
   const storedRules = getRulesForTable(tableId);
   const tempRules: CustomBrailleRule[] = [];

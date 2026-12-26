@@ -84,7 +84,7 @@ import {
   verifySignedLicensePassForUser,
   type LicenseVerificationReason,
 } from './utils/licensePass';
-import { DEFAULT_EMBOSSER_CONFIG } from './utils/embosserEngine';
+import { DEFAULT_EMBOSSER_CONFIG, getEmbosserModel } from './utils/embosserEngine';
 import { useNativeUpdateCheck } from './hooks/useNativeUpdateCheck';
 import {
   VisionThemeId,
@@ -371,6 +371,46 @@ export default function App() {
     isPersonalUseRestrictedUser(activeAccountUser) ||
     !licenseStatus.isProActive;
 
+  // Plan-aware embossing default: Double-Sided (Interpoint) for Pro users (on supported models), Single-Sided for Free Personal users.
+  useEffect(() => {
+    const onManualInterpointChange = () => {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('sbraille_interpoint_custom_choice', isFreePersonalPlanUser ? 'free' : 'pro');
+      }
+    };
+    window.addEventListener('sbraille:interpoint-manual-change', onManualInterpointChange);
+    return () => {
+      window.removeEventListener('sbraille:interpoint-manual-change', onManualInterpointChange);
+    };
+  }, [isFreePersonalPlanUser]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const planKey = isFreePersonalPlanUser ? 'free' : 'pro';
+    const manualChoicePlan = localStorage.getItem('sbraille_interpoint_custom_choice');
+    // Respect explicit user choice made under the current plan tier
+    if (manualChoicePlan === planKey) return;
+
+    setSettings(prev => {
+      const currentEmbosser = {
+        ...DEFAULT_EMBOSSER_CONFIG,
+        ...(prev.embosser || {})
+      };
+      const model = getEmbosserModel(currentEmbosser.modelId);
+      const targetInterpoint = !isFreePersonalPlanUser && model.supportsInterpoint;
+      if (currentEmbosser.interpoint === targetInterpoint) {
+        return prev;
+      }
+      return {
+        ...prev,
+        embosser: {
+          ...currentEmbosser,
+          interpoint: targetInterpoint
+        }
+      };
+    });
+  }, [isFreePersonalPlanUser, activeAccountUser?.id]);
+
   const openProFeaturePrompt = useCallback((featureName: string, description?: string) => {
     setProFeaturePrompt({ featureName, description });
   }, []);
@@ -433,6 +473,8 @@ export default function App() {
 
   // Workspace View & Keyboard Toggles
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const lastUserEditAtRef = useRef<number>(0);
+  const prevBookTotalPagesRef = useRef<number>(1);
   // Default to Braille Page Layout (Braille dots page-by-page like Braille paper; left margin hidden on screen, included on save/export/emboss)
   const [displayMode, setDisplayMode] = useState<DisplayMode>('book-pages');
   const [autoTranslate, setAutoTranslate] = useState<boolean>(true);
@@ -1559,6 +1601,7 @@ export default function App() {
   }, []);
 
   const insertAtCursor = useCallback((asciiChar: string) => {
+    lastUserEditAtRef.current = Date.now();
     setIsManualSixKeyDocument(true);
     const el = editorTextareaRef.current;
     const isDirectUnicode = editorMode === 'braille' && directBrailleFormat === 'unicode';
@@ -3156,6 +3199,7 @@ export default function App() {
 
   // Print text change -> translate strictly using selected Liblouis table + play typing sound pack & 5-cell bell
   const handlePrintTextChange = (text: string, selectionEnd?: number) => {
+    lastUserEditAtRef.current = Date.now();
     const prevText = printText;
     const prevRawAscii = rawAscii;
     pushUndoSnapshot();
@@ -3192,8 +3236,67 @@ export default function App() {
     }
   };
 
+  // Insert a manual page break (Form Feed \x0C) at the cursor in either Print or Direct Braille mode
+  const handleInsertPageBreak = useCallback(() => {
+    if (!hasActiveDocument || activeWindow !== 'workspace') return;
+    lastUserEditAtRef.current = Date.now();
+    pushUndoSnapshot();
+
+    const el = editorTextareaRef.current;
+    const isDirect = editorMode === 'braille';
+    const currentText = isDirect ? directInputTextRef.current : printText;
+    const hasSelection = el && document.activeElement === el && el.selectionStart !== null;
+    const start = hasSelection ? el.selectionStart : savedCursorIndexRef.current;
+    const end = hasSelection && el.selectionEnd !== null ? el.selectionEnd : start;
+    const clampedStart = Math.max(0, Math.min(currentText.length, start));
+    const clampedEnd = Math.max(clampedStart, Math.min(currentText.length, end));
+    const nextText = currentText.slice(0, clampedStart) + '\x0C' + currentText.slice(clampedEnd);
+    const nextPos = clampedStart + 1;
+
+    if (isDirect) {
+      directInputTextRef.current = nextText;
+      const nextAscii = unicodeToAscii(nextText);
+      rawAsciiRef.current = nextAscii;
+      setDirectInputText(nextText);
+      setRawAscii(nextAscii);
+    } else {
+      setPrintText(nextText);
+      if (autoTranslate) {
+        const translated = translateTextToAsciiBraille(nextText, tableId);
+        rawAsciiRef.current = translated;
+        syncFromAscii(translated);
+      }
+    }
+
+    updateCursorLineColFromText(nextText, nextPos);
+    requestAnimationFrame(() => {
+      if (editorTextareaRef.current) {
+        editorTextareaRef.current.focus();
+        editorTextareaRef.current.setSelectionRange(nextPos, nextPos);
+      }
+    });
+
+    if (isFreePersonalPlanUser) {
+      audioFeedback.playPageTurn();
+      screenReader.announce('Page break inserted. Free Personal Edition previews Page 1 in page layout.', 'polite');
+    } else {
+      screenReader.announce('Page break inserted.', 'polite');
+    }
+  }, [
+    hasActiveDocument,
+    activeWindow,
+    editorMode,
+    printText,
+    autoTranslate,
+    tableId,
+    isFreePersonalPlanUser,
+    syncFromAscii,
+    updateCursorLineColFromText
+  ]);
+
   // Direct Braille input handler: supports Unicode Braille dots, ASCII Braille, AND non-ASCII print text (e.g. Urdu/Arabic)
   const handleDirectBrailleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    lastUserEditAtRef.current = Date.now();
     const prevVal = directInputText;
     pushUndoSnapshot();
     const el = e.currentTarget;
@@ -3215,6 +3318,7 @@ export default function App() {
         ch === '\n' ||
         ch === '\r' ||
         ch === '\t' ||
+        ch === '\x0C' ||
         (cp >= 0x2800 && cp <= 0x28ff) ||
         (cp >= 32 && cp <= 126);
       if (isBrailleOrAscii) {
@@ -3859,10 +3963,27 @@ export default function App() {
   }, [rawAscii, settings, tableId, tablesVersion]);
 
   useEffect(() => {
-    if (currentPage > formattedBook.totalPages) {
-      setCurrentPage(Math.max(1, formattedBook.totalPages));
+    const prevTotal = prevBookTotalPagesRef.current;
+    const nextTotal = formattedBook.totalPages;
+    prevBookTotalPagesRef.current = nextTotal;
+
+    if (currentPage > nextTotal) {
+      setCurrentPage(Math.max(1, nextTotal));
+      return;
     }
-  }, [formattedBook.totalPages, currentPage]);
+
+    const recentlyEdited = Date.now() - lastUserEditAtRef.current < 2500;
+    if (hasActiveDocument && activeWindow === 'workspace' && nextTotal > prevTotal && recentlyEdited) {
+      if (!isFreePersonalPlanUser) {
+        setCurrentPage(nextTotal);
+        audioFeedback.playPageTurn();
+        screenReader.announce(`Page ${nextTotal}`, 'polite');
+      } else if (prevTotal === 1 && nextTotal > 1) {
+        setCurrentPage(1);
+        screenReader.announce('Page 2 started. Free Personal Edition previews Page 1 in page layout.', 'polite');
+      }
+    }
+  }, [formattedBook.totalPages, currentPage, hasActiveDocument, activeWindow, isFreePersonalPlanUser]);
 
   const handleCycleSpeechMode = () => {
     const nextMode = screenReader.cycleSpeechMode();
@@ -4221,6 +4342,10 @@ export default function App() {
         } else if (ck === 'g' && e.shiftKey && activeWindow === 'workspace' && hasActiveDocument && editorMode === 'braille') {
           e.preventDefault();
           handleConvertDirectTextToDots();
+          return;
+        } else if (e.key === 'Enter' && !e.shiftKey && activeWindow === 'workspace' && hasActiveDocument) {
+          e.preventDefault();
+          handleInsertPageBreak();
           return;
         } else if (ck === 'v' && e.shiftKey && activeWindow === 'workspace' && hasActiveDocument) {
           e.preventDefault();
@@ -4618,6 +4743,7 @@ export default function App() {
     showFindBar,
     handleFindNavigate,
     handleQuickDropBookmark,
+    handleInsertPageBreak,
     handleRedoLastEdit,
     handleSwitchEditorMode,
     editorMode,
@@ -5701,6 +5827,7 @@ export default function App() {
         onTogglePerkins={() => setPerkinsOpen(prev => !prev)}
         onToggleExternalKeyboard={handleToggleExternalKeyboard}
         onLoadSample={handleLoadSample}
+        onInsertPageBreak={handleInsertPageBreak}
         onOpenBookmarks={() => {
           setBookmarksModalOpen(true);
           screenReader.announce('Opened Bookmarks and Resume Position panel', 'polite');
@@ -7394,6 +7521,7 @@ export default function App() {
               onRedo={handleRedoLastEdit}
               onOpenFind={() => openFindBar('find')}
               onOpenGoTo={() => setGoToModalOpen(true)}
+              onInsertPageBreak={handleInsertPageBreak}
               onClearDocument={handleClearComposer}
               editorWordWrap={editorWordWrap}
               onToggleEditorWordWrap={() => {
@@ -8059,6 +8187,7 @@ export default function App() {
           { id: 'b-line', group: 'Braille', label: 'Speak Current Line', shortcut: 'Alt+Shift+L', disabled: activeWindow !== 'workspace', onSelect: handleSpeakCurrentLine },
           { id: 'b-perkins', group: 'Braille', label: 'Toggle On-Screen 6-Dot Perkins Keypad', shortcut: 'Alt+K', disabled: activeWindow !== 'workspace', onSelect: () => setPerkinsOpen(prev => !prev) },
           { id: 'b-fds', group: 'Braille', label: 'Toggle Hardware Keys (FDS / JKL)', shortcut: 'Alt+Shift+E', onSelect: handleToggleExternalKeyboard },
+          { id: 'page-break', group: 'Insert', label: 'Insert Manual Page Break', shortcut: 'Ctrl+Enter', disabled: activeWindow !== 'workspace', onSelect: handleInsertPageBreak },
           { id: 'bmark-add', group: 'Insert', label: 'Drop Quick Bookmark at Cursor', shortcut: 'Ctrl+Shift+B', disabled: activeWindow !== 'workspace', onSelect: handleQuickDropBookmark },
           { id: 'bmark-open', group: 'Insert', label: 'Open Bookmarks & Resume Panel', shortcut: 'Alt+Shift+B', disabled: activeWindow !== 'workspace', onSelect: () => setBookmarksModalOpen(true) },
           { id: 'tactile', group: 'Insert', label: 'Insert Tactile Image (JPG / PNG to Braille)', shortcut: 'Alt+Shift+I', disabled: activeWindow !== 'workspace', onSelect: () => setTactileImageModalOpen(true) },

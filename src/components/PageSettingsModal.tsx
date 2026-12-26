@@ -1843,7 +1843,10 @@ export const PageSettingsModal: React.FC<PageSettingsModalProps> = ({
                         type="checkbox"
                         disabled={!activeModel.supportsInterpoint}
                         checked={embCfg.interpoint && activeModel.supportsInterpoint}
-                        onChange={e => patchEmbosser({ interpoint: e.target.checked })}
+                        onChange={e => {
+                          window.dispatchEvent(new CustomEvent('sbraille:interpoint-manual-change'));
+                          patchEmbosser({ interpoint: e.target.checked });
+                        }}
                         className="w-4 h-4 accent-emerald-400 shrink-0"
                       />
                       <span className="text-xs sm:text-sm font-semibold text-white">Interpoint (Both Sides)</span>

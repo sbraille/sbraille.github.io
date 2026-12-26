@@ -751,7 +751,10 @@ export const EmbossModal: React.FC<EmbossModalProps> = ({
                   <button
                     type="button"
                     aria-pressed={!config.interpoint}
-                    onClick={() => updateConfig({ interpoint: false })}
+                    onClick={() => {
+                      window.dispatchEvent(new CustomEvent('sbraille:interpoint-manual-change'));
+                      updateConfig({ interpoint: false });
+                    }}
                     className={`p-3 rounded-xl border text-left transition min-h-[54px] cursor-pointer ${
                       !config.interpoint
                         ? 'bg-amber-500/15 border-amber-400 text-white font-bold'
@@ -766,7 +769,10 @@ export const EmbossModal: React.FC<EmbossModalProps> = ({
                     type="button"
                     disabled={!model.supportsInterpoint}
                     aria-pressed={config.interpoint && model.supportsInterpoint}
-                    onClick={() => updateConfig({ interpoint: true })}
+                    onClick={() => {
+                      window.dispatchEvent(new CustomEvent('sbraille:interpoint-manual-change'));
+                      updateConfig({ interpoint: true });
+                    }}
                     className={`p-3 rounded-xl border text-left transition min-h-[54px] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                       config.interpoint && model.supportsInterpoint
                         ? 'bg-emerald-500/15 border-emerald-400 text-white font-bold'

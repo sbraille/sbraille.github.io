@@ -107,6 +107,7 @@ interface WorkspaceOptionsMenuProps {
   onRedo?: () => void;
   onOpenFind: () => void;
   onOpenGoTo?: () => void;
+  onInsertPageBreak?: () => void;
   onClearDocument: () => void;
   editorWordWrap?: boolean;
   onToggleEditorWordWrap?: () => void;
@@ -187,6 +188,7 @@ export const WorkspaceOptionsMenu: React.FC<WorkspaceOptionsMenuProps> = ({
   onRedo,
   onOpenFind,
   onOpenGoTo,
+  onInsertPageBreak,
   onClearDocument,
   editorWordWrap = true,
   onToggleEditorWordWrap,
@@ -758,6 +760,16 @@ export const WorkspaceOptionsMenu: React.FC<WorkspaceOptionsMenuProps> = ({
                 >
                   <span>Go to Line / Page</span>
                   <span className="text-[10px] font-mono text-slate-400">Ctrl+G</span>
+                </button>
+              )}
+              {onInsertPageBreak && (
+                <button
+                  type="button"
+                  onClick={() => runAndClose(onInsertPageBreak)}
+                  className="px-3 py-2.5 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-600 text-white font-semibold text-xs flex items-center justify-between gap-2 min-h-[42px] cursor-pointer"
+                >
+                  <span>Insert Page Break</span>
+                  <span className="text-[10px] font-mono text-slate-400">Ctrl+Enter</span>
                 </button>
               )}
               {onRefreshTranslate && (

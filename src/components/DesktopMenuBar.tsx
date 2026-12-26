@@ -88,6 +88,7 @@ export interface DesktopMenuBarProps {
   onToggleExternalKeyboard: () => void;
   onLoadSample: (type: 'ueb' | 'urdu') => void;
   // Insert & Tools
+  onInsertPageBreak: () => void;
   onOpenBookmarks: () => void;
   onQuickDropBookmark: () => void;
   onOpenTactileImage: () => void;
@@ -256,6 +257,8 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = (props) => {
         label: 'Insert',
         mnemonic: 'i',
         items: [
+          { id: 'i-pagebreak', label: 'Page Break', shortcut: 'Ctrl+Enter', disabled: !inWorkspace, onSelect: props.onInsertPageBreak },
+          { id: 'sep-i0', separator: true },
           { id: 'i-bmark-add', label: 'Drop Quick Bookmark Here', shortcut: 'Ctrl+Shift+B', disabled: !inWorkspace, onSelect: props.onQuickDropBookmark },
           { id: 'i-bmark-open', label: `Bookmarks & Resume${props.bookmarksCount > 0 ? ` (${props.bookmarksCount})` : ''}...`, shortcut: 'Alt+Shift+B', disabled: !inWorkspace, onSelect: props.onOpenBookmarks },
           { id: 'sep-i1', separator: true },
