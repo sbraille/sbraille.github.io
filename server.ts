@@ -79,6 +79,10 @@ const TOUR_AUDIO_TMP_DIR = path.join(os.tmpdir(), 'sbraille-tour-audio');
 const TOUR_VIDEO_DIR = path.join(os.tmpdir(), 'sbraille-tour-video');
 const BUSINESS_SHOWCASE_DIR = path.resolve(__dirname, 'public', 'business-showcase');
 const DIST_BUSINESS_SHOWCASE_DIR = path.resolve(__dirname, 'dist', 'business-showcase');
+const DEMO_AUDIO_DIR = path.resolve(__dirname, 'public', 'demo-audio');
+const DIST_DEMO_AUDIO_DIR = path.resolve(__dirname, 'dist', 'demo-audio');
+const DEMO_VIDEO_DIR = path.resolve(__dirname, 'public', 'demo-video');
+const DIST_DEMO_VIDEO_DIR = path.resolve(__dirname, 'dist', 'demo-video');
 const NATURAL_VOICES = [
   { id: 'Kore', label: 'Kore (Natural Warm Female)', style: 'Warm, joyful, welcoming female narrator' },
   { id: 'Puck', label: 'Puck (Natural Friendly Male)', style: 'Friendly, encouraging, clear male narrator' },
@@ -3631,19 +3635,23 @@ async function startServer() {
   app.use('/tour-video', express.static(TOUR_VIDEO_DIR, { maxAge: '7d' }));
   app.use('/business-showcase', express.static(BUSINESS_SHOWCASE_DIR, { maxAge: '7d' }));
   app.use('/business-showcase', express.static(DIST_BUSINESS_SHOWCASE_DIR, { maxAge: '7d' }));
+  app.use('/demo-audio', express.static(DEMO_AUDIO_DIR, { maxAge: '7d' }));
+  app.use('/demo-audio', express.static(DIST_DEMO_AUDIO_DIR, { maxAge: '7d' }));
+  app.use('/demo-video', express.static(DEMO_VIDEO_DIR, { maxAge: '7d' }));
+  app.use('/demo-video', express.static(DIST_DEMO_VIDEO_DIR, { maxAge: '7d' }));
 
-  const serveBusinessVideoDownload = (lang: 'ur' | 'en', res: express.Response) => {
+  const serveFreshDemoVideoDownload = (lang: 'ur' | 'en', res: express.Response) => {
     const fileName =
       lang === 'en'
-        ? 'SBraille_v1_English_Business_Showcase_5Min.mp4'
-        : 'SBraille_v1_Urdu_Business_Showcase_5Min.mp4';
+        ? 'SBraille_v1_Action_Demo_English.mp4'
+        : 'SBraille_v1_Action_Demo_Urdu.mp4';
     const candidates = [
-      path.join(BUSINESS_SHOWCASE_DIR, fileName),
-      path.join(DIST_BUSINESS_SHOWCASE_DIR, fileName),
+      path.join(DEMO_VIDEO_DIR, fileName),
+      path.join(DIST_DEMO_VIDEO_DIR, fileName),
     ];
     const found = candidates.find((p) => fs.existsSync(p));
     if (!found) {
-      res.status(404).json({ error: 'Business showcase video not found.' });
+      res.status(404).json({ error: 'Demonstration video not found.' });
       return;
     }
     res.setHeader('Content-Type', 'video/mp4');
@@ -3651,13 +3659,18 @@ async function startServer() {
     res.sendFile(found);
   };
 
+  app.get('/api/download-demo-video', (req, res) => {
+    const lang = req.query.lang === 'en' ? 'en' : 'ur';
+    serveFreshDemoVideoDownload(lang, res);
+  });
+
   app.get('/api/download-business-video', (req, res) => {
     const lang = req.query.lang === 'en' ? 'en' : 'ur';
-    serveBusinessVideoDownload(lang, res);
+    serveFreshDemoVideoDownload(lang, res);
   });
 
   app.get('/api/download-business-video-en', (_req, res) => {
-    serveBusinessVideoDownload('en', res);
+    serveFreshDemoVideoDownload('en', res);
   });
 
   // ============================================================================

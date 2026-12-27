@@ -1,0 +1,131 @@
+{
+  "version": "2.0-studio",
+  "generatedAt": "2026-12-27T08:37:40.470Z",
+  "fps": 12,
+  "resolution": "1280x720",
+  "sceneCount": 11,
+  "en": {
+    "totalSec": 274.05,
+    "scenes": {
+      "demo-01": {
+        "durationSec": 33.23,
+        "voiceUsed": "Kore",
+        "sfxProfile": "intro-chime"
+      },
+      "demo-02": {
+        "durationSec": 21.27,
+        "voiceUsed": "Charon",
+        "sfxProfile": "ui-ticks"
+      },
+      "demo-03": {
+        "durationSec": 21.29,
+        "voiceUsed": "Aoede",
+        "sfxProfile": "perkins-bell"
+      },
+      "demo-04": {
+        "durationSec": 19.48,
+        "voiceUsed": "Fenrir",
+        "sfxProfile": "touch-chords"
+      },
+      "demo-05": {
+        "durationSec": 21.08,
+        "voiceUsed": "Zephyr",
+        "sfxProfile": "display-ripple"
+      },
+      "demo-06": {
+        "durationSec": 17.37,
+        "voiceUsed": "Puck",
+        "sfxProfile": "offline-ping"
+      },
+      "demo-07": {
+        "durationSec": 22.46,
+        "voiceUsed": "Leda",
+        "sfxProfile": "urdu-shimmer"
+      },
+      "demo-08": {
+        "durationSec": 23.23,
+        "voiceUsed": "Orus",
+        "sfxProfile": "save-chime"
+      },
+      "demo-09": {
+        "durationSec": 22.07,
+        "voiceUsed": "Kore",
+        "sfxProfile": "embosser-feed"
+      },
+      "demo-10": {
+        "durationSec": 34.65,
+        "voiceUsed": "Charon",
+        "sfxProfile": "pricing-chime"
+      },
+      "demo-11": {
+        "durationSec": 37.92,
+        "voiceUsed": "Orus",
+        "sfxProfile": "closing-swell"
+      }
+    },
+    "file": "SBraille_v1_Action_Demo_English.mp4",
+    "sizeBytes": 8247910
+  },
+  "ur": {
+    "totalSec": 250.95,
+    "scenes": {
+      "demo-01": {
+        "durationSec": 35.74,
+        "voiceUsed": "Kore",
+        "sfxProfile": "intro-chime"
+      },
+      "demo-02": {
+        "durationSec": 18.85,
+        "voiceUsed": "Charon",
+        "sfxProfile": "ui-ticks"
+      },
+      "demo-03": {
+        "durationSec": 18.26,
+        "voiceUsed": "Aoede",
+        "sfxProfile": "perkins-bell"
+      },
+      "demo-04": {
+        "durationSec": 17.8,
+        "voiceUsed": "Fenrir",
+        "sfxProfile": "touch-chords"
+      },
+      "demo-05": {
+        "durationSec": 18.3,
+        "voiceUsed": "Zephyr",
+        "sfxProfile": "display-ripple"
+      },
+      "demo-06": {
+        "durationSec": 20.11,
+        "voiceUsed": "Puck",
+        "sfxProfile": "offline-ping"
+      },
+      "demo-07": {
+        "durationSec": 23.23,
+        "voiceUsed": "Leda",
+        "sfxProfile": "urdu-shimmer"
+      },
+      "demo-08": {
+        "durationSec": 17.64,
+        "voiceUsed": "Orus",
+        "sfxProfile": "save-chime"
+      },
+      "demo-09": {
+        "durationSec": 18.26,
+        "voiceUsed": "Kore",
+        "sfxProfile": "embosser-feed"
+      },
+      "demo-10": {
+        "durationSec": 32.4,
+        "voiceUsed": "Charon",
+        "sfxProfile": "pricing-chime"
+      },
+      "demo-11": {
+        "durationSec": 30.36,
+        "voiceUsed": "Orus",
+        "sfxProfile": "closing-swell"
+      }
+    },
+    "file": "SBraille_v1_Action_Demo_Urdu.mp4",
+    "sizeBytes": 7246670
+  }
+}

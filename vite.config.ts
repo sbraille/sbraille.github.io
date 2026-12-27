@@ -77,6 +77,8 @@ export default defineConfig(() => {
           ],
           globIgnores: [
             '**/business-showcase/**',
+            '**/demo-video/**',
+            '**/demo-audio/**',
             '**/tour-audio/**',
             '**/welcome-audio/**',
             '**/farewell-audio/**',
@@ -86,7 +88,7 @@ export default defineConfig(() => {
           cleanupOutdatedCaches: true,
           clientsClaim: false,
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/business-showcase\//, /^\/version\.json$/],
+          navigateFallbackDenylist: [/^\/api\//, /^\/business-showcase\//, /^\/demo-video\//, /^\/demo-audio\//, /^\/version\.json$/],
           runtimeCaching: [
             {
               urlPattern: /^\/version\.json(?:\?.*)?$/i,
@@ -97,12 +99,27 @@ export default defineConfig(() => {
               handler: 'NetworkOnly',
             },
             {
-              urlPattern: /^\/(src\/assets\/images|tour-audio|welcome-audio|farewell-audio)\//,
+              urlPattern: /^\/demo-video\//,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'sbraille-offline-demo-videos',
+                rangeRequests: true,
+                expiration: {
+                  maxEntries: 6,
+                  maxAgeSeconds: 60 * 60 * 24 * 180,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^\/(src\/assets\/images|demo-audio|tour-audio|welcome-audio|farewell-audio)\//,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'sbraille-offline-media-cache',
                 expiration: {
-                  maxEntries: 150,
+                  maxEntries: 200,
                   maxAgeSeconds: 60 * 60 * 24 * 180,
                 },
                 cacheableResponse: {

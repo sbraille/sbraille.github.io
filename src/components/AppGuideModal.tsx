@@ -30,16 +30,15 @@ import {
   Volume2,
   Bell,
   Film,
-  Award,
-  Download
+  Award
 } from 'lucide-react';
 import { LiblouisTableId } from '../types/braille';
 import { getAllAvailableTables } from '../utils/liblouisTables';
 import { getBrailleChart } from '../utils/brailleCharts';
 import { screenReader } from '../utils/screenReaderAssistant';
-import { SBrailleTourPlayer } from './SBrailleTourPlayer';
+import { SBrailleActionDemoPlayer } from './SBrailleActionDemoPlayer';
 import { NativeDownloadsPanel } from './NativeDownloadsPanel';
-import { TourLanguage } from '../data/sbrailleTourData';
+import { DemoLanguage } from '../data/sbrailleDemoData';
 
 interface AppGuideModalProps {
   isOpen: boolean;
@@ -60,8 +59,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
   const [selectedChartTableId, setSelectedChartTableId] = useState<LiblouisTableId>(initialChartTableId);
   const [chartSearchQuery, setChartSearchQuery] = useState<string>('');
   const [shortcutSearchQuery, setShortcutSearchQuery] = useState<string>('');
-  const [tourLanguage, setTourLanguage] = useState<TourLanguage>('ur');
-  const [businessVideoLang, setBusinessVideoLang] = useState<'en' | 'ur'>('en');
+  const [tourLanguage, setTourLanguage] = useState<DemoLanguage>('en');
   const dialogRef = useRef<HTMLDivElement>(null);
   const contentScrollRef = useRef<HTMLDivElement>(null);
 
@@ -93,7 +91,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
   const availableTables = useMemo(() => getAllAvailableTables(), [isOpen, activeChapter]);
 
   const chapters = [
-    { id: 'introduction', title: '1. SBraille Tour & Welcome', icon: Film },
+    { id: 'introduction', title: '1. Demo Video & Welcome', icon: Film },
     { id: 'features', title: '2. Features Overview', icon: Star },
     { id: 'market-comparison', title: '3. SBraille vs. Duxbury & Pricing', icon: Award },
     { id: 'low-vision', title: '4. Low-Vision & Top Menu', icon: Contrast },
@@ -439,124 +437,22 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
                     <Film className="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true" />
-                    <span>SBraille Practical Tour &amp; Welcome</span>
+                    <span>SBraille v1.0 Demonstration &amp; Welcome</span>
                   </h2>
                   <p className="text-xs sm:text-sm font-semibold text-amber-300" dir="rtl" lang="ur">
-                    ایس بریل عملی تعارفی ٹور — اردو (ڈیفالٹ) اور انگریزی
+                    ایس بریل عملی مظاہرہ — اردو اور انگریزی (مختلف آوازوں کے ساتھ)
                   </p>
                 </div>
 
-                {/* Bilingual Interactive Multimedia Tour (Urdu Default + English, Multi-Voice, Slides, Pictures, Motion Demos & Music) */}
-                <SBrailleTourPlayer
-                  initialLanguage="ur"
+                {/* Fresh Bilingual Studio Action Demonstration Video (English Default Auto-Play + Urdu, Multi-Voice, SFX, Music & Offline Ready) */}
+                <SBrailleActionDemoPlayer
+                  initialLanguage="en"
+                  autoPlayOnOpen
                   onLanguageChange={setTourLanguage}
                   onOpenShortcutsChapter={() =>
                     goToChapter('shortcuts-reference', '19. Shortcuts & Commands')
                   }
                 />
-
-                {/* 5-Minute Bilingual Business & Industry Showcase HD MP4 Videos (English & Urdu) */}
-                <div
-                  className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/25 border border-amber-500/35 space-y-4"
-                  aria-labelledby="business-showcase-video-heading"
-                >
-                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                    <div className="space-y-1">
-                      <h3
-                        id="business-showcase-video-heading"
-                        className="text-base sm:text-lg font-bold text-white flex items-center gap-2"
-                      >
-                        <Film className="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true" />
-                        <span>
-                          {businessVideoLang === 'en'
-                            ? 'SBraille 1.0 — 5-Minute English Business Showcase (HD MP4)'
-                            : 'SBraille 1.0 — 5-Minute Urdu Business Showcase (HD MP4)'}
-                        </span>
-                      </h3>
-                      {businessVideoLang === 'en' ? (
-                        <p className="text-xs sm:text-sm text-slate-300">
-                          Complete 5-minute English commercial demonstration featuring real SBraille 1.0 snapshots, Duxbury comparison, licensing value, and banking, education &amp; publishing use cases.
-                        </p>
-                      ) : (
-                        <p className="text-xs sm:text-sm text-slate-300" dir="rtl" lang="ur">
-                          ایس بریل ۱.۰ کی ۵ منٹ کی مکمل اردو کاروباری و تعارفی ویڈیو — اصل پلیٹ فارم اسکرین شاٹس، ڈکسبری سے موازنہ، بینکنگ، تعلیم اور اشاعت کے استعمال کے ساتھ
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <div
-                        className="inline-flex rounded-xl bg-slate-950/90 border border-slate-700 p-1"
-                        role="group"
-                        aria-label="Business showcase video language"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setBusinessVideoLang('en')}
-                          aria-pressed={businessVideoLang === 'en'}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition min-h-[36px] ${
-                            businessVideoLang === 'en'
-                              ? 'bg-amber-500 text-slate-950'
-                              : 'text-slate-300 hover:text-white'
-                          }`}
-                        >
-                          English
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setBusinessVideoLang('ur')}
-                          aria-pressed={businessVideoLang === 'ur'}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition min-h-[36px] ${
-                            businessVideoLang === 'ur'
-                              ? 'bg-amber-500 text-slate-950'
-                              : 'text-slate-300 hover:text-white'
-                          }`}
-                        >
-                          اردو (Urdu)
-                        </button>
-                      </div>
-
-                      <a
-                        href={
-                          businessVideoLang === 'en'
-                            ? '/api/download-business-video-en'
-                            : '/api/download-business-video'
-                        }
-                        download={
-                          businessVideoLang === 'en'
-                            ? 'SBraille_v1_English_Business_Showcase_5Min.mp4'
-                            : 'SBraille_v1_Urdu_Business_Showcase_5Min.mp4'
-                        }
-                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition min-h-[44px] shadow-sm"
-                      >
-                        <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>{businessVideoLang === 'en' ? 'Download English MP4' : 'Download Urdu MP4'}</span>
-                      </a>
-                    </div>
-                  </div>
-
-                  <div className="rounded-xl overflow-hidden border border-slate-700/80 bg-black">
-                    <video
-                      key={businessVideoLang}
-                      controls
-                      preload="metadata"
-                      playsInline
-                      className="w-full aspect-video bg-black"
-                      src={
-                        businessVideoLang === 'en'
-                          ? '/business-showcase/SBraille_v1_English_Business_Showcase_5Min.mp4'
-                          : '/business-showcase/SBraille_v1_Urdu_Business_Showcase_5Min.mp4'
-                      }
-                      aria-label={
-                        businessVideoLang === 'en'
-                          ? 'SBraille 1.0 five-minute English business showcase presentation video'
-                          : 'SBraille 1.0 five-minute Urdu business showcase presentation video'
-                      }
-                    >
-                      Your browser does not support HTML5 video playback. Use the Download MP4 button above.
-                    </video>
-                  </div>
-                </div>
 
                 {/* Unified Native Downloads & All-Platform Offline Install Hub */}
                 <NativeDownloadsPanel
