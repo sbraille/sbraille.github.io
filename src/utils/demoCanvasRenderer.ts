@@ -1381,7 +1381,7 @@ function drawPlansPricingScene(
 }
 
 /* ===================================================
-   SCENE 11: Download sbraille.ai.studio & Contact
+   SCENE 11: Download sbraille.github.io & Contact
    =================================================== */
 function drawClosingScene(
   ctx: CanvasRenderingContext2D,
@@ -1442,7 +1442,7 @@ function drawClosingScene(
   ctx.fillText(SBRAILLE_DOWNLOAD_SITE, 640, 297);
   ctx.font = `700 14.5px ${fonts.mono}`;
   ctx.fillStyle = '#1E293B';
-  ctx.fillText('Live Web App: sbraille-1.ai.studio  ·  Releases v1.0.8+', 640, 329);
+  ctx.fillText('Every dot, on every device, every where.  ·  Offline Ready', 640, 329);
 
   // Contact Details Card
   roundRectPath(ctx, 180, 364, 920, 206, 22);
@@ -1460,7 +1460,7 @@ function drawClosingScene(
   ctx.fillStyle = '#FDE68A';
   ctx.font = `800 ${isUr ? 29 : 25}px ${isUr ? fonts.urdu : fonts.sans}`;
   ctx.fillText(
-    isUr ? 'ہر ڈاٹ، ہر ڈیوائس، ہر جگہ — اللہ حافظ' : 'Every Dot. Every Device. Everywhere. — Thank You!',
+    isUr ? 'ہر ڈاٹ، ہر ڈیوائس پر، ہر جگہ — اللہ حافظ' : 'Every dot, on every device, every where. — Thank You!',
     640,
     406
   );

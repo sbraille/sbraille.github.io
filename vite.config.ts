@@ -102,7 +102,7 @@ export default defineConfig(() => {
               urlPattern: /^\/demo-video\//,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'sbraille-offline-demo-videos-v3',
+                cacheName: 'sbraille-offline-demo-videos-v4',
                 rangeRequests: true,
                 expiration: {
                   maxEntries: 6,
@@ -117,7 +117,7 @@ export default defineConfig(() => {
               urlPattern: /^\/(src\/assets\/images|demo-audio|tour-audio|welcome-audio|farewell-audio)\//,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'sbraille-offline-media-cache-v3',
+                cacheName: 'sbraille-offline-media-cache-v4',
                 expiration: {
                   maxEntries: 200,
                   maxAgeSeconds: 60 * 60 * 24 * 180,

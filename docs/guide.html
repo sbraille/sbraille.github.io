@@ -4,9 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
     <title>User Guide — SBraille Version 1.0</title>
-    <meta name="description" content="Complete SBraille user guide: quick start, keyboard shortcuts, screen-reader tips for NVDA/JAWS/TalkBack/VoiceOver, offline daily auto sign-in, audio tours, and video showcases." />
+    <meta name="description" content="Complete SBraille user guide: quick start, 5 rotating welcome voices, keyboard shortcuts, screen-reader setup for NVDA, JAWS, TalkBack, VoiceOver and Orca, offline daily sign-in, troubleshooting FAQ, and studio videos." />
     <link rel="canonical" href="https://sbraille.github.io/guide.html" />
+    <meta property="og:title" content="SBraille User Guide — Every dot, on every device, every where." />
     <meta name="theme-color" content="#0F172A" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Public+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
     <link rel="manifest" href="site.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
     <link rel="stylesheet" href="styles.css" />
@@ -16,36 +23,60 @@
     <div id="live-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
     <header class="site-header">
-      <div class="header-inner">
-        <a class="brand" href="index.html" aria-label="SBraille home">
-          <span class="brand-mark" aria-hidden="true">
-            <span class="brand-dot is-dim"></span>
-            <span class="brand-dot"></span>
-            <span class="brand-dot"></span>
-            <span class="brand-dot is-dim"></span>
-            <span class="brand-dot"></span>
-            <span class="brand-dot is-dim"></span>
-          </span>
-          <span>SBraille</span>
-        </a>
-        <nav class="nav-links" aria-label="Primary navigation">
-          <a href="features.html">Features</a>
-          <a href="downloads.html">Downloads</a>
-          <a href="plans.html">Plans</a>
-          <a href="guide.html" aria-current="page">Guide</a>
-          <a href="contact.html">Contact</a>
-        </nav>
+      <div class="header-masthead">
+        <div class="brand-lockup">
+          <a class="brand" href="index.html" aria-label="SBraille home">
+            <span class="brand-mark" aria-hidden="true">
+              <span class="brand-dot is-dim"></span>
+              <span class="brand-dot"></span>
+              <span class="brand-dot"></span>
+              <span class="brand-dot is-dim"></span>
+              <span class="brand-dot"></span>
+              <span class="brand-dot is-dim"></span>
+            </span>
+            <span>SBraille</span>
+          </a>
+          <p class="brand-tagline">Every dot, on every device, every where.</p>
+        </div>
+
         <div class="header-actions">
+          <a
+            class="btn btn-whatsapp"
+            href="https://wa.me/923005155202?text=Assalam-o-Alaikum%20Shahid%20Sohail%20Zafar%2C%20I%20am%20reading%20the%20SBraille%20User%20Guide%20and%20need%20help."
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="WhatsApp Me at +92 300 5155202"
+          >WhatsApp Me</a>
+          <a
+            class="btn btn-email"
+            href="mailto:rjssz@live.com?subject=SBraille%20User%20Guide%20Question"
+            aria-label="Email Me at rjssz@live.com"
+          >Email Me</a>
           <a class="btn btn-primary header-cta" href="https://sbraille-1.ai.studio/" rel="noopener noreferrer">Open Web App</a>
           <button type="button" class="menu-toggle" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-nav">Menu</button>
         </div>
       </div>
+
+      <nav class="classic-menubar" aria-label="Main menu">
+        <div class="classic-menubar-inner">
+          <div class="nav-links">
+            <a href="index.html">Home</a>
+            <a href="features.html">Features</a>
+            <a href="downloads.html">Downloads</a>
+            <a href="plans.html">Plans</a>
+            <a href="guide.html" aria-current="page">User Guide</a>
+            <a href="contact.html">Contact</a>
+          </div>
+        </div>
+      </nav>
+
       <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation" hidden>
         <div class="mobile-nav-list">
+          <a href="index.html">Home</a>
           <a href="features.html">Features</a>
           <a href="downloads.html">Downloads</a>
           <a href="plans.html">Plans</a>
-          <a href="guide.html" aria-current="page">Guide</a>
+          <a href="guide.html" aria-current="page">User Guide</a>
           <a href="contact.html">Contact</a>
           <a class="mobile-launch" href="https://sbraille-1.ai.studio/" rel="noopener noreferrer">Open Web App</a>
         </div>
@@ -58,17 +89,26 @@
           <p class="kicker">User Guide · Screen-Reader Ready</p>
           <h1 id="guide-hero-heading" class="page-hero-title">Start using SBraille with confidence</h1>
           <p class="page-hero-lead">
-            Written for TalkBack, VoiceOver, NVDA, JAWS, Narrator, Orca, ChromeVox, and standalone Braille displays.
+            Written specifically for TalkBack, VoiceOver, NVDA, JAWS, Narrator, Orca, ChromeVox, and standalone Braille displays. Every dot, on every device, every where.
           </p>
+          <nav class="guide-toc" aria-label="Jump to guide section">
+            <a href="#quickstart">Getting Started</a>
+            <a href="#welcome-voices">Welcome Voices</a>
+            <a href="#shortcuts">Keyboard Shortcuts</a>
+            <a href="#screen-readers">Screen Readers</a>
+            <a href="#faq">Troubleshooting</a>
+            <a href="#media">Audio &amp; Videos</a>
+          </nav>
         </div>
       </section>
 
       <!-- Quick Start Chapters -->
-      <section class="section" aria-labelledby="quickstart-heading">
+      <section class="section" id="quickstart" aria-labelledby="quickstart-heading">
         <div class="container">
           <div class="section-header">
             <p class="kicker">Getting Started</p>
             <h2 id="quickstart-heading" class="section-title">Four simple chapters</h2>
+            <p class="section-lead">Follow these steps once and every document, export, and embossing job becomes calm and predictable.</p>
           </div>
 
           <div class="steps-grid">
@@ -76,7 +116,7 @@
               <span class="feature-index">Chapter 01</span>
               <h3 class="feature-title">Unified Start Menu &amp; Setup Wizard</h3>
               <p class="feature-desc">
-                Sign in with your permanent account on the <a href="index.html#account">Home page</a> or inside the app. From launch, one unified Start Menu lets arrow keys move cleanly to New Document, Open File, Import &amp; Translate, Settings, or Guide — with zero duplicate menus. Press <kbd>Alt</kbd>+<kbd>U</kbd> anytime to reopen the Setup Wizard.
+                Sign in once using your permanent SBraille account on the <a href="index.html#account">Home page</a> or inside any installed app. From launch, one unified Start Menu lets arrow keys move cleanly between New Document, Open File, Import &amp; Translate, Settings, and Guide — with zero duplicate menus. Press <kbd>Alt</kbd>+<kbd>U</kbd> anytime to reopen the Setup Wizard.
               </p>
             </article>
 
@@ -84,7 +124,7 @@
               <span class="feature-index">Chapter 02</span>
               <h3 class="feature-title">Offline Mode &amp; Direct SBraille Library Saves</h3>
               <p class="feature-desc">
-                After a silent daily check (handled automatically when Automatic Sign-In is ON), every Braille table, editor, voice greeting, and export works equally offline or online. Proofreading PDF, BRF, and DBT exports save straight to your device’s <strong>SBraille Library</strong> folder (<em>Downloads/SBraille Library</em> on Android, <em>Documents/SBraille Library</em> on desktop) — never opening inline inside the app.
+                After a quick daily check (handled automatically when <strong>Automatic Sign-In</strong> is ON), every Braille table, editor, voice greeting, and export works equally offline or online. Proofreading PDF, BRF, DBT, and tactile SVG exports save straight to your device’s <strong>SBraille Library</strong> folder (<em>Downloads/SBraille Library</em> on Android, <em>Documents/SBraille Library</em> on desktop) — never opening inline inside the app.
               </p>
             </article>
 
@@ -92,7 +132,7 @@
               <span class="feature-index">Chapter 03</span>
               <h3 class="feature-title">Flush-Left Cell 1, Perkins &amp; Tactile Graphics</h3>
               <p class="feature-desc">
-                Every Braille line starts cleanly at <strong>Cell 1</strong> with zero leading blank cells; headers and page numbers stay off by default so all 28 lines carry your text, accompanied by an authentic 5-cell margin bell. Type with standard keys or Perkins 6-key entry (<kbd>F</kbd><kbd>D</kbd><kbd>S</kbd> / <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd>), and convert any JPG or PNG diagram into raised dots or crisp vector SVG for swell paper and Tiger embossers.
+                Every Braille line starts cleanly at <strong>Cell 1</strong> with zero leading blank cells; running headers and page numbers stay OFF by default so all 28 lines hold your text, accompanied by an authentic 5-cell margin bell. Type with standard keys or Perkins 6-key entry (<kbd>F</kbd><kbd>D</kbd><kbd>S</kbd> / <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd>), and convert any JPG or PNG diagram into raised dots or crisp vector SVG for swell paper and Tiger embossers.
               </p>
             </article>
 
@@ -107,8 +147,47 @@
         </div>
       </section>
 
+      <!-- Welcome & Farewell Voices Guide -->
+      <section class="section section-alt" id="welcome-voices" aria-labelledby="voices-guide-heading">
+        <div class="container">
+          <div class="section-header">
+            <p class="kicker">Natural Studio Audio</p>
+            <h2 id="voices-guide-heading" class="section-title">How SBraille welcome &amp; farewell voices work</h2>
+            <p class="section-lead">
+              Both <strong>sbraille.github.io</strong> and every SBraille app rotate through five natural studio voices — never falling back to robotic speech.
+            </p>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Rotation Order</th>
+                  <th>Studio Voice</th>
+                  <th>Voice Style</th>
+                  <th>Offline File</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td class="tabular">1 of 5</td><td><strong>Kore</strong></td><td>Warm, welcoming female</td><td><code>welcome-kore.wav</code></td></tr>
+                <tr><td class="tabular">2 of 5</td><td><strong>Puck</strong></td><td>Friendly, upbeat male</td><td><code>welcome-puck.wav</code></td></tr>
+                <tr><td class="tabular">3 of 5</td><td><strong>Zephyr</strong></td><td>Bright, clear female</td><td><code>welcome-zephyr.wav</code></td></tr>
+                <tr><td class="tabular">4 of 5</td><td><strong>Charon</strong></td><td>Deep, calm male</td><td><code>welcome-charon.wav</code></td></tr>
+                <tr><td class="tabular">5 of 5</td><td><strong>Fenrir</strong></td><td>Expressive, warm male</td><td><code>welcome-fenrir.wav</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pricing-note">
+            <p>
+              <strong>Playback rules:</strong> Each successful greeting advances automatically to the next voice on your next visit and saves your spot on your device. If your browser blocks automatic audio on first load, press <strong>Play Welcome Voice</strong> (or tap/press any key once) and the greeting starts immediately. Use <strong>Auto-Voice: ON / OFF</strong> anytime to save your preference. Playing any demo video or guided tour audio pauses the greeting automatically so two voices never overlap.
+            </p>
+          </div>
+        </div>
+      </section>
+
       <!-- Shortcuts & Screen Readers -->
-      <section class="section section-alt" aria-labelledby="shortcuts-heading">
+      <section class="section" id="shortcuts" aria-labelledby="shortcuts-heading">
         <div class="container">
           <div class="section-header">
             <p class="kicker">Keyboard Reference</p>
@@ -132,14 +211,14 @@
                 <tr><td><kbd>Alt</kbd> + <kbd>V</kbd></td><td>Cycle speech mode (App Speech Off / ARIA Cues / Built-in Voice)</td><td>Every window</td></tr>
                 <tr><td><kbd>Alt</kbd> + <kbd>U</kbd></td><td>Open Startup Setup Wizard</td><td>Every window</td></tr>
                 <tr><td><kbd>Alt</kbd> + <kbd>F</kbd></td><td>Running headers &amp; footers</td><td>Workspace &amp; Page Settings</td></tr>
-                <tr><td><kbd>Alt</kbd> + <kbd>S</kbd></td><td>Save &amp; Export to SBraille Library (.brf, .dbt, .pef, PDF)</td><td>Workspace</td></tr>
+                <tr><td><kbd>Alt</kbd> + <kbd>S</kbd></td><td>Save &amp; Export to SBraille Library (.brf, .dbt, .pef, PDF, SVG)</td><td>Workspace</td></tr>
                 <tr><td><kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></td><td>Zoom in / out / reset (low vision)</td><td>Windows &amp; Linux desktop apps</td></tr>
                 <tr><td><kbd>F11</kbd></td><td>Toggle fullscreen</td><td>Windows &amp; Linux desktop apps</td></tr>
               </tbody>
             </table>
           </div>
 
-          <h3 class="sub-heading sub-heading-spaced">Screen-Reader Recommendations</h3>
+          <h3 class="sub-heading sub-heading-spaced" id="screen-readers">Screen-Reader Recommendations</h3>
           <div class="table-wrap">
             <table>
               <thead>
@@ -160,13 +239,60 @@
         </div>
       </section>
 
+      <!-- Troubleshooting & Common Questions -->
+      <section class="section section-alt" id="faq" aria-labelledby="faq-heading">
+        <div class="container">
+          <div class="section-header">
+            <p class="kicker">Troubleshooting &amp; FAQ</p>
+            <h2 id="faq-heading" class="section-title">Quick answers for common questions</h2>
+          </div>
+
+          <div class="faq-list">
+            <details class="faq-item">
+              <summary>Where do my exported PDF, BRF, DBT, and tactile SVG files go?</summary>
+              <div class="faq-answer">
+                Every finished export saves directly to your device’s <strong>SBraille Library</strong> folder — <em>Documents/SBraille Library</em> on Windows, macOS, and Linux, and <em>Downloads/SBraille Library</em> on Android. Files never open awkwardly inside the app. Working drafts stay protected inside the <em>Temp</em> subfolder.
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>Why didn’t the welcome voice play automatically when I opened the site?</summary>
+              <div class="faq-answer">
+                Most modern browsers and mobile screen readers pause automatic audio until your first tap or keypress. Simply press <strong>Play Welcome Voice</strong> in the Welcome section on the Home page (or tap/press any key once) and the queued studio voice begins right away. Once allowed, your rotation continues smoothly through all five voices on future visits.
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>Windows SmartScreen showed a warning when running the Setup installer. Is it safe?</summary>
+              <div class="faq-answer">
+                Yes. Because SBraille is an independent community-built project without a commercial signing certificate, Windows may show a one-time notice. Select <strong>More info</strong>, then <strong>Run anyway</strong>. All installers are built transparently from the official GitHub repository.
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>How do I install the Android APK on a phone or BrailleNote Touch Plus?</summary>
+              <div class="faq-answer">
+                Open the <a href="downloads.html">Downloads page</a>, double-tap <strong>Download Android (.apk)</strong>, open the completed file from Notifications or Files, and switch <strong>Allow from this source</strong> ON once when prompted. Double-tap <strong>Install</strong> to finish.
+              </div>
+            </details>
+
+            <details class="faq-item">
+              <summary>Why are Urdu Grade 2 contractions and Arabic vowel marks so accurate in SBraille?</summary>
+              <div class="faq-answer">
+                SBraille ships transcriber-verified tables for <strong>Urdu Pakistan Grade 1 &amp; Grade 2</strong> (including Dot-5 contractions and right-to-left Nastaleeq display) plus distinct Arabic vowel marks inside <code>==...==</code> blocks — all running offline without needing an internet connection.
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+
       <!-- Audio Tours & Video Showcases -->
-      <section class="section" aria-labelledby="media-heading">
+      <section class="section" id="media" aria-labelledby="media-heading">
         <div class="container">
           <div class="section-header">
             <p class="kicker">Audio &amp; Video</p>
             <h2 id="media-heading" class="section-title">Guided tour openings &amp; complete studio videos</h2>
-            <p class="section-lead">Enhanced with tactile graphics highlights, updated v1.0 capabilities, louder crisp sound effects, and balanced background music.</p>
+            <p class="section-lead">Enhanced with louder tactile sound effects, balanced ducked background music, verified <strong>sbraille.github.io</strong> download announcements, and direct support at <strong>rjssz@live.com</strong>.</p>
           </div>
 
           <h3 class="sub-heading">Guided Tour Audio Openings</h3>
@@ -192,19 +318,19 @@
           <div class="video-grid">
             <article class="video-card">
               <video controls playsinline preload="metadata" poster="assets/hero.jpg" aria-label="Watch complete English SBraille studio demonstration video">
-                <source src="assets/video/showcase-en.mp4?v=3" type="video/mp4" />
+                <source src="assets/video/showcase-en.mp4?v=4" type="video/mp4" />
               </video>
               <div class="video-caption">
-                <div class="audio-meta">English · 4:47 · 11 Chapters · Enhanced Audio</div>
+                <div class="audio-meta">English · 4:48 · 11 Chapters · Enhanced Audio · sbraille.github.io</div>
                 <h4 class="audio-title">SBraille v1.0 Complete Studio Demo (English)</h4>
               </div>
             </article>
             <article class="video-card">
               <video controls playsinline preload="metadata" poster="assets/tactile.jpg" aria-label="Watch complete Urdu SBraille studio demonstration video">
-                <source src="assets/video/showcase-ur.mp4?v=3" type="video/mp4" />
+                <source src="assets/video/showcase-ur.mp4?v=4" type="video/mp4" />
               </video>
               <div class="video-caption">
-                <div class="audio-meta">Urdu · 4:23 · 11 Chapters · Enhanced Audio</div>
+                <div class="audio-meta">Urdu · 4:31 · 11 Chapters · Enhanced Audio · sbraille.github.io</div>
                 <h4 class="audio-title">ایس بریل مکمل اسٹوڈیو ویڈیو (Urdu)</h4>
               </div>
             </article>
@@ -216,9 +342,9 @@
     <footer class="site-footer">
       <div class="container footer-inner">
         <div class="footer-meta-stack">
-          <p class="footer-copyright">© <span id="footer-year">2026</span> SBraille · Created by Shahid Sohail Zafar</p>
+          <p class="footer-copyright">© <span id="footer-year">2026</span> SBraille · Every dot, on every device, every where. · Created by Shahid Sohail Zafar</p>
           <div class="footer-update-row">
-            <span class="tabular">Last updated: <strong id="footer-last-updated" data-updated="2026-12-28T08:45:00Z">28 Dec 2026, 01:45 PM PKT</strong></span>
+            <span class="tabular">Last updated: <strong id="footer-last-updated" data-updated="2026-12-28T14:10:00Z">28 Dec 2026, 07:10 PM PKT</strong></span>
             <button type="button" class="footer-update-btn" id="footer-check-updates-btn">Check for Updates</button>
             <span id="footer-update-status" class="footer-update-status" role="status" aria-live="polite"></span>
           </div>

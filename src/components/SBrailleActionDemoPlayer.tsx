@@ -46,8 +46,8 @@ interface ManifestData {
   ur?: { totalSec: number; scenes: Record<string, { durationSec: number; voiceUsed: string; sfxProfile?: string }> };
 }
 
-const OFFLINE_VIDEO_CACHE = 'sbraille-offline-demo-videos-v3';
-const OFFLINE_MEDIA_CACHE = 'sbraille-offline-media-cache-v3';
+const OFFLINE_VIDEO_CACHE = 'sbraille-offline-demo-videos-v4';
+const OFFLINE_MEDIA_CACHE = 'sbraille-offline-media-cache-v4';
 
 const SCENE_CHORDS = [
   [130.81, 196.0, 261.63, 329.63],
@@ -177,7 +177,7 @@ export const SBrailleActionDemoPlayer: React.FC<SBrailleActionDemoPlayerProps> =
         }
       });
 
-    // Purge old cached videos and check/warm v3 offline cache when online
+    // Purge old cached videos and check/warm v4 offline cache when online
     (async () => {
       if (typeof caches === 'undefined') return;
       try {

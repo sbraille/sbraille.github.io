@@ -12,7 +12,6 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import nodemailer from 'nodemailer';
 import { GoogleGenAI } from '@google/genai';
-import ffmpegStatic from 'ffmpeg-static';
 import { initializeApp as initFirebaseAdminApp, getApps as getFirebaseAdminApps, getApp as getFirebaseAdminApp } from 'firebase-admin/app';
 import { getAuth as getFirebaseAdminAuth } from 'firebase-admin/auth';
 import firebaseAppletConfig from './firebase-applet-config.json' with { type: 'json' };
@@ -53,13 +52,10 @@ import {
 const execFileAsync = promisify(execFile);
 
 const FFMPEG_BIN: string = (() => {
-  if (typeof ffmpegStatic === 'string' && ffmpegStatic.length > 0 && fs.existsSync(ffmpegStatic)) {
-    try {
-      fs.chmodSync(ffmpegStatic, 0o755);
-    } catch {
-      // Ignore chmod errors in read-only production containers
+  for (const candidate of ['/usr/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/opt/homebrew/bin/ffmpeg']) {
+    if (fs.existsSync(candidate)) {
+      return candidate;
     }
-    return ffmpegStatic;
   }
   return 'ffmpeg';
 })();
@@ -3644,8 +3640,8 @@ async function startServer() {
   const serveFreshDemoVideoDownload = (lang: 'ur' | 'en', res: express.Response) => {
     const fileName =
       lang === 'en'
-        ? 'SBraille_v1_Complete_Studio_English_v3.mp4'
-        : 'SBraille_v1_Complete_Studio_Urdu_v3.mp4';
+        ? 'SBraille_v1_Complete_Studio_English_v4.mp4'
+        : 'SBraille_v1_Complete_Studio_Urdu_v4.mp4';
     const candidates = [
       path.join(DEMO_VIDEO_DIR, fileName),
       path.join(DIST_DEMO_VIDEO_DIR, fileName),

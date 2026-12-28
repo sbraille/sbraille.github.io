@@ -17,13 +17,22 @@ import {
 } from '../src/utils/demoCanvasRenderer.ts';
 
 const require = createRequire(import.meta.url);
-const ffmpegPath: string = require('ffmpeg-static');
+const ffmpegPath: string = (() => {
+  for (const candidate of ['/usr/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/opt/homebrew/bin/ffmpeg']) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  try {
+    return require('ffmpeg-static');
+  } catch {
+    return 'ffmpeg';
+  }
+})();
 const { createCanvas, GlobalFonts } = require('@napi-rs/canvas');
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const DEMO_AUDIO_DIR = path.join(ROOT, 'public', 'demo-audio');
 const DEMO_VIDEO_DIR = path.join(ROOT, 'public', 'demo-video');
-const TMP_DIR = path.join(os.tmpdir(), 'sbraille-studio-demo-v3');
+const TMP_DIR = path.join(os.tmpdir(), 'sbraille-studio-demo-v4');
 
 const FPS = 12;
 const SR = 44100; // Broadcast 44.1kHz stereo bed + SFX
@@ -344,7 +353,7 @@ async function renderSceneMp4(
     `[2:a]aresample=${SR},atrim=0:${totalSec.toFixed(3)},asetpts=PTS-STARTPTS,volume=0.98[mus_raw]`,
     `[mus_raw][vo_sc]sidechaincompress=threshold=0.06:ratio=2.8:attack=120:release=420:makeup=1.05[mus_duck]`,
     `[3:a]aresample=${SR},atrim=0:${totalSec.toFixed(3)},asetpts=PTS-STARTPTS,volume=1.05[sfx]`,
-    `[vo_main][mus_duck][sfx]amix=inputs=3:duration=first:weights=1.15 0.85 1.0:normalize=0,alimiter=limit=0.92[aout]`,
+    `[vo_main][mus_duck][sfx]amix=inputs=3:duration=first:weights=1.15 0.85 1.0:normalize=0,volume=-2.0dB,alimiter=limit=0.89:attack=5:release=50:level=false[aout]`,
   ].join(';');
 
   const ffmpegArgs = [
@@ -482,7 +491,7 @@ async function main() {
   const ur = await buildLanguage('ur');
 
   const manifest = {
-    version: '3.0-studio-enhanced-audio',
+    version: '4.0-studio-github-io-rjssz-verified',
     generatedAt: new Date().toISOString(),
     fps: FPS,
     resolution: `${DEMO_CANVAS_WIDTH}x${DEMO_CANVAS_HEIGHT}`,

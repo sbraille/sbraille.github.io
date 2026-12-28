@@ -1,11 +1,11 @@
 {
-  "version": "3.0-studio-enhanced-audio",
-  "generatedAt": "2026-12-28T08:51:43.772Z",
+  "version": "4.0-studio-github-io-rjssz-verified",
+  "generatedAt": "2026-12-28T14:13:43.895Z",
   "fps": 12,
   "resolution": "1280x720",
   "sceneCount": 11,
   "en": {
-    "totalSec": 287.17,
+    "totalSec": 288.86,
     "scenes": {
       "demo-01": {
         "durationSec": 34.44,
@@ -58,16 +58,16 @@
         "sfxProfile": "pricing-chime"
       },
       "demo-11": {
-        "durationSec": 40.87,
+        "durationSec": 42.56,
         "voiceUsed": "Orus",
         "sfxProfile": "closing-swell"
       }
     },
-    "file": "SBraille_v1_Complete_Studio_English_v3.mp4",
-    "sizeBytes": 8625958
+    "file": "SBraille_v1_Complete_Studio_English_v4.mp4",
+    "sizeBytes": 8697178
   },
   "ur": {
-    "totalSec": 264.09,
+    "totalSec": 271.64,
     "scenes": {
       "demo-01": {
         "durationSec": 36.96,
@@ -120,12 +120,12 @@
         "sfxProfile": "pricing-chime"
       },
       "demo-11": {
-        "durationSec": 33.31,
+        "durationSec": 40.86,
         "voiceUsed": "Orus",
         "sfxProfile": "closing-swell"
       }
     },
-    "file": "SBraille_v1_Complete_Studio_Urdu_v3.mp4",
-    "sizeBytes": 7661876
+    "file": "SBraille_v1_Complete_Studio_Urdu_v4.mp4",
+    "sizeBytes": 7813837
   }
 }

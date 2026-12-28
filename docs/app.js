@@ -344,7 +344,7 @@
   var copyBookmarkBtn = document.getElementById("copy-bookmark-btn");
   if (copyBookmarkBtn) {
     copyBookmarkBtn.addEventListener("click", function () {
-      var bm = "SBraille — Every Dot. Every Device. Everywhere. | " + APP_URL;
+      var bm = "SBraille — Every dot, on every device, every where. | " + APP_URL;
       copyText(bm, "Bookmark title and URL copied.", bm);
     });
   }
@@ -362,7 +362,7 @@
         "h1{margin:0 0 10px;font-size:1.5rem}p{margin:0 0 18px;color:#cbd5e1;line-height:1.6}" +
         "a{display:inline-flex;align-items:center;min-height:46px;padding:10px 18px;border-radius:10px;font-weight:700;text-decoration:none;margin:4px 8px 4px 0}" +
         ".p{background:#f59e0b;color:#0f172a}.s{background:#1e293b;color:#f8fafc;border:1px solid rgba(148,163,184,0.35)}</style>\n</head>\n<body>\n" +
-        "<main><h1>Opening SBraille…</h1><p>Every Dot. Every Device. Everywhere. If SBraille does not open automatically, select a button below.</p>" +
+        "<main><h1>Opening SBraille…</h1><p>Every dot, on every device, every where. If SBraille does not open automatically, select a button below.</p>" +
         "<a class=\"p\" href=\"" + APP_URL + "\">Launch SBraille App</a>" +
         "<a class=\"s\" href=\"" + SITE_URL + "\">Visit sbraille.github.io</a></main>\n</body>\n</html>\n";
       downloadFile(html, "SBraille_Universal_Launcher.html", "text/html;charset=utf-8");
@@ -387,7 +387,7 @@
       } else if (shortcutBtn.dataset.kind === "linux") {
         var desktop =
           "[Desktop Entry]\nVersion=1.0\nType=Application\nName=SBraille\n" +
-          "GenericName=Braille Transcriber\nComment=Every Dot. Every Device. Everywhere.\n" +
+          "GenericName=Braille Transcriber\nComment=Every dot, on every device, every where.\n" +
           "Exec=xdg-open " + APP_URL + "\nIcon=applications-accessibility\nTerminal=false\nCategories=Accessibility;Utility;Office;\n";
         downloadFile(desktop, "SBraille.desktop", "application/x-desktop");
         if (statusEl) statusEl.textContent = "Downloaded SBraille.desktop launcher.";
@@ -684,35 +684,237 @@
     });
   }
 
-  // Home Page: Direct Welcome Voice Auto-Play
-  var welcomeAudio = document.getElementById("welcome-autoplay-audio");
-  var welcomePlayed = false;
-  if (welcomeAudio) {
-    var tryPlayWelcome = function () {
-      if (welcomePlayed) return;
-      var p = welcomeAudio.play();
-      if (p && typeof p.then === "function") {
-        p.then(function () {
-          welcomePlayed = true;
-        }).catch(function () {
-          var resumeOnce = function () {
-            if (welcomePlayed) return;
-            welcomeAudio.play().then(function () {
-              welcomePlayed = true;
-            }).catch(function () {});
-            document.removeEventListener("pointerdown", resumeOnce);
-            document.removeEventListener("keydown", resumeOnce);
-            document.removeEventListener("touchstart", resumeOnce);
-          };
-          document.addEventListener("pointerdown", resumeOnce, { once: true });
-          document.addEventListener("keydown", resumeOnce, { once: true });
-          document.addEventListener("touchstart", resumeOnce, { once: true });
-        });
-      } else {
-        welcomePlayed = true;
+  // Home Page: Rotating 5-Voice Natural Studio Welcome Audio (matches AI Studio welcome rules)
+  var WELCOME_VOICES = [
+    { id: "kore", label: "Kore (Warm Female)", src: "assets/audio/welcome-kore.wav" },
+    { id: "puck", label: "Puck (Friendly Male)", src: "assets/audio/welcome-puck.wav" },
+    { id: "zephyr", label: "Zephyr (Bright Female)", src: "assets/audio/welcome-zephyr.wav" },
+    { id: "charon", label: "Charon (Deep Male)", src: "assets/audio/welcome-charon.wav" },
+    { id: "fenrir", label: "Fenrir (Expressive Male)", src: "assets/audio/welcome-fenrir.wav" }
+  ];
+  var WELCOME_VOICE_IDX_KEY = "sbraille_welcome_voice_idx";
+  var WELCOME_AUTO_KEY = "sbraille_welcome_speech_enabled";
+
+  var welcomePlayBtn = document.getElementById("welcome-voice-play-btn");
+  var welcomeAutoBtn = document.getElementById("welcome-voice-auto-btn");
+  var welcomeStatusEl = document.getElementById("welcome-voice-status");
+  var welcomeFallbackAudio = document.getElementById("welcome-autoplay-audio");
+
+  if (welcomePlayBtn || welcomeFallbackAudio) {
+    var activeWelcomeAudio = null;
+    var isWelcomePlaying = false;
+    var gestureListenersAttached = false;
+    var hasAutoAttempted = false;
+
+    var getVoiceIdx = function () {
+      try {
+        var raw = parseInt(window.localStorage.getItem(WELCOME_VOICE_IDX_KEY) || "0", 10);
+        if (isFinite(raw) && raw >= 0) return raw % WELCOME_VOICES.length;
+      } catch (e) {}
+      return 0;
+    };
+
+    var setVoiceIdx = function (next) {
+      try {
+        window.localStorage.setItem(WELCOME_VOICE_IDX_KEY, String(next % WELCOME_VOICES.length));
+      } catch (e) {}
+    };
+
+    var isAutoWelcomeEnabled = function () {
+      try {
+        return window.localStorage.getItem(WELCOME_AUTO_KEY) !== "false";
+      } catch (e) {
+        return true;
       }
     };
-    tryPlayWelcome();
+
+    var setAutoWelcomeEnabled = function (enabled) {
+      try {
+        window.localStorage.setItem(WELCOME_AUTO_KEY, enabled ? "true" : "false");
+      } catch (e) {}
+    };
+
+    var updateWelcomeUi = function (statusMsg) {
+      if (welcomePlayBtn) {
+        welcomePlayBtn.setAttribute("aria-pressed", isWelcomePlaying ? "true" : "false");
+        welcomePlayBtn.textContent = isWelcomePlaying ? "Stop Welcome Voice" : "Play Welcome Voice";
+      }
+      if (welcomeAutoBtn) {
+        var enabled = isAutoWelcomeEnabled();
+        welcomeAutoBtn.setAttribute("aria-pressed", enabled ? "true" : "false");
+        welcomeAutoBtn.textContent = enabled ? "Auto-Voice: ON" : "Auto-Voice: OFF";
+        welcomeAutoBtn.setAttribute("aria-label", "Automatic launch welcome voice: " + (enabled ? "ON" : "OFF"));
+      }
+      if (welcomeStatusEl && typeof statusMsg === "string") {
+        welcomeStatusEl.textContent = statusMsg;
+      }
+    };
+
+    var stopWelcomeVoice = function (statusMsg) {
+      if (activeWelcomeAudio) {
+        try {
+          activeWelcomeAudio.pause();
+          activeWelcomeAudio.currentTime = 0;
+        } catch (e) {}
+        activeWelcomeAudio = null;
+      }
+      if (welcomeFallbackAudio && !welcomeFallbackAudio.paused) {
+        try {
+          welcomeFallbackAudio.pause();
+          welcomeFallbackAudio.currentTime = 0;
+        } catch (e) {}
+      }
+      isWelcomePlaying = false;
+      updateWelcomeUi(statusMsg);
+    };
+
+    var removeGestureListeners = function () {
+      if (!gestureListenersAttached) return;
+      gestureListenersAttached = false;
+      document.removeEventListener("pointerdown", onFirstGesture);
+      document.removeEventListener("keydown", onFirstGesture);
+      document.removeEventListener("touchstart", onFirstGesture);
+    };
+
+    var playNextWelcomeVoice = function (isUserTriggered) {
+      // Pause any other audio/video so voices never overlap
+      mediaEls.forEach(function (other) {
+        if (!other.paused) {
+          try { other.pause(); } catch (e) {}
+        }
+      });
+
+      stopWelcomeVoice();
+
+      var idx = getVoiceIdx();
+      var voice = WELCOME_VOICES[idx];
+      var audio = welcomeFallbackAudio || new Audio();
+      if (audio.getAttribute("src") !== voice.src) {
+        audio.src = voice.src;
+      }
+      audio.volume = 1.0;
+      activeWelcomeAudio = audio;
+
+      audio.onended = function () {
+        isWelcomePlaying = false;
+        activeWelcomeAudio = null;
+        var nextVoice = WELCOME_VOICES[getVoiceIdx()];
+        updateWelcomeUi("Finished " + voice.label + ". Next visit plays " + nextVoice.label + ".");
+      };
+      audio.onerror = function () {
+        isWelcomePlaying = false;
+        activeWelcomeAudio = null;
+        updateWelcomeUi("Welcome audio could not load. Please check your connection or try again.");
+      };
+
+      var playPromise;
+      try {
+        playPromise = audio.play();
+      } catch (e) {
+        playPromise = null;
+      }
+
+      if (playPromise && typeof playPromise.then === "function") {
+        playPromise
+          .then(function () {
+            isWelcomePlaying = true;
+            removeGestureListeners();
+            // Advance rotating slot ONLY once playback truly starts (exact AI Studio rule)
+            setVoiceIdx((idx + 1) % WELCOME_VOICES.length);
+            updateWelcomeUi("Playing welcome voice: " + voice.label + " (" + (idx + 1) + " of 5).");
+            if (isUserTriggered) announce("Playing SBraille welcome voice " + voice.label + ".");
+          })
+          .catch(function () {
+            isWelcomePlaying = false;
+            activeWelcomeAudio = null;
+            // Keep same voice slot queued for first interaction
+            setVoiceIdx(idx);
+            if (!isUserTriggered && isAutoWelcomeEnabled()) {
+              updateWelcomeUi("Press Play Welcome Voice (or tap anywhere) to hear " + voice.label + ".");
+              if (!gestureListenersAttached) {
+                gestureListenersAttached = true;
+                document.addEventListener("pointerdown", onFirstGesture);
+                document.addEventListener("keydown", onFirstGesture);
+                document.addEventListener("touchstart", onFirstGesture);
+              }
+            } else {
+              updateWelcomeUi("Tap Play Welcome Voice to hear " + voice.label + ".");
+            }
+          });
+      }
+    };
+
+    var onFirstGesture = function (e) {
+      if (!isAutoWelcomeEnabled()) {
+        removeGestureListeners();
+        return;
+      }
+      var target = e && e.target;
+      if (target && target.closest) {
+        // Don't hijack clicks on Play/Auto-Voice buttons or media players
+        if (
+          target.closest("#welcome-voice-play-btn") ||
+          target.closest("#welcome-voice-auto-btn") ||
+          target.closest("video") ||
+          target.closest("audio")
+        ) {
+          removeGestureListeners();
+          return;
+        }
+      }
+      removeGestureListeners();
+      playNextWelcomeVoice(false);
+    };
+
+    // Pause welcome voice whenever any <video> or other <audio> begins playing
+    mediaEls.forEach(function (el) {
+      if (el !== welcomeFallbackAudio) {
+        el.addEventListener("play", function () {
+          if (isWelcomePlaying) stopWelcomeVoice("Paused welcome voice while media is playing.");
+        });
+      }
+    });
+
+    if (welcomePlayBtn) {
+      welcomePlayBtn.addEventListener("click", function () {
+        removeGestureListeners();
+        if (isWelcomePlaying) {
+          stopWelcomeVoice("Welcome voice stopped.");
+          announce("Welcome voice stopped.");
+        } else {
+          playNextWelcomeVoice(true);
+        }
+      });
+    }
+
+    if (welcomeAutoBtn) {
+      welcomeAutoBtn.addEventListener("click", function () {
+        var next = !isAutoWelcomeEnabled();
+        setAutoWelcomeEnabled(next);
+        if (!next) {
+          removeGestureListeners();
+          updateWelcomeUi("Automatic welcome voice turned OFF. You can still tap Play Welcome Voice anytime.");
+          announce("Automatic welcome voice turned off.");
+        } else {
+          updateWelcomeUi("Automatic welcome voice turned ON. Next voice: " + WELCOME_VOICES[getVoiceIdx()].label + ".");
+          announce("Automatic welcome voice turned on.");
+        }
+      });
+    }
+
+    // Preload the active rotating WAV so gesture unlock plays instantly
+    var initialVoice = WELCOME_VOICES[getVoiceIdx()];
+    if (welcomeFallbackAudio) {
+      welcomeFallbackAudio.preload = "auto";
+      welcomeFallbackAudio.src = initialVoice.src;
+    }
+
+    updateWelcomeUi("Ready: " + initialVoice.label + " (" + (getVoiceIdx() + 1) + " of 5 rotating voices).");
+
+    if (!hasAutoAttempted && isAutoWelcomeEnabled()) {
+      hasAutoAttempted = true;
+      playNextWelcomeVoice(false);
+    }
   }
 
   // Home Page Sign In / Create Account / Email Link is now handled by docs/firebase-auth.js

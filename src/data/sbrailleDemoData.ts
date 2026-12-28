@@ -49,8 +49,8 @@ export interface DemoSceneItem {
 }
 
 export const DEMO_VIDEO_FILES = {
-  en: 'SBraille_v1_Complete_Studio_English_v3.mp4',
-  ur: 'SBraille_v1_Complete_Studio_Urdu_v3.mp4',
+  en: 'SBraille_v1_Complete_Studio_English_v4.mp4',
+  ur: 'SBraille_v1_Complete_Studio_Urdu_v4.mp4',
 } as const;
 
 export const SBRAILLE_DOWNLOAD_SITE = 'sbraille.github.io';
@@ -320,18 +320,18 @@ export const SBRAILLE_DEMO_SCENES: DemoSceneItem[] = [
     platformBadgeUr: 'باقاعدہ ویب سائٹ: sbraille.github.io',
     titleEn: 'Download Now at sbraille.github.io',
     titleUr: 'ابھی ڈاؤن لوڈ کریں: sbraille.github.io',
-    captionEn: 'Shahid Sohail Zafar · WhatsApp +92 300 5155202 · Web App: sbraille-1.ai.studio',
+    captionEn: 'Shahid Sohail Zafar · WhatsApp +92 300 5155202 · Email rjssz@live.com',
     captionUr: 'شاہد سہیل ظفر · واٹس ایپ +92 300 5155202 · ای میل rjssz@live.com',
     narrationEn:
-      'Download SBraille today for Windows, Android, macOS, Linux, iPhone, iPad, and Web at sbraille dot ai dot studio. For guidance, a free one-day Pro trial, or international quotes, contact Shahid Sohail Zafar on WhatsApp at plus nine two, three zero zero, five one five five, two zero two, or email r j s s z at live dot com. Every dot, every device, everywhere. Thank you for watching SBraille. Allah Hafiz.',
+      'Download SBraille today for Windows, Android, macOS, Linux, iPhone, iPad, and Web at sbraille dot github dot io. For guidance, a free one-day Pro trial, or international quotes, contact Shahid Sohail Zafar on WhatsApp at plus nine two, three zero zero, five one five five, two zero two, or send an email to R, J, S, S, Z, at live dot com. I repeat: R, J, S, S, Z, at live dot com. Every dot, on every device, every where. Thank you for watching SBraille. Allah Hafiz.',
     narrationUr:
-      'ونڈوز، اینڈرائیڈ، میک، لینکس، آئی فون اور ویب کے لیے ایس بریل آج ہی ڈاؤن لوڈ کریں: sbraille.ai.studio پر۔ رہنمائی، ایک دن کے مفت پرو ٹرائل یا بین الاقوامی ریٹ کے لیے شاہد سہیل ظفر سے واٹس ایپ نمبر +92 300 5155202 یا ای میل rjssz@live.com پر رابطہ کریں۔ ہر ڈاٹ، ہر ڈیوائس، ہر جگہ۔ ایس بریل دیکھنے کا شکریہ۔ اللہ حافظ۔',
-    speechStyleEn: 'Warm, memorable, appreciative broadcast closing announcer.',
-    speechStyleUr: 'پُرخلوص، محبت بھرا اور دعائیہ اختتامی انداز۔',
+      'ونڈوز، اینڈرائیڈ، میک، لینکس، آئی فون اور ویب کے لیے ایس بریل آج ہی ڈاؤن لوڈ کریں، ویب سائٹ ایس بریل ڈاٹ گٹ ہب ڈاٹ آئی او سے۔ یعنی sbraille dot github dot io۔ رہنمائی، ایک دن کے مفت پرو ٹرائل یا بین الاقوامی ریٹ کے لیے شاہد سہیل ظفر سے واٹس ایپ نمبر پلس نو، دو، تین، صفر، صفر، پانچ، ایک، پانچ، پانچ، دو، صفر، دو پر رابطہ کریں، یا ای میل کریں: R, J, S, S, Z, at live dot com۔ میں دوبارہ بتا دیتا ہوں: R, J, S, S, Z, at live dot com۔ ہر ڈاٹ، ہر ڈیوائس پر، ہر جگہ۔ ایس بریل دیکھنے کا شکریہ۔ اللہ حافظ۔',
+    speechStyleEn: 'Warm, crystal-clear broadcast closing announcer. Carefully spell out each letter R, J, S, S, Z clearly with short pauses, and pronounce sbraille dot github dot io distinctly.',
+    speechStyleUr: 'پُرخلوص، واضح اور محبت بھرا اختتامی انداز۔ ویب سائٹ sbraille dot github dot io اور ای میل کے حروف R, J, S, S, Z, at live dot com نہایت صاف اور الگ الگ ادا کریں۔',
     actionType: 'all-platforms-closing',
     sfxProfile: 'closing-swell',
     accentHex: '#FBBF24',
-    estimatedSec: 23,
+    estimatedSec: 27,
   },
 ];
 

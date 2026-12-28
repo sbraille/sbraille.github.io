@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-    <title>SBraille — Universal Braille Publishing for Blind Readers &amp; Presses</title>
+    <title>SBraille — Every dot, on every device, every where.</title>
     <meta
       name="description"
-      content="SBraille is a Braille-first transcriber, tactile graphics converter, and hardware embossing suite supporting 372 offline Braille tables, 260 embossers, and 73 refreshable Braille displays across Windows, Android, Linux, macOS, and the web."
+      content="SBraille: Every dot, on every device, every where. Accessible Braille transcriber, tactile graphics converter, and hardware embossing suite supporting 372 offline Braille tables, 260 embossers, and 73 refreshable Braille displays."
     />
     <link rel="canonical" href="https://sbraille.github.io/" />
-    <meta property="og:title" content="SBraille — Every Dot. Every Device. Everywhere." />
+    <meta property="og:title" content="SBraille — Every dot, on every device, every where." />
     <meta
       property="og:description"
       content="Built Braille-first by Shahid Sohail Zafar for blind readers, educators, and Braille presses worldwide. Offline-ready across every major device and screen reader."
@@ -35,36 +35,60 @@
     <audio id="welcome-autoplay-audio" preload="auto" src="assets/audio/welcome-kore.wav"></audio>
 
     <header class="site-header">
-      <div class="header-inner">
-        <a class="brand" href="index.html" aria-current="page" aria-label="SBraille home">
-          <span class="brand-mark" aria-hidden="true">
-            <span class="brand-dot is-dim"></span>
-            <span class="brand-dot"></span>
-            <span class="brand-dot"></span>
-            <span class="brand-dot is-dim"></span>
-            <span class="brand-dot"></span>
-            <span class="brand-dot is-dim"></span>
-          </span>
-          <span>SBraille</span>
-        </a>
-        <nav class="nav-links" aria-label="Primary navigation">
-          <a href="features.html">Features</a>
-          <a href="downloads.html">Downloads</a>
-          <a href="plans.html">Plans</a>
-          <a href="guide.html">Guide</a>
-          <a href="contact.html">Contact</a>
-        </nav>
+      <div class="header-masthead">
+        <div class="brand-lockup">
+          <a class="brand" href="index.html" aria-current="page" aria-label="SBraille home">
+            <span class="brand-mark" aria-hidden="true">
+              <span class="brand-dot is-dim"></span>
+              <span class="brand-dot"></span>
+              <span class="brand-dot"></span>
+              <span class="brand-dot is-dim"></span>
+              <span class="brand-dot"></span>
+              <span class="brand-dot is-dim"></span>
+            </span>
+            <span>SBraille</span>
+          </a>
+          <p class="brand-tagline">Every dot, on every device, every where.</p>
+        </div>
+
         <div class="header-actions">
+          <a
+            class="btn btn-whatsapp"
+            href="https://wa.me/923005155202?text=Assalam-o-Alaikum%20Shahid%20Sohail%20Zafar%2C%20I%20am%20visiting%20sbraille.github.io%20and%20would%20like%20guidance%20on%20SBraille."
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="WhatsApp Me at +92 300 5155202"
+          >WhatsApp Me</a>
+          <a
+            class="btn btn-email"
+            href="mailto:rjssz@live.com?subject=SBraille%20Inquiry"
+            aria-label="Email Me at rjssz@live.com"
+          >Email Me</a>
           <a class="btn btn-primary header-cta" href="https://sbraille-1.ai.studio/" rel="noopener noreferrer">Open Web App</a>
           <button type="button" class="menu-toggle" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-nav">Menu</button>
         </div>
       </div>
+
+      <nav class="classic-menubar" aria-label="Main menu">
+        <div class="classic-menubar-inner">
+          <div class="nav-links">
+            <a href="index.html" aria-current="page">Home</a>
+            <a href="features.html">Features</a>
+            <a href="downloads.html">Downloads</a>
+            <a href="plans.html">Plans</a>
+            <a href="guide.html">User Guide</a>
+            <a href="contact.html">Contact</a>
+          </div>
+        </div>
+      </nav>
+
       <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation" hidden>
         <div class="mobile-nav-list">
+          <a href="index.html" aria-current="page">Home</a>
           <a href="features.html">Features</a>
           <a href="downloads.html">Downloads</a>
           <a href="plans.html">Plans</a>
-          <a href="guide.html">Guide</a>
+          <a href="guide.html">User Guide</a>
           <a href="contact.html">Contact</a>
           <a class="mobile-launch" href="https://sbraille-1.ai.studio/" rel="noopener noreferrer">Open Web App</a>
         </div>
@@ -72,180 +96,132 @@
     </header>
 
     <main id="main">
-      <!-- Editorial Hero -->
-      <section class="hero-editorial" aria-labelledby="home-hero-heading">
+      <!-- 1. AI Studio-Style Welcome & Sign-In Screen (First on Home Page) -->
+      <section class="welcome-hub" id="account" aria-labelledby="welcome-main-heading">
         <div class="container">
-          <div class="hero-editorial-grid">
-            <div class="hero-copy">
-              <p class="hero-eyebrow">SBraille 1.0 · Official Project Home</p>
-              <h1 id="home-hero-heading" class="hero-editorial-title">Every dot, built for real Braille work.</h1>
-              <p class="hero-subtitle">
-                SBraille is a calm, offline-ready Braille transcriber, tactile graphics converter, and hardware embossing suite made for blind readers, students, educators, and Braille presses — working naturally alongside NVDA, JAWS, TalkBack, VoiceOver, and Orca.
+          <div class="welcome-hub-grid">
+            <!-- Left Column: Unified SBraille Welcome Screen -->
+            <div class="welcome-panel">
+              <div class="welcome-meta">
+                <strong>Version 1.0</strong>
+                <span aria-hidden="true">·</span>
+                <span>Screen-Reader First</span>
+                <span aria-hidden="true">·</span>
+                <span>Created by Shahid Sohail Zafar</span>
+              </div>
+
+              <div>
+                <h1 id="welcome-main-heading" class="welcome-title">Every dot, on every device, every where.</h1>
+              </div>
+
+              <p class="welcome-lead">
+                SBraille is a calm, offline-ready Braille transcriber, tactile graphics converter, and hardware publishing suite built for blind readers, students, educators, and Braille presses — working naturally alongside NVDA, JAWS, Narrator, TalkBack, VoiceOver, and Orca.
               </p>
-              <div class="hero-actions">
-                <a class="btn btn-primary" href="downloads.html">Download for Your Device</a>
-                <a class="btn-link" href="#demo-videos">Watch the 4-minute demo</a>
+
+              <!-- Rotating 5-Voice Natural Studio Welcome Audio Controls -->
+              <div class="welcome-voice-bar" aria-label="Welcome voice controls">
+                <button
+                  type="button"
+                  class="btn btn-secondary welcome-voice-btn"
+                  id="welcome-voice-play-btn"
+                  aria-pressed="false"
+                >Play Welcome Voice</button>
+                <button
+                  type="button"
+                  class="btn btn-secondary welcome-auto-toggle"
+                  id="welcome-voice-auto-btn"
+                  aria-pressed="true"
+                  aria-label="Automatic launch welcome voice: ON"
+                >Auto-Voice: ON</button>
+                <span class="welcome-voice-status" id="welcome-voice-status" role="status" aria-live="polite">
+                  5 natural rotating welcome voices ready.
+                </span>
+              </div>
+
+              <!-- Primary Action Row -->
+              <div class="welcome-cta-row">
+                <a class="btn btn-primary" href="downloads.html">Download Installers</a>
+                <a class="btn btn-secondary" href="guide.html">User Guide</a>
+                <a class="btn-link" href="#demo-videos">Watch Studio Demos</a>
+              </div>
+
+              <p class="welcome-build-line tabular">
+                <span id="latest-build-stamp" data-built-at="2026-12-28T09:03:58.286Z">Latest installer build: <strong>v1.0.9</strong></span>
+                <span aria-hidden="true">·</span>
+                <a href="downloads.html">View all platform downloads</a>
+              </p>
+
+              <!-- Unified 4-Item Coverage Summary -->
+              <div class="welcome-proof-strip" aria-label="SBraille coverage summary">
+                <div>
+                  <div class="welcome-proof-val">372</div>
+                  <div class="welcome-proof-lbl">Braille tables · 331 languages</div>
+                </div>
+                <div>
+                  <div class="welcome-proof-val">260</div>
+                  <div class="welcome-proof-lbl">Embossers · 33 brands</div>
+                </div>
+                <div>
+                  <div class="welcome-proof-val">73</div>
+                  <div class="welcome-proof-lbl">Braille displays · 19 brands</div>
+                </div>
+                <div>
+                  <div class="welcome-proof-val">Offline</div>
+                  <div class="welcome-proof-lbl">Daily check · auto sign-in</div>
+                </div>
+              </div>
+
+              <!-- Side-by-Side Edition Comparison (mirrors AI Studio welcome screen) -->
+              <div class="welcome-editions" aria-label="SBraille edition comparison">
+                <article class="edition-card">
+                  <div class="edition-head">
+                    <h2 class="edition-name">Personal Edition</h2>
+                    <span class="edition-tag">Free Forever</span>
+                  </div>
+                  <ul class="edition-list">
+                    <li><strong>Unlimited pages</strong> when typing manually with 6-Key Perkins entry</li>
+                    <li><strong>Any 1 page of your choice</strong> at a time for imported files (unlimited daily use)</li>
+                    <li><strong>All display views included</strong> (up to 32 Braille cells, Page, 6-Dot, ASCII &amp; Print)</li>
+                    <li><strong>Clean single-sided embossing &amp; saving</strong> with zero forced footer lines</li>
+                  </ul>
+                </article>
+
+                <article class="edition-card edition-card-pro">
+                  <div class="edition-head">
+                    <h2 class="edition-name">Full Pro &amp; Institutional</h2>
+                    <span class="edition-tag">1-Day Free Trial</span>
+                  </div>
+                  <ul class="edition-list">
+                    <li><strong>Unlimited multi-page books</strong> exported &amp; embossed together in one go</li>
+                    <li><strong>Custom Braille Table Editor</strong> to adjust or add dot rules for any language</li>
+                    <li><strong>Sighted Proofreading PDFs</strong>, PEF press files &amp; double-sided interpoint</li>
+                    <li>Verifies license online once every 24 hours (Automatic Sign-In supported)</li>
+                  </ul>
+                </article>
+              </div>
+
+              <!-- Quick Section Links -->
+              <div class="welcome-quick-links">
+                <div class="welcome-quick-links-left">
+                  <a href="#demo-videos">English &amp; Urdu Demos</a>
+                  <span aria-hidden="true">·</span>
+                  <a href="features.html">Urdu Grade 2 &amp; Features</a>
+                  <span aria-hidden="true">·</span>
+                  <a href="plans.html">Plans &amp; Pricing</a>
+                </div>
+                <a href="https://wa.me/923005155202" target="_blank" rel="noopener noreferrer">WhatsApp: +92 300 5155202</a>
               </div>
             </div>
 
-            <div class="hero-editorial-media">
-              <img
-                src="assets/hero.jpg"
-                alt="A blind educator gently reading a refreshable Braille display beside a laptop in warm morning desk light"
-                fetchpriority="high"
-                referrerpolicy="no-referrer"
-              />
-            </div>
-          </div>
-
-          <div class="hero-proof-bar" aria-label="Platform capabilities at a glance">
-            <div class="proof-item-inline">
-              <span class="proof-value tabular">372</span>
-              <span class="proof-label">Offline Braille tables across 331 languages</span>
-            </div>
-            <div class="proof-item-inline">
-              <span class="proof-value tabular">260</span>
-              <span class="proof-label">Embosser profiles across 33 brands</span>
-            </div>
-            <div class="proof-item-inline">
-              <span class="proof-value tabular">73</span>
-              <span class="proof-label">Refreshable Braille displays supported</span>
-            </div>
-            <div class="proof-item-inline">
-              <span class="proof-value">Offline-First</span>
-              <span class="proof-label">Direct saves to your SBraille Library</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Human Story Section -->
-      <section class="section section-alt" id="story" aria-labelledby="story-heading">
-        <div class="container">
-          <div class="story-grid">
-            <div class="story-media">
-              <img
-                src="assets/tactile.jpg"
-                alt="Embossed Braille book pages beside a raised tactile geometry diagram illuminated by soft warm side light"
-                loading="lazy"
-                referrerpolicy="no-referrer"
-              />
-            </div>
-            <div class="story-copy">
-              <p class="kicker">Why SBraille Exists</p>
-              <h2 id="story-heading" class="section-title">Designed from lived experience, not assumptions.</h2>
-              <p>
-                Most publishing software treats screen-reader users as an afterthought. Menus repeat themselves, tools speak over TalkBack or NVDA, and Urdu or Arabic Braille contractions break silently right before embossing.
-              </p>
-              <p>
-                SBraille takes the opposite approach. You get <strong>one unified Start Menu</strong>, <strong>zero double-speaking</strong> alongside your screen reader, Braille lines starting cleanly at <strong>Cell 1</strong> with headers and page numbers off by default, and exports saved straight into your device’s <strong>SBraille Library</strong> folder — never opening awkwardly inside the app.
-              </p>
-              <div class="story-signature">
-                <strong>Shahid Sohail Zafar</strong>
-                <span>Creator of SBraille · Direct guidance via WhatsApp and Email</span>
+            <!-- Right Column: Permanent Account Sign-In Card (Preserves 100% of firebase-auth.js IDs) -->
+            <section class="auth-card welcome-auth-card" aria-labelledby="auth-card-heading">
+              <div class="welcome-auth-head">
+                <h2 id="auth-card-heading">Sign in or create account</h2>
+                <p>
+                  One permanent SBraille account works across sbraille.github.io, SBraille Web, Windows, Linux, and Android. Choose Google, Email &amp; Password, or a one-tap Email Link.
+                </p>
               </div>
-            </div>
-          </div>
-        </div>
-      </section>
 
-      <!-- Three Focused Pillars -->
-      <section class="section" aria-labelledby="pillars-heading">
-        <div class="container">
-          <div class="section-header">
-            <p class="kicker">What You Can Do</p>
-            <h2 id="pillars-heading" class="section-title">One dependable workspace from draft to embossed page.</h2>
-          </div>
-
-          <div class="pillars-grid">
-            <article class="pillar-item">
-              <span class="pillar-num">01</span>
-              <h3 class="pillar-title">Transcribe &amp; Format</h3>
-              <p class="pillar-desc">
-                Work across 372 offline tables including transcriber-verified Pakistan Urdu Grade 2 Dot-5 contractions, Arabic vowel marks, and mixed English in a single document. Export proofreading PDF, BRF, and DBT straight to your local SBraille Library.
-              </p>
-            </article>
-
-            <article class="pillar-item">
-              <span class="pillar-num">02</span>
-              <h3 class="pillar-title">Tactile Graphics &amp; Displays</h3>
-              <p class="pillar-desc">
-                Turn JPG and PNG diagrams into raised-dot Braille previews or crisp vector SVG files for swell-paper heaters and Tiger embossers. Connect any of 73 refreshable displays over USB or Bluetooth with live sync and pin checks.
-              </p>
-            </article>
-
-            <article class="pillar-item">
-              <span class="pillar-num">03</span>
-              <h3 class="pillar-title">Emboss &amp; Stay Independent</h3>
-              <p class="pillar-desc">
-                Publish straight to 260 embosser profiles, defaulting to Index FanFold-D V5 — double-sided interpoint for Pro and single-sided for Free. Manual six-key Perkins typing remains unlimited and free forever, online or offline.
-              </p>
-            </article>
-          </div>
-
-          <div class="section-foot-link">
-            <a class="btn-link" href="features.html">Read the full feature breakdown and release notes →</a>
-          </div>
-        </div>
-      </section>
-
-      <!-- Complete Studio Video Demonstrations -->
-      <section class="section section-alt" id="demo-videos" aria-labelledby="videos-heading">
-        <div class="container">
-          <div class="section-header">
-            <p class="kicker">See SBraille in Action</p>
-            <h2 id="videos-heading" class="section-title">Complete studio walkthroughs in English and Urdu.</h2>
-            <p class="section-lead">
-              Every chapter features natural studio narration, crisp tactile sound effects, and balanced background music so you can hear each platform, shortcut, embossing option, and plan clearly.
-            </p>
-          </div>
-
-          <div class="home-video-grid">
-            <article class="home-video-card">
-              <video controls playsinline preload="metadata" poster="assets/hero.jpg" aria-label="Watch the complete English SBraille studio walkthrough video">
-                <source src="assets/video/showcase-en.mp4?v=3" type="video/mp4" />
-              </video>
-              <div class="home-video-meta">
-                <h3>Complete Studio Demo (English · 4:47)</h3>
-                <p>11 chapters · Tactile graphics, Urdu Grade 2, embossing &amp; plans</p>
-              </div>
-            </article>
-
-            <article class="home-video-card">
-              <video controls playsinline preload="metadata" poster="assets/tactile.jpg" aria-label="Watch the complete Urdu SBraille studio walkthrough video">
-                <source src="assets/video/showcase-ur.mp4?v=3" type="video/mp4" />
-              </video>
-              <div class="home-video-meta">
-                <h3>مکمل اسٹوڈیو ڈیمو ویڈیو (Urdu · 4:23)</h3>
-                <p>۱۱ ابواب · ونڈوز، اینڈرائیڈ، ٹاک بیک، ایمبوسنگ اور پلانز</p>
-              </div>
-            </article>
-          </div>
-
-          <div class="section-foot-link">
-            <a class="btn-link" href="guide.html">Open keyboard shortcuts and screen-reader setup guide →</a>
-          </div>
-        </div>
-      </section>
-
-      <!-- Unified Permanent SBraille Account Section -->
-      <section class="section" id="account" aria-labelledby="auth-card-heading">
-        <div class="container">
-          <div class="account-split">
-            <div class="account-split-copy">
-              <p class="kicker">SBraille Account</p>
-              <h2 id="auth-card-heading" class="section-title">One permanent account across every device.</h2>
-              <p>
-                Sign in once here or inside any installed app. Your account keeps your license, Personal Free access, or 1-day Full Pro trial synchronized across the web, Windows, Linux, and Android.
-              </p>
-              <ul class="account-points">
-                <li>Free forever for everyday reading, writing, and Perkins 6-key pages</li>
-                <li>Quick daily online check handled silently with Automatic Sign-In</li>
-                <li>Spoken math check for sign-up — zero visual CAPTCHAs</li>
-              </ul>
-            </div>
-
-            <section class="auth-card" aria-label="Sign in or create your SBraille account">
               <div id="auth-signed-in-view" class="auth-signed-in" hidden>
                 <p class="auth-status auth-status-ok" id="auth-welcome-user" role="status" aria-live="polite"></p>
                 <p class="auth-plan-meta" id="auth-user-meta"></p>
@@ -486,9 +462,135 @@
                   <button type="submit" class="btn btn-primary auth-submit" id="complete-link-btn">Complete Sign-In</button>
                 </form>
 
-                <p class="auth-note-line">Your sign-in stays remembered on this device. All documents and exports save directly to your local SBraille Library folder.</p>
+                <ul class="welcome-auth-points">
+                  <li>Free Personal Edition unlocked immediately after signing in</li>
+                  <li>Exports &amp; drafts save directly to your local SBraille Library folder</li>
+                  <li>Spoken math check on sign-up — zero visual CAPTCHAs</li>
+                </ul>
               </div>
             </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Human Story Section -->
+      <section class="section section-alt" id="story" aria-labelledby="story-heading">
+        <div class="container">
+          <div class="story-grid">
+            <div class="story-media">
+              <img
+                src="assets/tactile.jpg"
+                alt="Embossed Braille book pages beside a raised tactile geometry diagram illuminated by soft warm side light"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+              />
+            </div>
+            <div class="story-copy">
+              <p class="kicker">Why SBraille Exists</p>
+              <h2 id="story-heading" class="section-title">Designed from lived experience, not assumptions.</h2>
+              <p>
+                Most publishing software treats screen-reader users as an afterthought. Menus repeat themselves, tools talk over TalkBack or NVDA, and Urdu or Arabic Braille contractions break silently right before embossing.
+              </p>
+              <p>
+                SBraille takes the opposite approach. You get <strong>one unified Start Menu</strong>, <strong>zero double-speaking</strong> alongside your screen reader, Braille lines starting cleanly at <strong>Cell 1</strong> with headers and page numbers off by default, and exports saved straight into your device’s <strong>SBraille Library</strong> folder — never opening awkwardly inside the app.
+              </p>
+              <div class="story-signature">
+                <strong>Shahid Sohail Zafar</strong>
+                <span>Creator of SBraille · Direct guidance via WhatsApp (+92 300 5155202) and rjssz@live.com</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Real-World Workspace & Three Core Pillars -->
+      <section class="section" id="workspace" aria-labelledby="pillars-heading">
+        <div class="container">
+          <div class="hero-editorial-grid" style="margin-bottom: 44px;">
+            <div class="hero-copy">
+              <p class="kicker">What You Can Do</p>
+              <h2 id="pillars-heading" class="section-title">One dependable workspace from draft to embossed page.</h2>
+              <p class="section-lead">
+                Whether you write notes on a phone with TalkBack, teach Urdu Grade 2 Braille in a classroom, or run double-sided interpoint runs on a production embosser, SBraille keeps every dot exact and every workflow calm.
+              </p>
+              <div class="hero-actions">
+                <a class="btn btn-primary" href="features.html">Explore All Features</a>
+                <a class="btn-link" href="downloads.html">Get Native Installers</a>
+              </div>
+            </div>
+            <div class="hero-editorial-media">
+              <img
+                src="assets/hero.jpg"
+                alt="A blind educator gently reading a refreshable Braille display beside a laptop in warm morning desk light"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+              />
+            </div>
+          </div>
+
+          <div class="pillars-grid">
+            <article class="pillar-item">
+              <span class="pillar-num">01</span>
+              <h3 class="pillar-title">Transcribe &amp; Format</h3>
+              <p class="pillar-desc">
+                Work across 372 offline tables including transcriber-verified Pakistan Urdu Grade 2 Dot-5 contractions, Arabic vowel marks, and mixed English in a single document. Export proofreading PDF, BRF, and DBT straight to your local SBraille Library.
+              </p>
+            </article>
+
+            <article class="pillar-item">
+              <span class="pillar-num">02</span>
+              <h3 class="pillar-title">Tactile Graphics &amp; Displays</h3>
+              <p class="pillar-desc">
+                Turn JPG and PNG diagrams into raised-dot Braille previews or crisp vector SVG files for swell-paper heaters and Tiger embossers. Connect any of 73 refreshable displays over USB or Bluetooth with live sync and pin checks.
+              </p>
+            </article>
+
+            <article class="pillar-item">
+              <span class="pillar-num">03</span>
+              <h3 class="pillar-title">Emboss &amp; Stay Independent</h3>
+              <p class="pillar-desc">
+                Publish straight to 260 embosser profiles, defaulting to Index FanFold-D V5 — double-sided interpoint for Pro and single-sided for Free. Manual six-key Perkins typing remains unlimited and free forever, online or offline.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Complete Studio Video Demonstrations -->
+      <section class="section section-alt" id="demo-videos" aria-labelledby="videos-heading">
+        <div class="container">
+          <div class="section-header">
+            <p class="kicker">See SBraille in Action</p>
+            <h2 id="videos-heading" class="section-title">Complete studio walkthroughs in English and Urdu.</h2>
+            <p class="section-lead">
+              Every chapter features natural studio narration, louder tactile sound effects, and balanced background music — announcing <strong>sbraille.github.io</strong> and direct support at <strong>rjssz@live.com</strong>.
+            </p>
+          </div>
+
+          <div class="home-video-grid">
+            <article class="home-video-card">
+              <video controls playsinline preload="metadata" poster="assets/hero.jpg" aria-label="Watch the complete English SBraille studio walkthrough video">
+                <source src="assets/video/showcase-en.mp4?v=4" type="video/mp4" />
+              </video>
+              <div class="home-video-meta">
+                <h3>Complete Studio Demo (English · 4:48)</h3>
+                <p>11 chapters · Tactile graphics, Urdu Grade 2, embossing &amp; plans · sbraille.github.io</p>
+              </div>
+            </article>
+
+            <article class="home-video-card">
+              <video controls playsinline preload="metadata" poster="assets/tactile.jpg" aria-label="Watch the complete Urdu SBraille studio walkthrough video">
+                <source src="assets/video/showcase-ur.mp4?v=4" type="video/mp4" />
+              </video>
+              <div class="home-video-meta">
+                <h3>مکمل اسٹوڈیو ڈیمو ویڈیو (Urdu · 4:31)</h3>
+                <p>۱۱ ابواب · ونڈوز، اینڈرائیڈ، ٹاک بیک، ایمبوسنگ اور پلانز · sbraille.github.io</p>
+              </div>
+            </article>
+          </div>
+
+          <div class="section-foot-link">
+            <a class="btn-link" href="guide.html">Open keyboard shortcuts, voice rules &amp; screen-reader guide →</a>
           </div>
         </div>
       </section>
@@ -497,9 +599,9 @@
     <footer class="site-footer">
       <div class="container footer-inner">
         <div class="footer-meta-stack">
-          <p class="footer-copyright">© <span id="footer-year">2026</span> SBraille · Created by Shahid Sohail Zafar</p>
+          <p class="footer-copyright">© <span id="footer-year">2026</span> SBraille · Every dot, on every device, every where. · Created by Shahid Sohail Zafar</p>
           <div class="footer-update-row">
-            <span class="tabular">Last updated: <strong id="footer-last-updated" data-updated="2026-12-28T08:45:00Z">28 Dec 2026, 01:45 PM PKT</strong></span>
+            <span class="tabular">Last updated: <strong id="footer-last-updated" data-updated="2026-12-28T14:10:00Z">28 Dec 2026, 07:10 PM PKT</strong></span>
             <button type="button" class="footer-update-btn" id="footer-check-updates-btn">Check for Updates</button>
             <span id="footer-update-status" class="footer-update-status" role="status" aria-live="polite"></span>
           </div>
