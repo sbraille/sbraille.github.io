@@ -46,8 +46,8 @@ interface ManifestData {
   ur?: { totalSec: number; scenes: Record<string, { durationSec: number; voiceUsed: string; sfxProfile?: string }> };
 }
 
-const OFFLINE_VIDEO_CACHE = 'sbraille-offline-demo-videos';
-const OFFLINE_MEDIA_CACHE = 'sbraille-offline-media-cache';
+const OFFLINE_VIDEO_CACHE = 'sbraille-offline-demo-videos-v2';
+const OFFLINE_MEDIA_CACHE = 'sbraille-offline-media-cache-v2';
 
 const SCENE_CHORDS = [
   [130.81, 196.0, 261.63, 329.63],
@@ -177,10 +177,12 @@ export const SBrailleActionDemoPlayer: React.FC<SBrailleActionDemoPlayerProps> =
         }
       });
 
-    // Check if already cached, and auto-cache quietly in background when online
+    // Purge old cached videos and check/warm v2 offline cache when online
     (async () => {
       if (typeof caches === 'undefined') return;
       try {
+        await caches.delete('sbraille-offline-demo-videos');
+        await caches.delete('sbraille-offline-media-cache');
         const videoCache = await caches.open(OFFLINE_VIDEO_CACHE);
         const hasEn = !!(await videoCache.match(`/demo-video/${DEMO_VIDEO_FILES.en}`));
         const hasUr = !!(await videoCache.match(`/demo-video/${DEMO_VIDEO_FILES.ur}`));

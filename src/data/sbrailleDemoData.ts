@@ -49,8 +49,8 @@ export interface DemoSceneItem {
 }
 
 export const DEMO_VIDEO_FILES = {
-  en: 'SBraille_v1_Action_Demo_English.mp4',
-  ur: 'SBraille_v1_Action_Demo_Urdu.mp4',
+  en: 'SBraille_v1_Complete_Studio_English_v2.mp4',
+  ur: 'SBraille_v1_Complete_Studio_Urdu_v2.mp4',
 } as const;
 
 export const SBRAILLE_DOWNLOAD_SITE = 'sbraille.ai.studio';

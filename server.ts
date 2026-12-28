@@ -3635,16 +3635,16 @@ async function startServer() {
   app.use('/tour-video', express.static(TOUR_VIDEO_DIR, { maxAge: '7d' }));
   app.use('/business-showcase', express.static(BUSINESS_SHOWCASE_DIR, { maxAge: '7d' }));
   app.use('/business-showcase', express.static(DIST_BUSINESS_SHOWCASE_DIR, { maxAge: '7d' }));
-  app.use('/demo-audio', express.static(DEMO_AUDIO_DIR, { maxAge: '7d' }));
-  app.use('/demo-audio', express.static(DIST_DEMO_AUDIO_DIR, { maxAge: '7d' }));
-  app.use('/demo-video', express.static(DEMO_VIDEO_DIR, { maxAge: '7d' }));
-  app.use('/demo-video', express.static(DIST_DEMO_VIDEO_DIR, { maxAge: '7d' }));
+  app.use('/demo-audio', express.static(DEMO_AUDIO_DIR, { maxAge: '1h' }));
+  app.use('/demo-audio', express.static(DIST_DEMO_AUDIO_DIR, { maxAge: '1h' }));
+  app.use('/demo-video', express.static(DEMO_VIDEO_DIR, { maxAge: '1h' }));
+  app.use('/demo-video', express.static(DIST_DEMO_VIDEO_DIR, { maxAge: '1h' }));
 
   const serveFreshDemoVideoDownload = (lang: 'ur' | 'en', res: express.Response) => {
     const fileName =
       lang === 'en'
-        ? 'SBraille_v1_Action_Demo_English.mp4'
-        : 'SBraille_v1_Action_Demo_Urdu.mp4';
+        ? 'SBraille_v1_Complete_Studio_English_v2.mp4'
+        : 'SBraille_v1_Complete_Studio_Urdu_v2.mp4';
     const candidates = [
       path.join(DEMO_VIDEO_DIR, fileName),
       path.join(DIST_DEMO_VIDEO_DIR, fileName),
@@ -3655,6 +3655,7 @@ async function startServer() {
       return;
     }
     res.setHeader('Content-Type', 'video/mp4');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
     res.sendFile(found);
   };
