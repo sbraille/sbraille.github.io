@@ -174,17 +174,31 @@ export function useNativeUpdateCheck(isOnline: boolean): {
 
     if (!remoteIso && remoteBuildNumber === undefined) {
       try {
-        const ghRes = await fetch(GITHUB_LATEST_RELEASE_API, {
-          cache: 'no-store',
-          headers: { Accept: 'application/vnd.github+json' },
-        });
+        const ghRes = await fetch(
+          'https://api.github.com/repos/sbraille/sbraille.github.io/releases?per_page=10',
+          {
+            cache: 'no-store',
+            headers: { Accept: 'application/vnd.github+json' },
+          }
+        );
         if (ghRes.ok) {
-          const rel = (await ghRes.json()) as {
+          const list = (await ghRes.json()) as Array<{
+            draft?: boolean;
+            prerelease?: boolean;
             tag_name?: string;
             name?: string;
             published_at?: string;
             assets?: Array<{ name?: string; size?: number; updated_at?: string; browser_download_url?: string }>;
-          };
+          }>;
+          const rel = Array.isArray(list)
+            ? list.find((r) => {
+                if (r.draft || r.prerelease) return false;
+                if (!platform.assetPattern) return true;
+                return Array.isArray(r.assets) && r.assets.some((a) => a.name && platform.assetPattern!.test(a.name));
+              })
+            : undefined;
+          if (!rel) return;
+
           remoteTag = rel.tag_name || remoteTag;
           remoteIso = rel.published_at || '';
           const tagBuildMatch = remoteTag.match(/^v\d+\.\d+\.(\d+)$/i);

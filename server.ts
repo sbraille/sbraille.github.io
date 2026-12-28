@@ -7,6 +7,7 @@ import fs from 'fs';
 import os from 'os';
 import crypto from 'crypto';
 import dns from 'dns';
+import { Readable } from 'stream';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import nodemailer from 'nodemailer';
@@ -3672,6 +3673,334 @@ async function startServer() {
 
   app.get('/api/download-business-video-en', (_req, res) => {
     serveFreshDemoVideoDownload('en', res);
+  });
+
+  // ============================================================================
+  // Same-Origin Installer Download Proxy (bypasses iframe X-Frame-Options / CORS)
+  // ============================================================================
+
+  const INSTALLER_ROUTE_SPECS = {
+    android: {
+      pattern: /^SBraille-.*-Android\.apk$/i,
+      mime: 'application/vnd.android.package-archive',
+      fallbackFile: 'SBraille-1.0.6-Android.apk',
+    },
+    'windows-setup': {
+      pattern: /^SBraille-nsis-.*-Windows\.exe$/i,
+      mime: 'application/vnd.microsoft.portable-executable',
+      fallbackFile: 'SBraille-nsis-1.0.6-Windows.exe',
+    },
+    'windows-portable': {
+      pattern: /^SBraille-portable-.*-Windows\.exe$/i,
+      mime: 'application/vnd.microsoft.portable-executable',
+      fallbackFile: 'SBraille-portable-1.0.6-Windows.exe',
+    },
+    'linux-deb': {
+      pattern: /^SBraille-.*-Linux\.deb$/i,
+      mime: 'application/vnd.debian.binary-package',
+      fallbackFile: 'SBraille-1.0.6-Linux.deb',
+    },
+    'linux-appimage': {
+      pattern: /^SBraille-.*-Linux\.AppImage$/i,
+      mime: 'application/octet-stream',
+      fallbackFile: 'SBraille-1.0.6-Linux.AppImage',
+    },
+    'macos-dmg': {
+      pattern: /^SBraille-.*-macOS\.dmg$/i,
+      mime: 'application/x-apple-diskimage',
+      fallbackFile: 'SBraille-1.0.6-macOS.dmg',
+    },
+  } as const;
+
+  type InstallerRouteKind = keyof typeof INSTALLER_ROUTE_SPECS;
+
+  interface ManifestInstallerAsset {
+    name: string;
+    tag: string;
+    downloadUrl: string;
+    sizeBytes?: number;
+    updatedAt?: string;
+    releaseUrl?: string;
+  }
+
+  interface CachedInstallerManifest {
+    fetchedAt: number;
+    tag: string;
+    version: string;
+    builtAtIso: string;
+    releaseUrl: string;
+    assets: ManifestInstallerAsset[];
+  }
+
+  let cachedInstallerManifest: CachedInstallerManifest | null = null;
+  const INSTALLER_MANIFEST_TTL_MS = 60 * 1000;
+
+  const isAllowedInstallerUrl = (rawUrl: string): boolean => {
+    try {
+      const u = new URL(rawUrl);
+      if (u.protocol !== 'https:') return false;
+      if (
+        u.hostname === 'github.com' &&
+        u.pathname.startsWith('/sbraille/sbraille.github.io/releases/download/')
+      ) {
+        return true;
+      }
+      if (u.hostname === 'release-assets.githubusercontent.com') {
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  };
+
+  const getLatestInstallerManifest = async (): Promise<CachedInstallerManifest> => {
+    if (
+      cachedInstallerManifest &&
+      Date.now() - cachedInstallerManifest.fetchedAt < INSTALLER_MANIFEST_TTL_MS &&
+      cachedInstallerManifest.assets.length > 0
+    ) {
+      return cachedInstallerManifest;
+    }
+
+    const byKind = new Map<InstallerRouteKind, ManifestInstallerAsset>();
+    let latestTag = 'v1.0.6';
+    const version = '1.0';
+    let builtAtIso = '';
+    let releaseUrl = 'https://github.com/sbraille/sbraille.github.io/releases/latest';
+
+    const matchKind = (fileName: string): InstallerRouteKind | null => {
+      for (const [k, spec] of Object.entries(INSTALLER_ROUTE_SPECS) as Array<
+        [InstallerRouteKind, (typeof INSTALLER_ROUTE_SPECS)[InstallerRouteKind]]
+      >) {
+        if (spec.pattern.test(fileName)) return k;
+      }
+      return null;
+    };
+
+    // 1. Live GitHub Releases list (newest non-draft release that actually contains EACH platform asset)
+    try {
+      const ghRes = await fetch(
+        'https://api.github.com/repos/sbraille/sbraille.github.io/releases?per_page=10',
+        {
+          headers: {
+            Accept: 'application/vnd.github+json',
+            'User-Agent': 'SBraille-App-Server',
+          },
+          signal: AbortSignal.timeout(8000),
+        }
+      );
+      if (ghRes.ok) {
+        const list = (await ghRes.json()) as Array<{
+          draft?: boolean;
+          prerelease?: boolean;
+          tag_name?: string;
+          html_url?: string;
+          published_at?: string;
+          assets?: Array<{
+            name?: string;
+            browser_download_url?: string;
+            size?: number;
+            updated_at?: string;
+          }>;
+        }>;
+        if (Array.isArray(list)) {
+          const validReleases = list.filter((r) => !r.draft && !r.prerelease);
+          for (const rel of validReleases) {
+            if (!builtAtIso && rel.tag_name) {
+              latestTag = rel.tag_name;
+              builtAtIso = rel.published_at || '';
+              if (rel.html_url) releaseUrl = rel.html_url;
+            }
+            if (!Array.isArray(rel.assets)) continue;
+            for (const a of rel.assets) {
+              if (!a.name || !a.browser_download_url) continue;
+              if (!isAllowedInstallerUrl(a.browser_download_url)) continue;
+              const k = matchKind(a.name);
+              if (!k || byKind.has(k)) continue;
+              byKind.set(k, {
+                name: a.name,
+                tag: rel.tag_name || latestTag,
+                downloadUrl: a.browser_download_url,
+                sizeBytes: typeof a.size === 'number' ? a.size : undefined,
+                updatedAt: a.updated_at || rel.published_at || '',
+                releaseUrl: rel.html_url || releaseUrl,
+              });
+            }
+          }
+        }
+      }
+    } catch {
+      // Fall through to build-info.json
+    }
+
+    // 2. Fill any missing platform slot from live sbraille.github.io/build-info.json
+    const fillFromBuildInfoJson = (json: {
+      tag?: string;
+      builtAtIso?: string;
+      releaseUrl?: string;
+      assets?: Record<string, { downloadUrl?: string; sizeBytes?: number; updatedAt?: string }>;
+    }) => {
+      const infoTag = json.tag || latestTag;
+      if (!builtAtIso) {
+        latestTag = infoTag;
+        builtAtIso = json.builtAtIso || '';
+        if (json.releaseUrl) releaseUrl = json.releaseUrl;
+      }
+      if (json.assets && typeof json.assets === 'object') {
+        for (const [name, meta] of Object.entries(json.assets)) {
+          const k = matchKind(name);
+          if (!k || byKind.has(k)) continue;
+          const url =
+            meta?.downloadUrl ||
+            `https://github.com/sbraille/sbraille.github.io/releases/download/${encodeURIComponent(infoTag)}/${encodeURIComponent(name)}`;
+          if (!isAllowedInstallerUrl(url)) continue;
+          byKind.set(k, {
+            name,
+            tag: infoTag,
+            downloadUrl: url,
+            sizeBytes: meta?.sizeBytes,
+            updatedAt: meta?.updatedAt || json.builtAtIso || '',
+            releaseUrl: json.releaseUrl || releaseUrl,
+          });
+        }
+      }
+    };
+
+    try {
+      const res = await fetch(`https://sbraille.github.io/build-info.json?t=${Date.now()}`, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          tag?: string;
+          builtAtIso?: string;
+          releaseUrl?: string;
+          assets?: Record<string, { downloadUrl?: string; sizeBytes?: number; updatedAt?: string }>;
+        };
+        fillFromBuildInfoJson(json);
+      }
+    } catch {
+      // Fall through to local docs/build-info.json
+    }
+
+    // 3. Fill any remaining missing slot from bundled docs/build-info.json
+    try {
+      const localInfoPath = path.resolve(__dirname, 'docs', 'build-info.json');
+      if (fs.existsSync(localInfoPath)) {
+        const json = JSON.parse(fs.readFileSync(localInfoPath, 'utf-8')) as {
+          tag?: string;
+          builtAtIso?: string;
+          releaseUrl?: string;
+          assets?: Record<string, { downloadUrl?: string; sizeBytes?: number; updatedAt?: string }>;
+        };
+        fillFromBuildInfoJson(json);
+      }
+    } catch {
+      // Ignore local read error
+    }
+
+    const parsedAssets = Array.from(byKind.values());
+    const result: CachedInstallerManifest = {
+      fetchedAt: Date.now(),
+      tag: latestTag,
+      version,
+      builtAtIso: builtAtIso || '2026-12-28T04:27:43.010Z',
+      releaseUrl,
+      assets: parsedAssets,
+    };
+    if (parsedAssets.length > 0) {
+      cachedInstallerManifest = result;
+    }
+    return result;
+  };
+
+  app.get('/api/latest-release', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    try {
+      const manifest = await getLatestInstallerManifest();
+      res.json(manifest);
+    } catch {
+      res.status(502).json({ error: 'Unable to fetch latest release info right now.' });
+    }
+  });
+
+  app.all('/api/download-installer/:kind', async (req, res) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.status(405).json({ error: 'Method not allowed.' });
+      return;
+    }
+
+    const kind = String(req.params.kind || '').toLowerCase() as InstallerRouteKind;
+    const spec = INSTALLER_ROUTE_SPECS[kind];
+    if (!spec) {
+      res.status(404).json({ error: 'Unknown installer type.' });
+      return;
+    }
+
+    try {
+      const manifest = await getLatestInstallerManifest();
+      const matched = manifest.assets.find((a) => spec.pattern.test(a.name));
+      const fileName = (matched?.name || spec.fallbackFile).replace(/[^A-Za-z0-9._-]/g, '_');
+      const targetUrl =
+        matched?.downloadUrl ||
+        `https://github.com/sbraille/sbraille.github.io/releases/download/${encodeURIComponent(manifest.tag || 'v1.0.6')}/${encodeURIComponent(fileName)}`;
+
+      if (!isAllowedInstallerUrl(targetUrl)) {
+        res.status(400).json({ error: 'Invalid installer download URL.' });
+        return;
+      }
+
+      const upstream = await fetch(targetUrl, {
+        method: req.method,
+        redirect: 'follow',
+        headers: { 'User-Agent': 'SBraille-App-Server' },
+      });
+
+      if (!upstream.ok || (req.method === 'GET' && !upstream.body)) {
+        if (upstream.status === 404) {
+          res.status(404).json({ error: `Installer ${fileName} is not available for ${manifest.tag}.` });
+          return;
+        }
+        res.redirect(302, targetUrl);
+        return;
+      }
+
+      res.setHeader('Content-Type', spec.mime);
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+      const len = upstream.headers.get('content-length');
+      if (len && /^\d+$/.test(len)) {
+        res.setHeader('Content-Length', len);
+      } else if (matched?.sizeBytes && matched.sizeBytes > 0) {
+        res.setHeader('Content-Length', String(matched.sizeBytes));
+      }
+
+      if (req.method === 'HEAD') {
+        res.status(200).end();
+        return;
+      }
+
+      const nodeStream = Readable.fromWeb(upstream.body as unknown as import('stream/web').ReadableStream);
+      const cleanup = () => {
+        if (!nodeStream.destroyed) nodeStream.destroy();
+      };
+      req.on('close', cleanup);
+      nodeStream.on('error', () => {
+        cleanup();
+        if (!res.headersSent) {
+          res.status(502).json({ error: 'Stream error while downloading installer.' });
+        } else {
+          res.end();
+        }
+      });
+      res.status(200);
+      nodeStream.pipe(res);
+    } catch {
+      res.status(502).json({ error: 'Could not reach installer download server right now.' });
+    }
   });
 
   // ============================================================================

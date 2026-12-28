@@ -60,6 +60,8 @@ export function buildReleaseAssetUrl(tag: string, fileName: string): string {
 
 export interface ReleaseAssetInfo {
   name: string;
+  tag?: string;
+  releaseUrl?: string;
   sizeLabel: string;
   sizeBytes?: number;
   updatedAtIso: string;
@@ -75,7 +77,7 @@ export interface LatestReleaseInfo {
   builtAtDisplayUtc: string;
   releaseUrl: string;
   assets: Record<string, ReleaseAssetInfo>;
-  source: 'build-info' | 'github-api' | 'fallback';
+  source: 'server-api' | 'build-info' | 'github-api' | 'fallback';
 }
 
 export function findReleaseAsset(
@@ -90,19 +92,23 @@ export function findReleaseAsset(
 export function resolveInstallerDownload(
   releaseInfo: LatestReleaseInfo,
   kind: InstallerAssetKey
-): { fileName: string; downloadUrl: string; asset?: ReleaseAssetInfo } {
+): { fileName: string; tag: string; downloadUrl: string; asset?: ReleaseAssetInfo } {
   const asset = findReleaseAsset(releaseInfo.assets, kind);
   if (asset) {
+    const assetTag = asset.tag || releaseInfo.tag;
     return {
       fileName: asset.name,
-      downloadUrl: asset.downloadUrl || buildReleaseAssetUrl(releaseInfo.tag, asset.name),
+      tag: assetTag,
+      downloadUrl: asset.downloadUrl || buildReleaseAssetUrl(assetTag, asset.name),
       asset,
     };
   }
-  const fileName = buildInstallerFileName(kind, releaseInfo.tag);
+  const fallbackTag = DEFAULT_FALLBACK_TAG;
+  const fileName = buildInstallerFileName(kind, fallbackTag);
   return {
     fileName,
-    downloadUrl: buildReleaseAssetUrl(releaseInfo.tag, fileName),
+    tag: fallbackTag,
+    downloadUrl: buildReleaseAssetUrl(fallbackTag, fileName),
   };
 }
 
@@ -238,151 +244,204 @@ export function useLatestReleaseInfo(isOnline: boolean): {
     let mergedReleaseUrl = SBRAILLE_RELEASES_LATEST_URL;
     let source: LatestReleaseInfo['source'] = 'fallback';
     const assets: Record<string, ReleaseAssetInfo> = {};
+    const filledKinds = new Set<InstallerAssetKey>();
 
-    // 1. Live build-info.json written automatically on every GitHub Actions installer release
+    const detectKind = (fileName: string): InstallerAssetKey | null => {
+      for (const [k, pattern] of Object.entries(INSTALLER_ASSET_PATTERNS) as Array<
+        [InstallerAssetKey, RegExp]
+      >) {
+        if (pattern.test(fileName)) return k;
+      }
+      return null;
+    };
+
+    const setAssetIfMissing = (asset: ReleaseAssetInfo) => {
+      const k = detectKind(asset.name);
+      if (k && filledKinds.has(k)) return;
+      if (k) filledKinds.add(k);
+      assets[asset.name] = asset;
+    };
+
+    // 1. Same-origin server API (single source of truth matching /api/download-installer/*)
     try {
-      const res = await fetch(`${SBRAILLE_BUILD_INFO_URL}?t=${Date.now()}`, {
+      const srvRes = await fetch(`/api/latest-release?t=${Date.now()}`, {
         cache: 'no-store',
+        headers: { Accept: 'application/json' },
       });
-      if (res.ok) {
-        const json = (await res.json()) as {
-          version?: string;
-          tag?: string;
-          builtAtIso?: string;
-          builtAtDisplayPkt?: string;
-          builtAtDisplayUtc?: string;
-          releaseUrl?: string;
-          assets?: Record<
-            string,
-            { size?: string; sizeBytes?: number; updatedAt?: string; downloadUrl?: string }
-          >;
-        };
-        if (json.tag) mergedTag = json.tag;
-        if (json.version) mergedVersion = json.version;
-        if (json.builtAtIso) {
-          mergedBuiltIso = json.builtAtIso;
-          mergedPkt = json.builtAtDisplayPkt || formatReleaseDatePkt(json.builtAtIso);
-          mergedUtc = json.builtAtDisplayUtc || formatReleaseDateUtc(json.builtAtIso);
-          source = 'build-info';
-        }
-        if (json.releaseUrl) mergedReleaseUrl = json.releaseUrl;
-        if (json.assets && typeof json.assets === 'object') {
-          for (const [name, meta] of Object.entries(json.assets)) {
-            if (!meta || typeof meta !== 'object') continue;
-            const updatedIso = meta.updatedAt || mergedBuiltIso || '';
-            assets[name] = {
-              name,
-              sizeLabel: meta.size || formatBytesMb(meta.sizeBytes),
-              sizeBytes: meta.sizeBytes,
-              updatedAtIso: updatedIso,
-              updatedAtPkt: updatedIso ? formatReleaseDatePkt(updatedIso) : '',
-              downloadUrl: meta.downloadUrl || buildReleaseAssetUrl(mergedTag, name),
-            };
+      if (srvRes.ok) {
+        const contentType = srvRes.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const data = (await srvRes.json()) as {
+            tag?: string;
+            version?: string;
+            builtAtIso?: string;
+            releaseUrl?: string;
+            assets?: Array<{
+              name?: string;
+              tag?: string;
+              downloadUrl?: string;
+              sizeBytes?: number;
+              updatedAt?: string;
+              releaseUrl?: string;
+            }>;
+          };
+          if (Array.isArray(data.assets) && data.assets.length > 0) {
+            if (data.tag) mergedTag = data.tag;
+            if (data.version) mergedVersion = data.version;
+            if (data.releaseUrl) mergedReleaseUrl = data.releaseUrl;
+            if (data.builtAtIso) mergedBuiltIso = data.builtAtIso;
+            for (const a of data.assets) {
+              if (!a.name || !a.downloadUrl) continue;
+              const updatedIso = a.updatedAt || mergedBuiltIso || DEFAULT_BUILT_ISO;
+              setAssetIfMissing({
+                name: a.name,
+                tag: a.tag || mergedTag,
+                releaseUrl: a.releaseUrl || mergedReleaseUrl,
+                sizeLabel: formatBytesMb(a.sizeBytes),
+                sizeBytes: a.sizeBytes,
+                updatedAtIso: updatedIso,
+                updatedAtPkt: updatedIso ? formatReleaseDatePkt(updatedIso) : '',
+                downloadUrl: a.downloadUrl,
+              });
+            }
+            if (mergedBuiltIso) {
+              mergedPkt = formatReleaseDatePkt(mergedBuiltIso);
+              mergedUtc = formatReleaseDateUtc(mergedBuiltIso);
+            }
+            source = 'server-api';
           }
         }
       }
     } catch {
-      // Fall through to GitHub Releases API
+      // Static hosting or offline — fall through to GitHub API & build-info.json
     }
 
-    // 2. Also query GitHub Releases latest API for exact live asset timestamps & byte sizes
-    try {
-      const ghRes = await fetch(SBRAILLE_GITHUB_RELEASE_API, {
-        cache: 'no-store',
-        headers: { Accept: 'application/vnd.github+json' },
-      });
-      if (ghRes.ok) {
-        const rel = (await ghRes.json()) as {
-          tag_name?: string;
-          html_url?: string;
-          published_at?: string;
-          assets?: Array<{
-            name?: string;
-            size?: number;
-            updated_at?: string;
-            browser_download_url?: string;
+    // 2. Direct GitHub Releases list (picks newest non-draft release containing EACH platform asset)
+    if (filledKinds.size < 4) {
+      try {
+        const ghRes = await fetch(
+          'https://api.github.com/repos/sbraille/sbraille.github.io/releases?per_page=10',
+          {
+            cache: 'no-store',
+            headers: { Accept: 'application/vnd.github+json' },
+          }
+        );
+        if (ghRes.ok) {
+          const list = (await ghRes.json()) as Array<{
+            draft?: boolean;
+            prerelease?: boolean;
+            tag_name?: string;
+            html_url?: string;
+            published_at?: string;
+            assets?: Array<{
+              name?: string;
+              size?: number;
+              updated_at?: string;
+              browser_download_url?: string;
+            }>;
           }>;
-        };
-        const buildInfoMs = mergedBuiltIso ? new Date(mergedBuiltIso).getTime() : 0;
-        const ghPubMs = rel.published_at ? new Date(rel.published_at).getTime() : 0;
-        const ghTagMatches = !rel.tag_name || rel.tag_name === mergedTag;
-        const ghIsNewerTag =
-          Boolean(rel.tag_name) &&
-          rel.tag_name !== mergedTag &&
-          Array.isArray(rel.assets) &&
-          rel.assets.length > 0 &&
-          (!buildInfoMs || (Number.isFinite(ghPubMs) && ghPubMs >= buildInfoMs));
-
-        if (!ghTagMatches && !ghIsNewerTag && Object.keys(assets).length > 0) {
-          // build-info.json is newer than GitHub's cached latest response; keep build-info.json assets
-        } else {
-          if (ghIsNewerTag) {
-            for (const key of Object.keys(assets)) {
-              delete assets[key];
-            }
-            mergedBuiltIso = '';
-          }
-          if (rel.tag_name) mergedTag = rel.tag_name;
-          if (rel.html_url) mergedReleaseUrl = rel.html_url;
-          let newestAssetMs = mergedBuiltIso ? new Date(mergedBuiltIso).getTime() : 0;
-
-          if (rel.published_at) {
-            const pubMs = new Date(rel.published_at).getTime();
-            if (Number.isFinite(pubMs) && pubMs > newestAssetMs) {
-              newestAssetMs = pubMs;
-              mergedBuiltIso = rel.published_at;
-            }
-          }
-
-          if (Array.isArray(rel.assets)) {
-            for (const asset of rel.assets) {
-              if (!asset.name) continue;
-              const updatedIso = asset.updated_at || rel.published_at || mergedBuiltIso || '';
-              const assetMs = updatedIso ? new Date(updatedIso).getTime() : 0;
-              if (Number.isFinite(assetMs) && assetMs > newestAssetMs) {
-                newestAssetMs = assetMs;
-                mergedBuiltIso = updatedIso;
+          if (Array.isArray(list)) {
+            for (const rel of list) {
+              if (rel.draft || rel.prerelease) continue;
+              if (!mergedBuiltIso && rel.tag_name) {
+                mergedTag = rel.tag_name;
+                mergedBuiltIso = rel.published_at || '';
+                if (rel.html_url) mergedReleaseUrl = rel.html_url;
               }
-              const existing = assets[asset.name];
-              assets[asset.name] = {
-                name: asset.name,
-                sizeLabel: formatBytesMb(asset.size) || existing?.sizeLabel || '',
-                sizeBytes: asset.size ?? existing?.sizeBytes,
-                updatedAtIso: updatedIso || existing?.updatedAtIso || '',
-                updatedAtPkt: updatedIso
-                  ? formatReleaseDatePkt(updatedIso)
-                  : existing?.updatedAtPkt || '',
-                downloadUrl:
-                  asset.browser_download_url ||
-                  existing?.downloadUrl ||
-                  buildReleaseAssetUrl(mergedTag, asset.name),
-              };
+              if (!Array.isArray(rel.assets)) continue;
+              for (const asset of rel.assets) {
+                if (!asset.name || !asset.browser_download_url) continue;
+                const updatedIso = asset.updated_at || rel.published_at || mergedBuiltIso || '';
+                setAssetIfMissing({
+                  name: asset.name,
+                  tag: rel.tag_name || mergedTag,
+                  releaseUrl: rel.html_url || mergedReleaseUrl,
+                  sizeLabel: formatBytesMb(asset.size),
+                  sizeBytes: asset.size,
+                  updatedAtIso: updatedIso,
+                  updatedAtPkt: updatedIso ? formatReleaseDatePkt(updatedIso) : '',
+                  downloadUrl: asset.browser_download_url,
+                });
+              }
             }
-          }
-
-          if (mergedBuiltIso) {
-            mergedPkt = formatReleaseDatePkt(mergedBuiltIso);
-            mergedUtc = formatReleaseDateUtc(mergedBuiltIso);
-            source = source === 'build-info' ? 'build-info' : 'github-api';
+            if (mergedBuiltIso && source === 'fallback') {
+              mergedPkt = formatReleaseDatePkt(mergedBuiltIso);
+              mergedUtc = formatReleaseDateUtc(mergedBuiltIso);
+              source = 'github-api';
+            }
           }
         }
+      } catch {
+        // Fall through to build-info.json
       }
-    } catch {
-      // Keep build-info.json or fallback
     }
 
-    const next: LatestReleaseInfo = mergedBuiltIso
-      ? {
-          version: mergedVersion,
-          tag: mergedTag,
-          builtAtIso: mergedBuiltIso,
-          builtAtDisplayPkt: mergedPkt || formatReleaseDatePkt(mergedBuiltIso),
-          builtAtDisplayUtc: mergedUtc || formatReleaseDateUtc(mergedBuiltIso),
-          releaseUrl: mergedReleaseUrl,
-          assets,
-          source,
+    // 3. Fill any remaining missing platform slot from live build-info.json
+    if (filledKinds.size < 5) {
+      try {
+        const res = await fetch(`${SBRAILLE_BUILD_INFO_URL}?t=${Date.now()}`, {
+          cache: 'no-store',
+        });
+        if (res.ok) {
+          const json = (await res.json()) as {
+            version?: string;
+            tag?: string;
+            builtAtIso?: string;
+            builtAtDisplayPkt?: string;
+            builtAtDisplayUtc?: string;
+            releaseUrl?: string;
+            assets?: Record<
+              string,
+              { size?: string; sizeBytes?: number; updatedAt?: string; downloadUrl?: string }
+            >;
+          };
+          const infoTag = json.tag || DEFAULT_FALLBACK_TAG;
+          if (!mergedBuiltIso) {
+            mergedTag = infoTag;
+            if (json.version) mergedVersion = json.version;
+            if (json.builtAtIso) {
+              mergedBuiltIso = json.builtAtIso;
+              mergedPkt = json.builtAtDisplayPkt || formatReleaseDatePkt(json.builtAtIso);
+              mergedUtc = json.builtAtDisplayUtc || formatReleaseDateUtc(json.builtAtIso);
+            }
+            if (json.releaseUrl) mergedReleaseUrl = json.releaseUrl;
+            if (source === 'fallback' && mergedBuiltIso) source = 'build-info';
+          }
+          if (json.assets && typeof json.assets === 'object') {
+            for (const [name, meta] of Object.entries(json.assets)) {
+              if (!meta || typeof meta !== 'object') continue;
+              const updatedIso = meta.updatedAt || json.builtAtIso || '';
+              setAssetIfMissing({
+                name,
+                tag: infoTag,
+                releaseUrl: json.releaseUrl || mergedReleaseUrl,
+                sizeLabel: meta.size || formatBytesMb(meta.sizeBytes),
+                sizeBytes: meta.sizeBytes,
+                updatedAtIso: updatedIso,
+                updatedAtPkt: updatedIso ? formatReleaseDatePkt(updatedIso) : '',
+                downloadUrl: meta.downloadUrl || buildReleaseAssetUrl(infoTag, name),
+              });
+            }
+          }
         }
-      : cachedReleaseInfo || FALLBACK_RELEASE_INFO;
+      } catch {
+        // Keep previously gathered assets or fallback
+      }
+    }
+
+    const next: LatestReleaseInfo =
+      mergedBuiltIso && Object.keys(assets).length > 0
+        ? {
+            version: mergedVersion,
+            tag: mergedTag,
+            builtAtIso: mergedBuiltIso,
+            builtAtDisplayPkt: mergedPkt || formatReleaseDatePkt(mergedBuiltIso),
+            builtAtDisplayUtc: mergedUtc || formatReleaseDateUtc(mergedBuiltIso),
+            releaseUrl: mergedReleaseUrl,
+            assets,
+            source,
+          }
+        : cachedReleaseInfo || FALLBACK_RELEASE_INFO;
 
     if (next.source === 'fallback') {
       setError('Could not reach the release server right now. Showing last recorded build info.');

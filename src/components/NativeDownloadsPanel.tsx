@@ -57,6 +57,7 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
 }) => {
   const { releaseInfo, loading, error, lastCheckedLabel, refresh } = useLatestReleaseInfo(isOnline);
   const [refreshAnnouncement, setRefreshAnnouncement] = useState<string>('');
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showSetupGuides, setShowSetupGuides] = useState<boolean>(!compact);
   const detectedLine = useMemo(() => detectUserOsLabel(), []);
 
@@ -78,6 +79,33 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
     screenReader.announce(`Downloading ${platformName}: ${fileName}.`, 'polite');
   };
 
+  const handleCopyDownloadLink = async (key: string, url: string, label: string) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedKey(key);
+      const msg = `${label} direct download link copied.`;
+      setRefreshAnnouncement(msg);
+      screenReader.announce(msg, 'polite');
+      window.setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2500);
+    } catch {
+      const msg = `Direct download link: ${url}`;
+      setRefreshAnnouncement(msg);
+      screenReader.announce(msg, 'polite');
+    }
+  };
+
   const handleRefreshBuildInfo = async () => {
     setRefreshAnnouncement('Checking latest installer build info…');
     screenReader.announce('Checking latest SBraille installer build info.', 'polite');
@@ -91,12 +119,17 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
   };
 
   const formatMetaRow = (
-    primary?: { sizeLabel?: string; updatedAtPkt?: string },
-    secondary?: { label: string; sizeLabel?: string; updatedAtPkt?: string }
+    primary?: { tag?: string; sizeLabel?: string; updatedAtPkt?: string },
+    secondary?: { label: string; tag?: string; sizeLabel?: string; updatedAtPkt?: string }
   ): string => {
     const parts: string[] = [];
+    const primaryTag = primary?.tag;
+    if (primaryTag && primaryTag !== releaseInfo.tag) parts.push(primaryTag);
     if (primary?.sizeLabel) parts.push(primary.sizeLabel);
-    if (secondary?.sizeLabel) parts.push(`${secondary.label}: ${secondary.sizeLabel}`);
+    if (secondary?.sizeLabel) {
+      const secTag = secondary.tag && secondary.tag !== primaryTag && secondary.tag !== releaseInfo.tag ? ` (${secondary.tag})` : '';
+      parts.push(`${secondary.label}${secTag}: ${secondary.sizeLabel}`);
+    }
     const latestPkt = primary?.updatedAtPkt || secondary?.updatedAtPkt || releaseInfo.builtAtDisplayPkt;
     if (latestPkt) parts.push(`Updated ${latestPkt}`);
     return parts.join(' · ');
@@ -237,36 +270,58 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
             </p>
             <p className="text-xs text-slate-400 font-mono tabular-nums">
               {formatMetaRow(
-                winSetup ? { sizeLabel: `Setup ${winSetup.sizeLabel}`, updatedAtPkt: winSetup.updatedAtPkt } : undefined,
+                winSetup
+                  ? { tag: winSetup.tag, sizeLabel: `Setup ${winSetup.sizeLabel}`, updatedAtPkt: winSetup.updatedAtPkt }
+                  : undefined,
                 winPortable
-                  ? { label: 'Portable', sizeLabel: winPortable.sizeLabel, updatedAtPkt: winPortable.updatedAtPkt }
+                  ? { label: 'Portable', tag: winPortable.tag, sizeLabel: winPortable.sizeLabel, updatedAtPkt: winPortable.updatedAtPkt }
                   : undefined
               )}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2.5">
-            <a
-              href={winSetupDl.downloadUrl}
-              download={winSetupDl.fileName}
-              rel="noopener noreferrer"
-              onClick={() => announceDownloadStart('Windows Setup', winSetupDl.fileName)}
-              aria-label={`Download Windows Setup (${winSetupDl.fileName}${winSetup?.sizeLabel ? `, ${winSetup.sizeLabel}` : ''})`}
-              className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
-            >
-              <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Download Setup (.exe)</span>
-            </a>
-            <a
-              href={winPortableDl.downloadUrl}
-              download={winPortableDl.fileName}
-              rel="noopener noreferrer"
-              onClick={() => announceDownloadStart('Windows Portable', winPortableDl.fileName)}
-              aria-label={`Download Windows Portable (${winPortableDl.fileName}${winPortable?.sizeLabel ? `, ${winPortable.sizeLabel}` : ''})`}
-              className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 font-bold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
-            >
-              <Download className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
-              <span>Portable (.exe)</span>
-            </a>
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-2.5">
+              <a
+                href="/api/download-installer/windows-setup"
+                download={winSetupDl.fileName}
+                onClick={() => announceDownloadStart('Windows Setup', winSetupDl.fileName)}
+                aria-label={`Download Windows Setup (${winSetupDl.fileName}${winSetup?.sizeLabel ? `, ${winSetup.sizeLabel}` : ''})`}
+                className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
+              >
+                <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Download Setup (.exe)</span>
+              </a>
+              <a
+                href="/api/download-installer/windows-portable"
+                download={winPortableDl.fileName}
+                onClick={() => announceDownloadStart('Windows Portable', winPortableDl.fileName)}
+                aria-label={`Download Windows Portable (${winPortableDl.fileName}${winPortable?.sizeLabel ? `, ${winPortable.sizeLabel}` : ''})`}
+                className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 font-bold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
+              >
+                <Download className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+                <span>Portable (.exe)</span>
+              </a>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+              <a
+                href={winSetupDl.downloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sky-300 hover:text-sky-200 underline inline-flex items-center gap-1"
+              >
+                <span>GitHub Mirror (Setup)</span>
+                <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+              </a>
+              <a
+                href={winPortableDl.downloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sky-300 hover:text-sky-200 underline inline-flex items-center gap-1"
+              >
+                <span>GitHub Mirror (Portable)</span>
+                <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </article>
 
@@ -288,32 +343,51 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
             <p className="text-xs text-slate-400 font-mono tabular-nums">
               {formatMetaRow(
                 androidApk
-                  ? { sizeLabel: androidApk.sizeLabel, updatedAtPkt: androidApk.updatedAtPkt }
+                  ? { tag: androidApk.tag, sizeLabel: androidApk.sizeLabel, updatedAtPkt: androidApk.updatedAtPkt }
                   : undefined
               )}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2.5">
-            <a
-              href={androidApkDl.downloadUrl}
-              download={androidApkDl.fileName}
-              rel="noopener noreferrer"
-              onClick={() => announceDownloadStart('Android APK', androidApkDl.fileName)}
-              aria-label={`Download Android APK (${androidApkDl.fileName}${androidApk?.sizeLabel ? `, ${androidApk.sizeLabel}` : ''})`}
-              className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
-            >
-              <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Download Android (.apk)</span>
-            </a>
-            {onOpenUserGuide && (
-              <button
-                type="button"
-                onClick={() => onOpenUserGuide('talkback-android')}
-                className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 font-bold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition cursor-pointer"
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-2.5">
+              <a
+                href="/api/download-installer/android"
+                download={androidApkDl.fileName}
+                onClick={() => announceDownloadStart('Android APK', androidApkDl.fileName)}
+                aria-label={`Download Android APK (${androidApkDl.fileName}${androidApk?.sizeLabel ? `, ${androidApk.sizeLabel}` : ''})`}
+                className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
               >
-                <span>TalkBack Setup Guide</span>
-              </button>
-            )}
+                <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Download Android (.apk)</span>
+              </a>
+              <a
+                href={androidApkDl.downloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 text-emerald-200 font-bold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
+              >
+                <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>GitHub Mirror (.apk)</span>
+              </a>
+              {onOpenUserGuide && (
+                <button
+                  type="button"
+                  onClick={() => onOpenUserGuide('talkback-android')}
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 font-bold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition cursor-pointer"
+                >
+                  <span>TalkBack Setup Guide</span>
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleCopyDownloadLink('android', androidApkDl.downloadUrl, 'Android APK')}
+              className="text-xs text-sky-300 hover:text-sky-200 underline cursor-pointer font-semibold"
+            >
+              {copiedKey === 'android'
+                ? 'Copied! Paste into Chrome if your browser blocked the download.'
+                : 'Copy direct APK link for Chrome'}
+            </button>
           </div>
         </article>
 
@@ -334,36 +408,58 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
             </p>
             <p className="text-xs text-slate-400 font-mono tabular-nums">
               {formatMetaRow(
-                linuxDeb ? { sizeLabel: `.deb ${linuxDeb.sizeLabel}`, updatedAtPkt: linuxDeb.updatedAtPkt } : undefined,
+                linuxDeb
+                  ? { tag: linuxDeb.tag, sizeLabel: `.deb ${linuxDeb.sizeLabel}`, updatedAtPkt: linuxDeb.updatedAtPkt }
+                  : undefined,
                 linuxAppImage
-                  ? { label: 'AppImage', sizeLabel: linuxAppImage.sizeLabel, updatedAtPkt: linuxAppImage.updatedAtPkt }
+                  ? { label: 'AppImage', tag: linuxAppImage.tag, sizeLabel: linuxAppImage.sizeLabel, updatedAtPkt: linuxAppImage.updatedAtPkt }
                   : undefined
               )}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2.5">
-            <a
-              href={linuxDebDl.downloadUrl}
-              download={linuxDebDl.fileName}
-              rel="noopener noreferrer"
-              onClick={() => announceDownloadStart('Linux deb package', linuxDebDl.fileName)}
-              aria-label={`Download Linux .deb (${linuxDebDl.fileName}${linuxDeb?.sizeLabel ? `, ${linuxDeb.sizeLabel}` : ''})`}
-              className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 font-bold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
-            >
-              <Download className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
-              <span>Download .deb</span>
-            </a>
-            <a
-              href={linuxAppImageDl.downloadUrl}
-              download={linuxAppImageDl.fileName}
-              rel="noopener noreferrer"
-              onClick={() => announceDownloadStart('Linux AppImage', linuxAppImageDl.fileName)}
-              aria-label={`Download Linux AppImage (${linuxAppImageDl.fileName}${linuxAppImage?.sizeLabel ? `, ${linuxAppImage.sizeLabel}` : ''})`}
-              className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 font-bold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
-            >
-              <Download className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
-              <span>Download .AppImage</span>
-            </a>
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-2.5">
+              <a
+                href="/api/download-installer/linux-deb"
+                download={linuxDebDl.fileName}
+                onClick={() => announceDownloadStart('Linux deb package', linuxDebDl.fileName)}
+                aria-label={`Download Linux .deb (${linuxDebDl.fileName}${linuxDeb?.sizeLabel ? `, ${linuxDeb.sizeLabel}` : ''})`}
+                className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 font-bold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
+              >
+                <Download className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
+                <span>Download .deb</span>
+              </a>
+              <a
+                href="/api/download-installer/linux-appimage"
+                download={linuxAppImageDl.fileName}
+                onClick={() => announceDownloadStart('Linux AppImage', linuxAppImageDl.fileName)}
+                aria-label={`Download Linux AppImage (${linuxAppImageDl.fileName}${linuxAppImage?.sizeLabel ? `, ${linuxAppImage.sizeLabel}` : ''})`}
+                className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 font-bold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
+              >
+                <Download className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
+                <span>Download .AppImage</span>
+              </a>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+              <a
+                href={linuxDebDl.downloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sky-300 hover:text-sky-200 underline inline-flex items-center gap-1"
+              >
+                <span>GitHub Mirror (.deb)</span>
+                <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+              </a>
+              <a
+                href={linuxAppImageDl.downloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sky-300 hover:text-sky-200 underline inline-flex items-center gap-1"
+              >
+                <span>GitHub Mirror (.AppImage)</span>
+                <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </article>
 
@@ -390,17 +486,27 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
           </div>
           <div className="flex flex-wrap gap-2.5">
             {macDmg ? (
-              <a
-                href={macDmgDl.downloadUrl}
-                download={macDmgDl.fileName}
-                rel="noopener noreferrer"
-                onClick={() => announceDownloadStart('macOS dmg installer', macDmgDl.fileName)}
-                aria-label={`Download macOS installer (${macDmgDl.fileName}${macDmg.sizeLabel ? `, ${macDmg.sizeLabel}` : ''})`}
-                className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
-              >
-                <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Download macOS (.dmg)</span>
-              </a>
+              <>
+                <a
+                  href="/api/download-installer/macos-dmg"
+                  download={macDmgDl.fileName}
+                  onClick={() => announceDownloadStart('macOS dmg installer', macDmgDl.fileName)}
+                  aria-label={`Download macOS installer (${macDmgDl.fileName}${macDmg.sizeLabel ? `, ${macDmg.sizeLabel}` : ''})`}
+                  className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
+                >
+                  <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Download macOS (.dmg)</span>
+                </a>
+                <a
+                  href={macDmgDl.downloadUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 font-bold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
+                >
+                  <ExternalLink className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
+                  <span>GitHub Mirror</span>
+                </a>
+              </>
             ) : (
               <a
                 href={releaseInfo.releaseUrl || SBRAILLE_RELEASES_LATEST_URL}
