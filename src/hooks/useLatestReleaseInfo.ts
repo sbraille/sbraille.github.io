@@ -9,17 +9,53 @@ export const SBRAILLE_GITHUB_RELEASE_API =
   'https://api.github.com/repos/sbraille/sbraille.github.io/releases/latest';
 export const SBRAILLE_GITHUB_REPO_URL = 'https://github.com/sbraille/sbraille.github.io';
 
+export const INSTALLER_ASSET_PATTERNS = {
+  windowsSetup: /^SBraille-nsis-.*-Windows\.exe$/i,
+  windowsPortable: /^SBraille-portable-.*-Windows\.exe$/i,
+  androidApk: /^SBraille-.*-Android\.apk$/i,
+  linuxDeb: /^SBraille-.*-Linux\.deb$/i,
+  linuxAppImage: /^SBraille-.*-Linux\.AppImage$/i,
+  macDmg: /^SBraille-.*-macOS\.dmg$/i,
+} as const;
+
+export type InstallerAssetKey = keyof typeof INSTALLER_ASSET_PATTERNS;
+
+const DEFAULT_FALLBACK_TAG = 'v1.0.6';
+
+export function getVersionFromTag(tag?: string): string {
+  const cleaned = (tag || DEFAULT_FALLBACK_TAG).trim().replace(/^v/i, '');
+  return cleaned || '1.0.6';
+}
+
+export function buildInstallerFileName(kind: InstallerAssetKey, tag?: string): string {
+  const ver = getVersionFromTag(tag);
+  switch (kind) {
+    case 'windowsSetup':
+      return `SBraille-nsis-${ver}-Windows.exe`;
+    case 'windowsPortable':
+      return `SBraille-portable-${ver}-Windows.exe`;
+    case 'androidApk':
+      return `SBraille-${ver}-Android.apk`;
+    case 'linuxDeb':
+      return `SBraille-${ver}-Linux.deb`;
+    case 'linuxAppImage':
+      return `SBraille-${ver}-Linux.AppImage`;
+    case 'macDmg':
+      return `SBraille-${ver}-macOS.dmg`;
+  }
+}
+
 export const INSTALLER_FILES = {
-  windowsSetup: 'SBraille-nsis-1.0.0-Windows.exe',
-  windowsPortable: 'SBraille-portable-1.0.0-Windows.exe',
-  androidApk: 'SBraille-1.0.0-Android.apk',
-  linuxDeb: 'SBraille-1.0.0-Linux.deb',
-  linuxAppImage: 'SBraille-1.0.0-Linux.AppImage',
-  macDmg: 'SBraille-1.0.0-macOS.dmg',
+  windowsSetup: buildInstallerFileName('windowsSetup', DEFAULT_FALLBACK_TAG),
+  windowsPortable: buildInstallerFileName('windowsPortable', DEFAULT_FALLBACK_TAG),
+  androidApk: buildInstallerFileName('androidApk', DEFAULT_FALLBACK_TAG),
+  linuxDeb: buildInstallerFileName('linuxDeb', DEFAULT_FALLBACK_TAG),
+  linuxAppImage: buildInstallerFileName('linuxAppImage', DEFAULT_FALLBACK_TAG),
+  macDmg: buildInstallerFileName('macDmg', DEFAULT_FALLBACK_TAG),
 } as const;
 
 export function buildReleaseAssetUrl(tag: string, fileName: string): string {
-  return `https://github.com/sbraille/sbraille.github.io/releases/download/${encodeURIComponent(tag || 'v1.0.0')}/${encodeURIComponent(fileName)}`;
+  return `https://github.com/sbraille/sbraille.github.io/releases/download/${encodeURIComponent(tag || DEFAULT_FALLBACK_TAG)}/${encodeURIComponent(fileName)}`;
 }
 
 export interface ReleaseAssetInfo {
@@ -42,7 +78,37 @@ export interface LatestReleaseInfo {
   source: 'build-info' | 'github-api' | 'fallback';
 }
 
-const DEFAULT_BUILT_ISO = '2026-12-23T17:05:00Z';
+export function findReleaseAsset(
+  assets: Record<string, ReleaseAssetInfo>,
+  kind: InstallerAssetKey
+): ReleaseAssetInfo | undefined {
+  const pattern = INSTALLER_ASSET_PATTERNS[kind];
+  const entries = Object.values(assets);
+  return entries.find((asset) => pattern.test(asset.name));
+}
+
+export function resolveInstallerDownload(
+  releaseInfo: LatestReleaseInfo,
+  kind: InstallerAssetKey
+): { fileName: string; downloadUrl: string; asset?: ReleaseAssetInfo } {
+  const asset = findReleaseAsset(releaseInfo.assets, kind);
+  if (asset) {
+    return {
+      fileName: asset.name,
+      downloadUrl: asset.downloadUrl || buildReleaseAssetUrl(releaseInfo.tag, asset.name),
+      asset,
+    };
+  }
+  const fileName = buildInstallerFileName(kind, releaseInfo.tag);
+  return {
+    fileName,
+    downloadUrl: buildReleaseAssetUrl(releaseInfo.tag, fileName),
+  };
+}
+
+const DEFAULT_BUILT_ISO = '2026-12-28T04:27:43.010Z';
+const DEFAULT_BUILT_PKT = '28 Dec 2026, 09:27 am PKT';
+const DEFAULT_BUILT_UTC = '28 Dec 2026, 04:27 UTC';
 
 export function formatReleaseDatePkt(iso: string): string {
   try {
@@ -85,14 +151,57 @@ function formatBytesMb(bytes?: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+const FALLBACK_ASSETS: Record<string, ReleaseAssetInfo> = {
+  'SBraille-1.0.6-Android.apk': {
+    name: 'SBraille-1.0.6-Android.apk',
+    sizeLabel: '30.5 MB',
+    sizeBytes: 31952210,
+    updatedAtIso: DEFAULT_BUILT_ISO,
+    updatedAtPkt: DEFAULT_BUILT_PKT,
+    downloadUrl: buildReleaseAssetUrl(DEFAULT_FALLBACK_TAG, 'SBraille-1.0.6-Android.apk'),
+  },
+  'SBraille-nsis-1.0.6-Windows.exe': {
+    name: 'SBraille-nsis-1.0.6-Windows.exe',
+    sizeLabel: '106.6 MB',
+    sizeBytes: 111758179,
+    updatedAtIso: DEFAULT_BUILT_ISO,
+    updatedAtPkt: DEFAULT_BUILT_PKT,
+    downloadUrl: buildReleaseAssetUrl(DEFAULT_FALLBACK_TAG, 'SBraille-nsis-1.0.6-Windows.exe'),
+  },
+  'SBraille-portable-1.0.6-Windows.exe': {
+    name: 'SBraille-portable-1.0.6-Windows.exe',
+    sizeLabel: '106.4 MB',
+    sizeBytes: 111609636,
+    updatedAtIso: DEFAULT_BUILT_ISO,
+    updatedAtPkt: DEFAULT_BUILT_PKT,
+    downloadUrl: buildReleaseAssetUrl(DEFAULT_FALLBACK_TAG, 'SBraille-portable-1.0.6-Windows.exe'),
+  },
+  'SBraille-1.0.6-Linux.deb': {
+    name: 'SBraille-1.0.6-Linux.deb',
+    sizeLabel: '99.4 MB',
+    sizeBytes: 104183778,
+    updatedAtIso: DEFAULT_BUILT_ISO,
+    updatedAtPkt: DEFAULT_BUILT_PKT,
+    downloadUrl: buildReleaseAssetUrl(DEFAULT_FALLBACK_TAG, 'SBraille-1.0.6-Linux.deb'),
+  },
+  'SBraille-1.0.6-Linux.AppImage': {
+    name: 'SBraille-1.0.6-Linux.AppImage',
+    sizeLabel: '132.8 MB',
+    sizeBytes: 139279600,
+    updatedAtIso: DEFAULT_BUILT_ISO,
+    updatedAtPkt: DEFAULT_BUILT_PKT,
+    downloadUrl: buildReleaseAssetUrl(DEFAULT_FALLBACK_TAG, 'SBraille-1.0.6-Linux.AppImage'),
+  },
+};
+
 const FALLBACK_RELEASE_INFO: LatestReleaseInfo = {
   version: '1.0',
-  tag: 'v1.0.0',
+  tag: DEFAULT_FALLBACK_TAG,
   builtAtIso: DEFAULT_BUILT_ISO,
-  builtAtDisplayPkt: '23 Dec 2026, 10:05 PM PKT',
-  builtAtDisplayUtc: '23 Dec 2026, 17:05 UTC',
+  builtAtDisplayPkt: DEFAULT_BUILT_PKT,
+  builtAtDisplayUtc: DEFAULT_BUILT_UTC,
   releaseUrl: SBRAILLE_RELEASES_LATEST_URL,
-  assets: {},
+  assets: FALLBACK_ASSETS,
   source: 'fallback',
 };
 
@@ -121,7 +230,7 @@ export function useLatestReleaseInfo(isOnline: boolean): {
     setLoading(true);
     setError(null);
 
-    let mergedTag = cachedReleaseInfo?.tag || 'v1.0.0';
+    let mergedTag = cachedReleaseInfo?.tag || DEFAULT_FALLBACK_TAG;
     let mergedVersion = cachedReleaseInfo?.version || '1.0';
     let mergedBuiltIso = '';
     let mergedPkt = '';
@@ -194,48 +303,68 @@ export function useLatestReleaseInfo(isOnline: boolean): {
             browser_download_url?: string;
           }>;
         };
-        if (rel.tag_name) mergedTag = rel.tag_name;
-        if (rel.html_url) mergedReleaseUrl = rel.html_url;
-        let newestAssetMs = mergedBuiltIso ? new Date(mergedBuiltIso).getTime() : 0;
+        const buildInfoMs = mergedBuiltIso ? new Date(mergedBuiltIso).getTime() : 0;
+        const ghPubMs = rel.published_at ? new Date(rel.published_at).getTime() : 0;
+        const ghTagMatches = !rel.tag_name || rel.tag_name === mergedTag;
+        const ghIsNewerTag =
+          Boolean(rel.tag_name) &&
+          rel.tag_name !== mergedTag &&
+          Array.isArray(rel.assets) &&
+          rel.assets.length > 0 &&
+          (!buildInfoMs || (Number.isFinite(ghPubMs) && ghPubMs >= buildInfoMs));
 
-        if (rel.published_at) {
-          const pubMs = new Date(rel.published_at).getTime();
-          if (Number.isFinite(pubMs) && pubMs > newestAssetMs) {
-            newestAssetMs = pubMs;
-            mergedBuiltIso = rel.published_at;
-          }
-        }
-
-        if (Array.isArray(rel.assets)) {
-          for (const asset of rel.assets) {
-            if (!asset.name) continue;
-            const updatedIso = asset.updated_at || rel.published_at || mergedBuiltIso || '';
-            const assetMs = updatedIso ? new Date(updatedIso).getTime() : 0;
-            if (Number.isFinite(assetMs) && assetMs > newestAssetMs) {
-              newestAssetMs = assetMs;
-              mergedBuiltIso = updatedIso;
+        if (!ghTagMatches && !ghIsNewerTag && Object.keys(assets).length > 0) {
+          // build-info.json is newer than GitHub's cached latest response; keep build-info.json assets
+        } else {
+          if (ghIsNewerTag) {
+            for (const key of Object.keys(assets)) {
+              delete assets[key];
             }
-            const existing = assets[asset.name];
-            assets[asset.name] = {
-              name: asset.name,
-              sizeLabel: formatBytesMb(asset.size) || existing?.sizeLabel || '',
-              sizeBytes: asset.size ?? existing?.sizeBytes,
-              updatedAtIso: updatedIso || existing?.updatedAtIso || '',
-              updatedAtPkt: updatedIso
-                ? formatReleaseDatePkt(updatedIso)
-                : existing?.updatedAtPkt || '',
-              downloadUrl:
-                asset.browser_download_url ||
-                existing?.downloadUrl ||
-                buildReleaseAssetUrl(mergedTag, asset.name),
-            };
+            mergedBuiltIso = '';
           }
-        }
+          if (rel.tag_name) mergedTag = rel.tag_name;
+          if (rel.html_url) mergedReleaseUrl = rel.html_url;
+          let newestAssetMs = mergedBuiltIso ? new Date(mergedBuiltIso).getTime() : 0;
 
-        if (mergedBuiltIso) {
-          mergedPkt = formatReleaseDatePkt(mergedBuiltIso);
-          mergedUtc = formatReleaseDateUtc(mergedBuiltIso);
-          source = source === 'build-info' ? 'build-info' : 'github-api';
+          if (rel.published_at) {
+            const pubMs = new Date(rel.published_at).getTime();
+            if (Number.isFinite(pubMs) && pubMs > newestAssetMs) {
+              newestAssetMs = pubMs;
+              mergedBuiltIso = rel.published_at;
+            }
+          }
+
+          if (Array.isArray(rel.assets)) {
+            for (const asset of rel.assets) {
+              if (!asset.name) continue;
+              const updatedIso = asset.updated_at || rel.published_at || mergedBuiltIso || '';
+              const assetMs = updatedIso ? new Date(updatedIso).getTime() : 0;
+              if (Number.isFinite(assetMs) && assetMs > newestAssetMs) {
+                newestAssetMs = assetMs;
+                mergedBuiltIso = updatedIso;
+              }
+              const existing = assets[asset.name];
+              assets[asset.name] = {
+                name: asset.name,
+                sizeLabel: formatBytesMb(asset.size) || existing?.sizeLabel || '',
+                sizeBytes: asset.size ?? existing?.sizeBytes,
+                updatedAtIso: updatedIso || existing?.updatedAtIso || '',
+                updatedAtPkt: updatedIso
+                  ? formatReleaseDatePkt(updatedIso)
+                  : existing?.updatedAtPkt || '',
+                downloadUrl:
+                  asset.browser_download_url ||
+                  existing?.downloadUrl ||
+                  buildReleaseAssetUrl(mergedTag, asset.name),
+              };
+            }
+          }
+
+          if (mergedBuiltIso) {
+            mergedPkt = formatReleaseDatePkt(mergedBuiltIso);
+            mergedUtc = formatReleaseDateUtc(mergedBuiltIso);
+            source = source === 'build-info' ? 'build-info' : 'github-api';
+          }
         }
       }
     } catch {

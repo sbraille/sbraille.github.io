@@ -13,11 +13,10 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import {
-  INSTALLER_FILES,
   SBRAILLE_DOWNLOADS_PAGE_URL,
   SBRAILLE_RELEASES_LATEST_URL,
   SBRAILLE_WEBSITE_URL,
-  buildReleaseAssetUrl,
+  resolveInstallerDownload,
   useLatestReleaseInfo,
 } from '../hooks/useLatestReleaseInfo';
 import { PlatformInstallHub } from './PlatformInstallHub';
@@ -61,12 +60,23 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
   const [showSetupGuides, setShowSetupGuides] = useState<boolean>(!compact);
   const detectedLine = useMemo(() => detectUserOsLabel(), []);
 
-  const winSetup = releaseInfo.assets[INSTALLER_FILES.windowsSetup];
-  const winPortable = releaseInfo.assets[INSTALLER_FILES.windowsPortable];
-  const androidApk = releaseInfo.assets[INSTALLER_FILES.androidApk];
-  const linuxDeb = releaseInfo.assets[INSTALLER_FILES.linuxDeb];
-  const linuxAppImage = releaseInfo.assets[INSTALLER_FILES.linuxAppImage];
-  const macDmg = releaseInfo.assets[INSTALLER_FILES.macDmg];
+  const winSetupDl = resolveInstallerDownload(releaseInfo, 'windowsSetup');
+  const winPortableDl = resolveInstallerDownload(releaseInfo, 'windowsPortable');
+  const androidApkDl = resolveInstallerDownload(releaseInfo, 'androidApk');
+  const linuxDebDl = resolveInstallerDownload(releaseInfo, 'linuxDeb');
+  const linuxAppImageDl = resolveInstallerDownload(releaseInfo, 'linuxAppImage');
+  const macDmgDl = resolveInstallerDownload(releaseInfo, 'macDmg');
+
+  const winSetup = winSetupDl.asset;
+  const winPortable = winPortableDl.asset;
+  const androidApk = androidApkDl.asset;
+  const linuxDeb = linuxDebDl.asset;
+  const linuxAppImage = linuxAppImageDl.asset;
+  const macDmg = macDmgDl.asset;
+
+  const announceDownloadStart = (platformName: string, fileName: string) => {
+    screenReader.announce(`Downloading ${platformName}: ${fileName}.`, 'polite');
+  };
 
   const handleRefreshBuildInfo = async () => {
     setRefreshAnnouncement('Checking latest installer build info…');
@@ -236,24 +246,22 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
           </div>
           <div className="flex flex-wrap gap-2.5">
             <a
-              href={
-                winSetup?.downloadUrl ||
-                buildReleaseAssetUrl(releaseInfo.tag, INSTALLER_FILES.windowsSetup)
-              }
-              target="_blank"
+              href={winSetupDl.downloadUrl}
+              download={winSetupDl.fileName}
               rel="noopener noreferrer"
+              onClick={() => announceDownloadStart('Windows Setup', winSetupDl.fileName)}
+              aria-label={`Download Windows Setup (${winSetupDl.fileName}${winSetup?.sizeLabel ? `, ${winSetup.sizeLabel}` : ''})`}
               className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
             >
               <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Download Setup (.exe)</span>
             </a>
             <a
-              href={
-                winPortable?.downloadUrl ||
-                buildReleaseAssetUrl(releaseInfo.tag, INSTALLER_FILES.windowsPortable)
-              }
-              target="_blank"
+              href={winPortableDl.downloadUrl}
+              download={winPortableDl.fileName}
               rel="noopener noreferrer"
+              onClick={() => announceDownloadStart('Windows Portable', winPortableDl.fileName)}
+              aria-label={`Download Windows Portable (${winPortableDl.fileName}${winPortable?.sizeLabel ? `, ${winPortable.sizeLabel}` : ''})`}
               className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 font-bold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
             >
               <Download className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
@@ -287,12 +295,11 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
           </div>
           <div className="flex flex-wrap gap-2.5">
             <a
-              href={
-                androidApk?.downloadUrl ||
-                buildReleaseAssetUrl(releaseInfo.tag, INSTALLER_FILES.androidApk)
-              }
-              target="_blank"
+              href={androidApkDl.downloadUrl}
+              download={androidApkDl.fileName}
               rel="noopener noreferrer"
+              onClick={() => announceDownloadStart('Android APK', androidApkDl.fileName)}
+              aria-label={`Download Android APK (${androidApkDl.fileName}${androidApk?.sizeLabel ? `, ${androidApk.sizeLabel}` : ''})`}
               className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
             >
               <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -336,24 +343,22 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
           </div>
           <div className="flex flex-wrap gap-2.5">
             <a
-              href={
-                linuxDeb?.downloadUrl ||
-                buildReleaseAssetUrl(releaseInfo.tag, INSTALLER_FILES.linuxDeb)
-              }
-              target="_blank"
+              href={linuxDebDl.downloadUrl}
+              download={linuxDebDl.fileName}
               rel="noopener noreferrer"
+              onClick={() => announceDownloadStart('Linux deb package', linuxDebDl.fileName)}
+              aria-label={`Download Linux .deb (${linuxDebDl.fileName}${linuxDeb?.sizeLabel ? `, ${linuxDeb.sizeLabel}` : ''})`}
               className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 font-bold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
             >
               <Download className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
               <span>Download .deb</span>
             </a>
             <a
-              href={
-                linuxAppImage?.downloadUrl ||
-                buildReleaseAssetUrl(releaseInfo.tag, INSTALLER_FILES.linuxAppImage)
-              }
-              target="_blank"
+              href={linuxAppImageDl.downloadUrl}
+              download={linuxAppImageDl.fileName}
               rel="noopener noreferrer"
+              onClick={() => announceDownloadStart('Linux AppImage', linuxAppImageDl.fileName)}
+              aria-label={`Download Linux AppImage (${linuxAppImageDl.fileName}${linuxAppImage?.sizeLabel ? `, ${linuxAppImage.sizeLabel}` : ''})`}
               className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 font-bold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
             >
               <Download className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
@@ -386,9 +391,11 @@ export const NativeDownloadsPanel: React.FC<NativeDownloadsPanelProps> = ({
           <div className="flex flex-wrap gap-2.5">
             {macDmg ? (
               <a
-                href={macDmg.downloadUrl}
-                target="_blank"
+                href={macDmgDl.downloadUrl}
+                download={macDmgDl.fileName}
                 rel="noopener noreferrer"
+                onClick={() => announceDownloadStart('macOS dmg installer', macDmgDl.fileName)}
+                aria-label={`Download macOS installer (${macDmgDl.fileName}${macDmg.sizeLabel ? `, ${macDmg.sizeLabel}` : ''})`}
                 className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 min-h-[44px] transition"
               >
                 <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
