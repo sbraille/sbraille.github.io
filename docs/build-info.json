@@ -1,43 +1,43 @@
 {
   "version": "1.0",
-  "buildNumber": 9,
+  "buildNumber": 10,
   "buildNumberPublished": true,
-  "displayVersion": "v1.0 Build 9",
-  "tag": "v1.0.9",
-  "builtAtIso": "2026-12-28T09:03:58.286Z",
-  "builtAtDisplayPkt": "28 Dec 2026, 02:03 pm PKT",
-  "builtAtDisplayUtc": "28 Dec 2026, 09:03 UTC",
+  "displayVersion": "v1.0 Build 10",
+  "tag": "v1.0.10",
+  "builtAtIso": "2026-12-28T14:57:40.285Z",
+  "builtAtDisplayPkt": "28 Dec 2026, 07:57 pm PKT",
+  "builtAtDisplayUtc": "28 Dec 2026, 14:57 UTC",
   "releaseUrl": "https://github.com/sbraille/sbraille.github.io/releases/latest",
   "assets": {
-    "SBraille-1.0.9-Android.apk": {
-      "size": "32.8 MB",
-      "sizeBytes": 34428880,
-      "updatedAt": "2026-12-28T09:03:58.286Z",
-      "downloadUrl": "https://github.com/sbraille/sbraille.github.io/releases/download/v1.0.9/SBraille-1.0.9-Android.apk"
+    "SBraille-1.0.10-Android.apk": {
+      "size": "31.9 MB",
+      "sizeBytes": 33476030,
+      "updatedAt": "2026-12-28T14:57:40.285Z",
+      "downloadUrl": "https://github.com/sbraille/sbraille.github.io/releases/download/v1.0.10/SBraille-1.0.10-Android.apk"
     },
-    "SBraille-1.0.9-Linux.AppImage": {
-      "size": "135.1 MB",
-      "sizeBytes": 141702819,
-      "updatedAt": "2026-12-28T09:03:58.286Z",
-      "downloadUrl": "https://github.com/sbraille/sbraille.github.io/releases/download/v1.0.9/SBraille-1.0.9-Linux.AppImage"
+    "SBraille-1.0.10-Linux.AppImage": {
+      "size": "134.3 MB",
+      "sizeBytes": 140772597,
+      "updatedAt": "2026-12-28T14:57:40.285Z",
+      "downloadUrl": "https://github.com/sbraille/sbraille.github.io/releases/download/v1.0.10/SBraille-1.0.10-Linux.AppImage"
     },
-    "SBraille-1.0.9-Linux.deb": {
-      "size": "101.1 MB",
-      "sizeBytes": 106043382,
-      "updatedAt": "2026-12-28T09:03:58.286Z",
-      "downloadUrl": "https://github.com/sbraille/sbraille.github.io/releases/download/v1.0.9/SBraille-1.0.9-Linux.deb"
+    "SBraille-1.0.10-Linux.deb": {
+      "size": "100.2 MB",
+      "sizeBytes": 105105202,
+      "updatedAt": "2026-12-28T14:57:40.285Z",
+      "downloadUrl": "https://github.com/sbraille/sbraille.github.io/releases/download/v1.0.10/SBraille-1.0.10-Linux.deb"
     },
-    "SBraille-nsis-1.0.9-Windows.exe": {
-      "size": "108.9 MB",
-      "sizeBytes": 114169973,
-      "updatedAt": "2026-12-28T09:03:58.286Z",
-      "downloadUrl": "https://github.com/sbraille/sbraille.github.io/releases/download/v1.0.9/SBraille-nsis-1.0.9-Windows.exe"
+    "SBraille-nsis-1.0.10-Windows.exe": {
+      "size": "108.0 MB",
+      "sizeBytes": 113249074,
+      "updatedAt": "2026-12-28T14:57:40.285Z",
+      "downloadUrl": "https://github.com/sbraille/sbraille.github.io/releases/download/v1.0.10/SBraille-nsis-1.0.10-Windows.exe"
     },
-    "SBraille-portable-1.0.9-Windows.exe": {
-      "size": "108.7 MB",
-      "sizeBytes": 114021424,
-      "updatedAt": "2026-12-28T09:03:58.286Z",
-      "downloadUrl": "https://github.com/sbraille/sbraille.github.io/releases/download/v1.0.9/SBraille-portable-1.0.9-Windows.exe"
+    "SBraille-portable-1.0.10-Windows.exe": {
+      "size": "107.9 MB",
+      "sizeBytes": 113100519,
+      "updatedAt": "2026-12-28T14:57:40.285Z",
+      "downloadUrl": "https://github.com/sbraille/sbraille.github.io/releases/download/v1.0.10/SBraille-portable-1.0.10-Windows.exe"
     }
   }
 }
