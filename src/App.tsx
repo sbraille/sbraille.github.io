@@ -127,7 +127,9 @@ import {
   removeLocalBookmark
 } from './utils/bookmarksStore';
 import { BookmarksPanelModal } from './components/BookmarksPanelModal';
-import { isIncomingEmailLinkSignIn } from './firebase';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth, isIncomingEmailLinkSignIn } from './firebase';
+import { syncVerifiedUserToCloudDirectory } from './utils/userDirectorySync';
 import { TactileImageModal } from './components/TactileImageModal';
 import { FirestoreErrorBoundary } from './components/FirestoreErrorBoundary';
 import {
@@ -601,6 +603,20 @@ export default function App() {
     setSpeechMode(screenReader.getSpeechMode());
     screenReader.preloadWelcomeVoice();
     screenReader.preloadFarewellVoice();
+  }, []);
+
+  // Ensure any previously signed-in verified Firebase user is permanently synced to Firestore user_directory once per session
+  const cloudDirectorySyncedUidRef = useRef<string>('');
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      if (!fbUser || !fbUser.emailVerified) return;
+      if (cloudDirectorySyncedUidRef.current === fbUser.uid) return;
+      cloudDirectorySyncedUidRef.current = fbUser.uid;
+      void syncVerifiedUserToCloudDirectory(fbUser, {
+        platformLabel: 'SBraille Web App',
+      }).catch(() => {});
+    });
+    return () => unsubscribe();
   }, []);
 
   // Apply system-wide low-vision color combination, text magnification & bold outlines across every page

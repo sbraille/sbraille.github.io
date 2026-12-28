@@ -110,7 +110,7 @@ export const ProFeaturePromptModal: React.FC<ProFeaturePromptModalProps> = ({
               <Crown className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>SBraille Pro Edition</span>
               <span aria-hidden="true" className="text-slate-600">·</span>
-              <span className="text-slate-400">sbraille.ai.studio</span>
+              <span className="text-slate-400">sbraille.github.io</span>
             </div>
             <h2
               id="pro-feature-prompt-title"

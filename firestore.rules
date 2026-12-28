@@ -16,6 +16,20 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function authEmailLower() {
+      return isVerifiedUser() && request.auth.token.email is string
+        ? request.auth.token.email.lower()
+        : '';
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        authEmailLower() == 'akabbraillepress@gmail.com'
+        || authEmailLower() == 'rjssz@live.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -44,7 +58,95 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // Entity 2 Validation Blueprint: CloudBrailleDocument
+    // Entity 2 Validation Blueprint: CloudUserDirectoryEntry
+    function isValidDirectoryEntryShape(data) {
+      return data.keys().hasAll([
+          'ownerId', 'email', 'fullName', 'username',
+          'countryCode', 'whatsappNumber', 'fullWhatsapp',
+          'gender', 'dateOfBirth', 'city', 'country', 'cityCountry',
+          'accountType', 'organizationName', 'providerLabel',
+          'profileId', 'status', 'proUpgradeStatus', 'proUpgradeMessage',
+          'durationValue', 'durationUnit', 'accessExpiresAt', 'accessCode',
+          'banReason', 'adminNotes', 'lastPlatform',
+          'maxBrailleDisplayCells', 'maxPagesPerDocument',
+          'sessionCount', 'lastActiveAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'email', 'fullName', 'username',
+          'countryCode', 'whatsappNumber', 'fullWhatsapp',
+          'gender', 'dateOfBirth', 'city', 'country', 'cityCountry',
+          'accountType', 'organizationName', 'providerLabel',
+          'profileId', 'status', 'proUpgradeStatus', 'proUpgradeMessage',
+          'durationValue', 'durationUnit', 'accessExpiresAt', 'accessCode',
+          'banReason', 'adminNotes', 'lastPlatform',
+          'maxBrailleDisplayCells', 'maxPagesPerDocument',
+          'sessionCount', 'lastActiveAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 140
+        && data.fullName is string && data.fullName.size() <= 120
+        && data.username is string && data.username.size() <= 64
+        && data.countryCode is string && data.countryCode.size() <= 12
+        && data.whatsappNumber is string && data.whatsappNumber.size() <= 24
+        && data.fullWhatsapp is string && data.fullWhatsapp.size() <= 36
+        && data.gender is string && data.gender.size() <= 24
+        && data.dateOfBirth is string && data.dateOfBirth.size() <= 16
+        && data.city is string && data.city.size() <= 80
+        && data.country is string && data.country.size() <= 80
+        && data.cityCountry is string && data.cityCountry.size() <= 140
+        && data.accountType is string && data.accountType.size() <= 80
+        && data.organizationName is string && data.organizationName.size() <= 140
+        && data.providerLabel is string && data.providerLabel.size() <= 64
+        && data.profileId in ['personal-trial', 'personal-free', 'full-access', 'custom']
+        && data.status in ['active', 'pending-approval', 'banned', 'expired']
+        && data.proUpgradeStatus in ['none', 'pending', 'approved', 'rejected']
+        && data.proUpgradeMessage is string && data.proUpgradeMessage.size() <= 500
+        && data.durationValue is number && data.durationValue >= 0 && data.durationValue <= 9999
+        && data.durationUnit in ['minutes', 'hours', 'days', 'weeks', 'months', 'years', 'unlimited']
+        && data.accessExpiresAt is string && data.accessExpiresAt.size() <= 40
+        && data.accessCode is string && data.accessCode.size() <= 48
+        && data.banReason is string && data.banReason.size() <= 300
+        && data.adminNotes is string && data.adminNotes.size() <= 500
+        && data.lastPlatform is string && data.lastPlatform.size() <= 80
+        && data.maxBrailleDisplayCells is number && data.maxBrailleDisplayCells >= 8 && data.maxBrailleDisplayCells <= 160
+        && data.maxPagesPerDocument is number && data.maxPagesPerDocument >= 1 && data.maxPagesPerDocument <= 50000
+        && data.sessionCount is number && data.sessionCount >= 0 && data.sessionCount <= 1000000
+        && data.lastActiveAt is string && data.lastActiveAt.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Entity 3 Validation Blueprint: CloudLicenseGrant
+    function isValidCloudLicenseGrant(data) {
+      return data.keys().hasAll([
+          'email', 'fullName', 'profileId', 'status',
+          'durationValue', 'durationUnit', 'accessExpiresAt', 'accessCode',
+          'maxBrailleDisplayCells', 'maxPagesPerDocument',
+          'grantedBy', 'adminNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'email', 'fullName', 'profileId', 'status',
+          'durationValue', 'durationUnit', 'accessExpiresAt', 'accessCode',
+          'maxBrailleDisplayCells', 'maxPagesPerDocument',
+          'grantedBy', 'adminNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 140
+        && data.fullName is string && data.fullName.size() <= 120
+        && data.profileId in ['personal-trial', 'personal-free', 'full-access', 'custom']
+        && data.status in ['active', 'pending-approval', 'banned', 'expired']
+        && data.durationValue is number && data.durationValue >= 0 && data.durationValue <= 9999
+        && data.durationUnit in ['minutes', 'hours', 'days', 'weeks', 'months', 'years', 'unlimited']
+        && data.accessExpiresAt is string && data.accessExpiresAt.size() <= 40
+        && data.accessCode is string && data.accessCode.size() <= 48
+        && data.maxBrailleDisplayCells is number && data.maxBrailleDisplayCells >= 8 && data.maxBrailleDisplayCells <= 160
+        && data.maxPagesPerDocument is number && data.maxPagesPerDocument >= 1 && data.maxPagesPerDocument <= 50000
+        && data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 140
+        && data.adminNotes is string && data.adminNotes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Entity 4 Validation Blueprint: CloudBrailleDocument
     function isValidCloudBrailleDocument(data) {
       return data.keys().hasAll([
           'ownerId', 'title', 'editorMode', 'tableId',
@@ -79,7 +181,7 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // Entity 3 Validation Blueprint: DocumentBookmark
+    // Entity 5 Validation Blueprint: DocumentBookmark
     function isValidDocumentBookmark(data, parentDocId) {
       return data.keys().hasAll([
           'ownerId', 'docId', 'label', 'note',
@@ -112,10 +214,105 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(userId)/documents/$(docId)).data.ownerId == request.auth.uid;
     }
 
-    // Collection 1: /users/{userId}
+    // Collection 1: /admins/{userId} (Console-managed only)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isVerifiedOwner(userId);
+      allow list, create, update, delete: if false;
+    }
+
+    // Collection 2: /user_directory/{userId} (Permanent unified directory for all verified users)
+    match /user_directory/{userId} {
+      allow get: if isValidId(userId) && (isVerifiedOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isValidDirectoryEntryShape(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isVerifiedOwner(userId)
+            && incoming().ownerId == request.auth.uid
+            && incoming().email == authEmailLower()
+            && incoming().profileId == 'personal-trial'
+            && incoming().status == 'active'
+            && incoming().proUpgradeStatus in ['none', 'pending']
+            && incoming().durationUnit == 'unlimited'
+            && incoming().accessExpiresAt == ''
+            && incoming().banReason == ''
+            && incoming().maxBrailleDisplayCells <= 32
+          )
+        );
+
+      allow update: if isValidId(userId)
+        && isValidDirectoryEntryShape(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isVerifiedOwner(userId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().ownerId == request.auth.uid
+            && incoming().email == existing().email
+            && incoming().profileId == existing().profileId
+            && incoming().status == existing().status
+            && incoming().durationValue == existing().durationValue
+            && incoming().durationUnit == existing().durationUnit
+            && incoming().accessExpiresAt == existing().accessExpiresAt
+            && incoming().accessCode == existing().accessCode
+            && incoming().banReason == existing().banReason
+            && incoming().adminNotes == existing().adminNotes
+            && incoming().maxBrailleDisplayCells == existing().maxBrailleDisplayCells
+            && incoming().maxPagesPerDocument == existing().maxPagesPerDocument
+            && (
+              // Action 1: Sync profile contact details & session timestamp on sign-in
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'fullName', 'username', 'countryCode', 'whatsappNumber', 'fullWhatsapp',
+                'gender', 'dateOfBirth', 'city', 'country', 'cityCountry',
+                'accountType', 'organizationName', 'providerLabel',
+                'lastPlatform', 'sessionCount', 'lastActiveAt', 'updatedAt'
+              ])
+              // Action 2: Request a Pro upgrade (cannot self-approve)
+              || (
+                incoming().proUpgradeStatus == 'pending'
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'proUpgradeStatus', 'proUpgradeMessage', 'lastActiveAt', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Collection 3: /license_grants/{grantId} (Admin-managed permanent grants by email)
+    match /license_grants/{grantId} {
+      allow get: if isValidId(grantId)
+        && (isAdmin() || (isVerifiedUser() && resource != null && existing().email == authEmailLower()));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().email == authEmailLower());
+
+      allow create: if isValidId(grantId)
+        && isAdmin()
+        && isValidCloudLicenseGrant(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(grantId)
+        && isAdmin()
+        && isValidCloudLicenseGrant(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(grantId) && isAdmin();
+    }
+
+    // Collection 4: /users/{userId}
     match /users/{userId} {
-      allow get: if isVerifiedOwner(userId) && isValidId(userId);
-      allow list: if false;
+      allow get: if isValidId(userId) && (isVerifiedOwner(userId) || isAdmin());
+      allow list: if isAdmin();
 
       allow create: if isVerifiedOwner(userId)
         && isValidId(userId)
@@ -137,7 +334,7 @@ service cloud.firestore {
 
       allow delete: if isVerifiedOwner(userId) && isValidId(userId);
 
-      // Collection 2: /users/{userId}/documents/{docId}
+      // Collection 5: /users/{userId}/documents/{docId}
       match /documents/{docId} {
         allow get: if isVerifiedOwner(userId)
           && isValidId(userId)
@@ -189,7 +386,7 @@ service cloud.firestore {
           && isValidId(docId)
           && existing().ownerId == request.auth.uid;
 
-        // Collection 3: /users/{userId}/documents/{docId}/bookmarks/{bookmarkId}
+        // Collection 6: /users/{userId}/documents/{docId}/bookmarks/{bookmarkId}
         match /bookmarks/{bookmarkId} {
           allow get: if isVerifiedOwner(userId)
             && isValidId(userId)

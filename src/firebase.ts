@@ -152,22 +152,22 @@ export function friendlyFirebaseAuthError(error: unknown): string {
 }
 
 export function getSafeEmailContinueUrl(): string {
-  if (typeof window === 'undefined') return 'https://sbraille.ai.studio/';
+  if (typeof window === 'undefined') return 'https://sbraille.github.io/';
   const origin = window.location.origin;
   const host = (window.location.hostname || '').toLowerCase();
   const isPublicWebHost =
     origin.startsWith('https://') &&
     host !== 'localhost' &&
     host !== '127.0.0.1' &&
-    (host === 'sbraille.ai.studio' ||
-      host === 'sbraille.github.io' ||
+    (host === 'sbraille.github.io' ||
+      host === 'sbraille.ai.studio' ||
       host.endsWith('.run.app') ||
       host.endsWith('.ai.studio') ||
       host.endsWith('.github.io'));
   if (isPublicWebHost) {
     return `${origin}/`;
   }
-  return 'https://sbraille.ai.studio/';
+  return 'https://sbraille.github.io/';
 }
 
 export async function signInWithGoogleForCloudSync(): Promise<User> {

@@ -26,6 +26,16 @@ import { formatPakistanStandardTime } from '../hooks/usePWAInstall';
 import { FooterCopyrightUpdates } from './AppFooter';
 import { screenReader } from '../utils/screenReaderAssistant';
 import { BRAILLE_DISPLAY_CATALOG } from '../utils/brailleDisplayCatalog';
+import { onAuthStateChanged, type User as FirebaseAuthUser } from 'firebase/auth';
+import { auth, signInWithGoogleForCloudSync } from '../firebase';
+import {
+  batchImportEmailsToCloudDirectory,
+  deleteAdminUserFromCloudDirectory,
+  fetchAllCloudUsersForAdmin,
+  isVerifiedAdminFirebaseUser,
+  mergeUsersWithCloudDirectory,
+  saveAdminUserToCloudDirectory,
+} from '../utils/userDirectorySync';
 import {
   ALL_OFFICIAL_LICENSE_PLANS,
   ANNUAL_PRO_PLANS,
@@ -188,6 +198,24 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
   const [userFilterTab, setUserFilterTab] = useState<
     'all' | 'pending-pro' | 'pro-active' | 'personal' | 'suspended'
   >('all');
+
+  // Permanent Firestore Cloud Directory & Bulk Import state
+  const [cloudAdminUser, setCloudAdminUser] = useState<FirebaseAuthUser | null>(null);
+  const [cloudAdminVerified, setCloudAdminVerified] = useState<boolean>(false);
+  const [cloudSyncBusy, setCloudSyncBusy] = useState<boolean>(false);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<string>('');
+  const [cloudCounts, setCloudCounts] = useState<{
+    directory: number;
+    grants: number;
+    legacy: number;
+  } | null>(null);
+  const [cloudImportOpen, setCloudImportOpen] = useState<boolean>(false);
+  const [cloudImportEmails, setCloudImportEmails] = useState<string>('');
+  const [cloudImportProfile, setCloudImportProfile] = useState<UserProfilePresetId>('full-access');
+  const [cloudImportDurationVal, setCloudImportDurationVal] = useState<number>(1);
+  const [cloudImportDurationUnit, setCloudImportDurationUnit] = useState<AccessDurationUnit>('years');
+  const [cloudImportNotes, setCloudImportNotes] = useState<string>('');
+  const [cloudImporting, setCloudImporting] = useState<boolean>(false);
   const [inspectedFile, setInspectedFile] = useState<RetainedUserFile24h | null>(null);
   const [previewEmailAlertId, setPreviewEmailAlertId] = useState<string | null>(null);
   const [togglingSubscription, setTogglingSubscription] = useState<boolean>(false);
@@ -455,7 +483,7 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
           // Ignore vault sync error
         }
 
-        setUsersList(finalUsers);
+        setUsersList((prev) => mergeUsersWithCloudDirectory(finalUsers, prev));
         persistAdminVaultToLocalStorage(finalVault, deletedIds);
 
         if (Array.isArray(data.files24h)) setFiles24hList(data.files24h);
@@ -472,6 +500,146 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
     },
     [announceAssertive, announcePolite, onPublicConfigUpdated, persistAdminVaultToLocalStorage]
   );
+
+  const syncPermanentCloudDirectory = useCallback(
+    async (fbUser: FirebaseAuthUser, silent = false) => {
+      if (!fbUser || !fbUser.emailVerified) return;
+      setCloudSyncBusy(true);
+      try {
+        const snapshot = await fetchAllCloudUsersForAdmin(fbUser);
+        setCloudCounts({
+          directory: snapshot.directoryCount,
+          grants: snapshot.grantsCount,
+          legacy: snapshot.legacyOnlyCount,
+        });
+        let mergedUsers: RegisteredSBrailleUser[] = [];
+        setUsersList((prev) => {
+          mergedUsers = mergeUsersWithCloudDirectory(prev, snapshot.users);
+          return mergedUsers;
+        });
+        if (mergedUsers.length > 0) {
+          persistAdminVaultToLocalStorage(mergedUsers, []);
+          if (sessionToken) {
+            try {
+              const syncRes = await fetch('/api/admin/sync-vault', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${sessionToken}`,
+                },
+                body: JSON.stringify({ usersVault: mergedUsers }),
+              });
+              const syncData = await syncRes.json().catch(() => null);
+              if (syncRes.ok && syncData?.telemetry) {
+                setTelemetry(syncData.telemetry);
+              }
+            } catch {
+              // Server mirror is optional; Firestore remains permanent source of truth
+            }
+          }
+        }
+        const msg = `Permanent cloud directory synced: ${snapshot.directoryCount} directory accounts, ${snapshot.grantsCount} permanent license grants${
+          snapshot.legacyOnlyCount > 0 ? `, ${snapshot.legacyOnlyCount} previous cloud profiles` : ''
+        }.`;
+        setCloudSyncStatus(msg);
+        if (!silent) announcePolite(msg);
+      } catch (err: unknown) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'Could not sync permanent cloud directory. Please check your connection.';
+        setCloudSyncStatus(msg);
+        if (!silent) announceAssertive(msg);
+      } finally {
+        setCloudSyncBusy(false);
+      }
+    },
+    [announceAssertive, announcePolite, persistAdminVaultToLocalStorage, sessionToken]
+  );
+
+  // Watch Firebase Auth so the Admin Google account auto-connects permanently across reloads
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser || !fbUser.emailVerified) {
+        setCloudAdminUser(null);
+        setCloudAdminVerified(false);
+        return;
+      }
+      const verified = await isVerifiedAdminFirebaseUser(fbUser);
+      setCloudAdminUser(fbUser);
+      setCloudAdminVerified(verified);
+      if (verified && sessionToken) {
+        void syncPermanentCloudDirectory(fbUser, true);
+      }
+    });
+    return () => unsubscribe();
+  }, [sessionToken, syncPermanentCloudDirectory]);
+
+  const handleConnectAdminCloudAccount = async () => {
+    setCloudSyncBusy(true);
+    setCloudSyncStatus('');
+    try {
+      const fbUser = await signInWithGoogleForCloudSync();
+      const verified = await isVerifiedAdminFirebaseUser(fbUser);
+      setCloudAdminUser(fbUser);
+      setCloudAdminVerified(verified);
+      if (!verified) {
+        const msg = `Signed in as ${fbUser.email || 'unknown account'}, which is not an Administrator email. Please sign in with akabbraillepress@gmail.com or rjssz@live.com.`;
+        setCloudSyncStatus(msg);
+        announceAssertive(msg);
+        return;
+      }
+      await syncPermanentCloudDirectory(fbUser, false);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error && !err.message.includes('popup-closed')
+          ? err.message
+          : 'Google sign-in window was closed before connecting.';
+      setCloudSyncStatus(msg);
+      announceAssertive(msg);
+    } finally {
+      setCloudSyncBusy(false);
+    }
+  };
+
+  const handleBulkImportEmailsToCloud = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cloudAdminUser || !cloudAdminVerified) {
+      announceAssertive('Please connect your Admin Google account first to import users permanently.');
+      return;
+    }
+    if (!cloudImportEmails.trim()) {
+      announceAssertive('Please paste at least one email address copied from Firebase Authentication.');
+      return;
+    }
+    setCloudImporting(true);
+    try {
+      const result = await batchImportEmailsToCloudDirectory(cloudImportEmails, {
+        profileId: cloudImportProfile,
+        durationValue: cloudImportDurationVal,
+        durationUnit: cloudImportDurationUnit,
+        adminEmail: cloudAdminUser.email || 'akabbraillepress@gmail.com',
+        adminNotes: cloudImportNotes.trim(),
+      });
+      await syncPermanentCloudDirectory(cloudAdminUser, true);
+      setCloudImportEmails('');
+      setCloudImportNotes('');
+      const planLabel = cloudImportProfile === 'full-access' ? 'Full Pro' : 'Personal Edition';
+      const skipNote =
+        result.skippedEmails.length > 0
+          ? ` Skipped ${result.skippedEmails.length} invalid entry(ies).`
+          : '';
+      const msg = `Permanently saved ${result.importedCount} user(s) to Firestore on ${planLabel}.${skipNote}`;
+      setCloudSyncStatus(msg);
+      announcePolite(msg);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Bulk import failed. Please try again.';
+      setCloudSyncStatus(msg);
+      announceAssertive(msg);
+    } finally {
+      setCloudImporting(false);
+    }
+  };
 
   // Automatically restore admin session when toggled ON from Welcome Screen after admin sign-in
   useEffect(() => {
@@ -1214,6 +1382,12 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
       if (data.user) {
         setEditingUserId(data.user.id);
         setUnifiedAccessCode(data.user.accessCode || '');
+        if (cloudAdminUser && cloudAdminVerified) {
+          void saveAdminUserToCloudDirectory(
+            data.user as RegisteredSBrailleUser,
+            cloudAdminUser.email || 'akabbraillepress@gmail.com'
+          ).catch(() => {});
+        }
       }
       announcePolite(
         `Saved complete account (@${data.user?.username || unifiedUsername}), Pro status (${
@@ -1280,6 +1454,12 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
       }
       if (Array.isArray(data.emailAlerts)) setEmailAlertsList(data.emailAlerts);
       if (Array.isArray(data.auditLog)) setAuditLog(data.auditLog);
+      if (data.user && cloudAdminUser && cloudAdminVerified) {
+        void saveAdminUserToCloudDirectory(
+          data.user as RegisteredSBrailleUser,
+          cloudAdminUser.email || 'akabbraillepress@gmail.com'
+        ).catch(() => {});
+      }
       if (editingUserId === user.id && data.user) {
         openUserEditor(data.user);
       }
@@ -1385,6 +1565,9 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not remove user.');
       if (Array.isArray(data.users)) setUsersList(data.users);
+      if (cloudAdminUser && cloudAdminVerified) {
+        void deleteAdminUserFromCloudDirectory(user).catch(() => {});
+      }
       try {
         for (const key of ['sbraille_v1_admin_users_vault', 'sbraille_v1_local_accounts_vault']) {
           const raw = localStorage.getItem(key);
@@ -2156,7 +2339,7 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
               <div>
                 <div className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
-                  Official SBraille Plans &amp; Rate Sheet (sbraille.ai.studio)
+                  Official SBraille Plans &amp; Rate Sheet (sbraille.github.io)
                 </div>
                 <p className="text-xs text-slate-300 mt-0.5">
                   Pakistani PKR Annual Pro Plans (50% off extra seats &amp; 50% off renewals), Pay-As-You-Go Book Conversion rates, and International WhatsApp quotes.
@@ -3260,6 +3443,154 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
                 )}
               </div>
             </form>
+          </div>
+
+          {/* ====================================================================
+              PERMANENT CLOUD DIRECTORY (FIRESTORE) & BULK EMAIL IMPORT
+             ==================================================================== */}
+          <div className="bg-slate-950 border border-emerald-500/35 rounded-xl p-4 space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1 max-w-2xl">
+                <h3 className="text-sm font-bold text-emerald-300">
+                  Permanent Cloud User Directory (Firestore)
+                </h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  {cloudAdminVerified && cloudAdminUser
+                    ? `Connected as ${cloudAdminUser.email}. Every new sign-up, edit, and Pro upgrade is saved permanently in Firestore so server restarts can never lose your users.${
+                        cloudCounts
+                          ? ` (${cloudCounts.directory} directory · ${cloudCounts.grants} license grants${
+                              cloudCounts.legacy > 0 ? ` · ${cloudCounts.legacy} previous profiles` : ''
+                            })`
+                          : ''
+                      }`
+                    : 'Connect your Admin Google account (akabbraillepress@gmail.com or rjssz@live.com) to load every user saved in Firestore permanently and keep all Pro upgrades across server restarts.'}
+                </p>
+                {cloudSyncStatus && (
+                  <p className="text-xs text-emerald-200 font-semibold" role="status" aria-live="polite">
+                    {cloudSyncStatus}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {!cloudAdminVerified || !cloudAdminUser ? (
+                  <button
+                    type="button"
+                    disabled={cloudSyncBusy}
+                    onClick={handleConnectAdminCloudAccount}
+                    className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-60"
+                  >
+                    {cloudSyncBusy ? 'Connecting...' : 'Connect Admin Google Account'}
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={cloudSyncBusy}
+                      onClick={() => void syncPermanentCloudDirectory(cloudAdminUser, false)}
+                      className="px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-60"
+                    >
+                      {cloudSyncBusy ? 'Syncing...' : 'Sync Cloud Users Now'}
+                    </button>
+                    <button
+                      type="button"
+                      aria-expanded={cloudImportOpen}
+                      onClick={() => setCloudImportOpen((prev) => !prev)}
+                      className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-bold text-xs transition cursor-pointer"
+                    >
+                      {cloudImportOpen ? 'Hide Email Import' : 'Import Emails from Firebase Auth'}
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {cloudAdminVerified && cloudAdminUser && cloudImportOpen && (
+              <form
+                onSubmit={handleBulkImportEmailsToCloud}
+                className="border-t border-slate-800 pt-3 space-y-3"
+              >
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Paste one or more email addresses copied from your{' '}
+                  <a
+                    href="https://console.firebase.google.com/project/gold-bliss-txq1s/authentication/users"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-emerald-300 underline font-semibold"
+                  >
+                    Firebase Authentication Users page
+                  </a>{' '}
+                  (separated by lines, spaces, or commas). Each email is stored permanently in Firestore and automatically inherits its assigned plan the moment the user signs in.
+                </p>
+                <label className="block space-y-1 text-xs font-semibold text-slate-200">
+                  <span>Email Addresses</span>
+                  <textarea
+                    rows={3}
+                    value={cloudImportEmails}
+                    onChange={(e) => setCloudImportEmails(e.target.value)}
+                    placeholder="user1@example.com, user2@example.com"
+                    className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                  />
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <label className="space-y-1 text-xs font-semibold text-slate-200">
+                    <span>Plan to Assign</span>
+                    <select
+                      value={cloudImportProfile}
+                      onChange={(e) => setCloudImportProfile(e.target.value as UserProfilePresetId)}
+                      className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white"
+                    >
+                      <option value="full-access">Full Pro &amp; Org License</option>
+                      <option value="personal-trial">Personal Edition (Free)</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1 text-xs font-semibold text-slate-200">
+                    <span>Duration Amount</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={999}
+                      disabled={cloudImportDurationUnit === 'unlimited'}
+                      value={cloudImportDurationVal}
+                      onChange={(e) => setCloudImportDurationVal(Math.max(1, Number(e.target.value) || 1))}
+                      className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white disabled:opacity-50"
+                    />
+                  </label>
+                  <label className="space-y-1 text-xs font-semibold text-slate-200">
+                    <span>Duration Unit</span>
+                    <select
+                      value={cloudImportDurationUnit}
+                      onChange={(e) => setCloudImportDurationUnit(e.target.value as AccessDurationUnit)}
+                      className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white"
+                    >
+                      <option value="days">Days</option>
+                      <option value="months">Months</option>
+                      <option value="years">Years</option>
+                      <option value="unlimited">Unlimited</option>
+                    </select>
+                  </label>
+                </div>
+                <label className="block space-y-1 text-xs font-semibold text-slate-200">
+                  <span>Admin Note (optional)</span>
+                  <input
+                    type="text"
+                    value={cloudImportNotes}
+                    onChange={(e) => setCloudImportNotes(e.target.value)}
+                    placeholder="e.g., Upgraded from Firebase Auth signup list"
+                    className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-500"
+                  />
+                </label>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={cloudImporting}
+                    className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer disabled:opacity-60"
+                  >
+                    {cloudImporting ? 'Saving Permanently...' : 'Save & Apply Plan Permanently'}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
 
           {/* ====================================================================

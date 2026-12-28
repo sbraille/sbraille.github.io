@@ -628,7 +628,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                         Annual Pro Plans (Pakistan — Heavy &amp; Regular Usage)
                       </h3>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        Available at <strong className="text-slate-200">sbraille.ai.studio</strong> · Every extra seat &amp; every annual renewal is <strong className="text-emerald-300">50% off</strong>.
+                        Available at <strong className="text-slate-200">sbraille.github.io</strong> · Every extra seat &amp; every annual renewal is <strong className="text-emerald-300">50% off</strong>.
                       </p>
                     </div>
                     <div className="divide-y divide-slate-800 border border-slate-800 rounded-lg bg-slate-950/60 text-xs">
@@ -1127,11 +1127,11 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                   <div className="p-4 bg-slate-800/40 rounded-xl border border-slate-800 space-y-1.5">
                     <h3 className="font-bold text-amber-300 text-sm">Accounts, Sign-In &amp; Subscriptions on Windows Desktop</h3>
                     <p className="leading-relaxed">
-                      SBraille for Windows connects securely to your single SBraille account shared with <strong>sbraille.ai.studio</strong> and <strong>sbraille.github.io</strong>. You can create a new account (with username, WhatsApp number, and full profile details), verify your email, edit your profile, request Pro, or start a 1-Day Full Pro Trial right inside the desktop app.
+                      SBraille for Windows connects securely to your single SBraille account shared with <strong>sbraille.github.io</strong> and all supported apps. You can create a new account (with username, WhatsApp number, and full profile details), verify your email, edit your profile, request Pro, or start a 1-Day Full Pro Trial right inside the desktop app.
                     </p>
                     <ul className="list-disc pl-5 space-y-1.5 leading-relaxed">
                       <li><strong>Persistent Sessions &amp; Drafts:</strong> SBraille keeps a consistent local address on your computer so your signed-in account, saved drafts, preferences, and 24-hour offline security pass stay safely stored across every restart.</li>
-                      <li><strong>Recommended Sign-In Methods:</strong> Use <strong>Email &amp; Password</strong> or <strong>Google Sign-In</strong> (opens in a clean, accessible sign-in window) inside the Windows desktop app. Passwordless Email Link sign-in works best in a web browser at <code>sbraille.ai.studio</code> because clicking a link in your email client opens the browser.</li>
+                      <li><strong>Recommended Sign-In Methods:</strong> Use <strong>Email &amp; Password</strong> or <strong>Google Sign-In</strong> (opens in a clean, accessible sign-in window) inside the Windows desktop app. Passwordless Email Link sign-in works best in a web browser at <code>sbraille.github.io</code> because clicking a link in your email client opens the browser.</li>
                       <li><strong>Offline Editing Continues Anytime:</strong> Once signed in, your Pro pass remains active offline for up to 24 hours, and all 372 Braille tables, formatting, audio, and core editing keep working offline seamlessly.</li>
                     </ul>
                   </div>
@@ -1188,7 +1188,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                       <li><strong>Personal Edition (Free Forever):</strong> Core editing, 6-Key Perkins entry with unlimited pages, 1-page imported file conversion, display previews up to 32 cells, and saved drafts stay available offline.</li>
                     </ul>
                     <p className="leading-relaxed pt-1">
-                      <strong>One Unified Account Everywhere:</strong> Whether you register on <strong>sbraille.ai.studio</strong> or inside the standalone Windows desktop app, your login, verified email, profile details, trial status, and Pro subscription stay in sync automatically. On Windows desktop, use <strong>Email &amp; Password</strong> or <strong>Google Sign-In</strong> for the smoothest direct login.
+                      <strong>One Unified Account Everywhere:</strong> Whether you register on <strong>sbraille.github.io</strong> or inside the standalone Windows desktop app, your login, verified email, profile details, trial status, and Pro subscription stay in sync automatically. On Windows desktop, use <strong>Email &amp; Password</strong> or <strong>Google Sign-In</strong> for the smoothest direct login.
                     </p>
                   </div>
 

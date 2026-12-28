@@ -26,6 +26,7 @@ import {
   getFirestore,
   serverTimestamp,
   setDoc,
+  updateDoc,
 } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
 
 const FIREBASE_CONFIG = {
@@ -162,15 +163,28 @@ function friendlyError(err) {
   }
 }
 
-async function ensureCloudProfile(user) {
+async function ensureCloudProfile(user, signupProfile = null) {
   if (!user || !user.emailVerified) return;
+  const uid = String(user.uid || "").replace(/[^a-zA-Z0-9_-]/g, "");
+  const email = String(user.email || "").trim().toLowerCase().slice(0, 140);
+  if (!uid || !email) return;
+
+  const displayName = String(
+    (signupProfile && signupProfile.fullName) || user.displayName || email.split("@")[0] || "SBraille User"
+  )
+    .trim()
+    .slice(0, 120);
+  const providerLabel = getProviderLabel(user);
+  const nowIso = new Date().toISOString().slice(0, 40);
+
+  // 1) Legacy /users/{uid} cloud profile
   try {
-    const ref = doc(db, "users", user.uid);
+    const ref = doc(db, "users", uid);
     const snap = await getDoc(ref);
     if (!snap.exists()) {
       await setDoc(ref, {
-        ownerId: user.uid,
-        displayName: String(user.displayName || "SBraille User").trim().slice(0, 120),
+        ownerId: uid,
+        displayName: displayName || "SBraille User",
         lastActiveDocId: "",
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -178,6 +192,97 @@ async function ensureCloudProfile(user) {
     }
   } catch {
     // Non-blocking: Workspace will also ensure profile exists on open
+  }
+
+  // 2) Permanent /user_directory/{uid} record so Admin Panel never loses a user
+  try {
+    const dirRef = doc(db, "user_directory", uid);
+    const dirSnap = await getDoc(dirRef);
+    const countryCode = String((signupProfile && signupProfile.countryCode) || "+92").trim().slice(0, 12);
+    const whatsappDigits = String((signupProfile && signupProfile.whatsappNumber) || "")
+      .replace(/[^\d+]/g, "")
+      .slice(0, 24);
+    const fullWhatsapp =
+      whatsappDigits.length >= 6
+        ? whatsappDigits.startsWith("+")
+          ? whatsappDigits
+          : `${countryCode.replace(/[^\d+]/g, "")}${whatsappDigits.replace(/^0+/, "")}`
+        : "";
+    const city = String((signupProfile && signupProfile.city) || "").trim().slice(0, 80);
+    const country = String((signupProfile && signupProfile.country) || "").trim().slice(0, 80);
+    const cityCountry = [city, country].filter(Boolean).join(", ").slice(0, 140);
+    const username = String((signupProfile && signupProfile.username) || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_.-]/g, "")
+      .slice(0, 64);
+    const gender = String((signupProfile && signupProfile.gender) || "").trim().slice(0, 24);
+    const dateOfBirth = String((signupProfile && signupProfile.dateOfBirth) || "").trim().slice(0, 16);
+    const accountType = String((signupProfile && signupProfile.accountType) || "Individual / Personal")
+      .trim()
+      .slice(0, 80);
+    const organizationName = String((signupProfile && signupProfile.organizationName) || "").trim().slice(0, 140);
+
+    if (!dirSnap.exists()) {
+      await setDoc(dirRef, {
+        ownerId: uid,
+        email,
+        fullName: displayName,
+        username,
+        countryCode,
+        whatsappNumber: whatsappDigits,
+        fullWhatsapp: fullWhatsapp.slice(0, 36),
+        gender,
+        dateOfBirth,
+        city,
+        country,
+        cityCountry,
+        accountType,
+        organizationName,
+        providerLabel: String(providerLabel || "Firebase").slice(0, 64),
+        profileId: "personal-trial",
+        status: "active",
+        proUpgradeStatus: "none",
+        proUpgradeMessage: "",
+        durationValue: 1,
+        durationUnit: "unlimited",
+        accessExpiresAt: "",
+        accessCode: "",
+        banReason: "",
+        adminNotes: `Registered via ${providerLabel} on sbraille.github.io.`.slice(0, 500),
+        lastPlatform: "sbraille.github.io",
+        maxBrailleDisplayCells: 32,
+        maxPagesPerDocument: 10,
+        sessionCount: 1,
+        lastActiveAt: nowIso,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const existing = dirSnap.data() || {};
+      const nextCount = Math.min(1000000, Math.max(1, Number(existing.sessionCount || 0) + 1));
+      await updateDoc(dirRef, {
+        fullName: String(existing.fullName || displayName).slice(0, 120),
+        username: String(existing.username || username).slice(0, 64),
+        countryCode: String(existing.countryCode || countryCode).slice(0, 12),
+        whatsappNumber: String(existing.whatsappNumber || whatsappDigits).slice(0, 24),
+        fullWhatsapp: String(existing.fullWhatsapp || fullWhatsapp).slice(0, 36),
+        gender: String(existing.gender || gender).slice(0, 24),
+        dateOfBirth: String(existing.dateOfBirth || dateOfBirth).slice(0, 16),
+        city: String(existing.city || city).slice(0, 80),
+        country: String(existing.country || country).slice(0, 80),
+        cityCountry: String(existing.cityCountry || cityCountry).slice(0, 140),
+        accountType: String(existing.accountType || accountType).slice(0, 80),
+        organizationName: String(existing.organizationName || organizationName).slice(0, 140),
+        providerLabel: String(providerLabel || existing.providerLabel || "Firebase").slice(0, 64),
+        lastPlatform: "sbraille.github.io",
+        sessionCount: nextCount,
+        lastActiveAt: nowIso,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch {
+    // Retry automatically on next sign-in or page load
   }
 }
 
@@ -472,11 +577,11 @@ function initAuthPanel() {
   }
 
   async function finalizeVerifiedUser(user) {
-    await ensureCloudProfile(user);
+    const pendingProfile = readPendingSignupProfile(user.email || "");
+    await ensureCloudProfile(user, pendingProfile);
     // Warm up session/profile check with the live server in background (non-blocking)
     try {
       const idToken = await user.getIdToken();
-      const pendingProfile = readPendingSignupProfile(user.email || "");
       const bodyPayload = { deviceInfo: { deviceName: "sbraille.github.io" } };
       if (pendingProfile) {
         bodyPayload.signupProfile = pendingProfile;

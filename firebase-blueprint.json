@@ -37,6 +37,337 @@
       },
       "required": ["ownerId", "displayName", "lastActiveDocId", "createdAt", "updatedAt"]
     },
+    "CloudUserDirectoryEntry": {
+      "title": "CloudUserDirectoryEntry",
+      "description": "Permanent Firestore directory record for each verified SBraille user, visible only to the owner and verified Administrators.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner (or 'admin_pending' for pre-created records before the user first signs in)."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140,
+          "description": "Lowercase verified email address."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Full name of the user."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64,
+          "description": "Preferred SBraille username."
+        },
+        "countryCode": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 12,
+          "description": "Phone country code (e.g., +92)."
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24,
+          "description": "WhatsApp local digits."
+        },
+        "fullWhatsapp": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 36,
+          "description": "Full international WhatsApp number."
+        },
+        "gender": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24,
+          "description": "Optional gender field."
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 16,
+          "description": "Optional date of birth (YYYY-MM-DD)."
+        },
+        "city": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Optional city."
+        },
+        "country": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Optional country."
+        },
+        "cityCountry": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 140,
+          "description": "Formatted city and country string."
+        },
+        "accountType": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "User role/account type."
+        },
+        "organizationName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 140,
+          "description": "Optional school or organization name."
+        },
+        "providerLabel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64,
+          "description": "Authentication provider label."
+        },
+        "profileId": {
+          "type": "string",
+          "enum": ["personal-trial", "personal-free", "full-access", "custom"],
+          "description": "Assigned SBraille plan preset."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "pending-approval", "banned", "expired"],
+          "description": "Current account status."
+        },
+        "proUpgradeStatus": {
+          "type": "string",
+          "enum": ["none", "pending", "approved", "rejected"],
+          "description": "Pro upgrade request workflow state."
+        },
+        "proUpgradeMessage": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional note sent when requesting Pro."
+        },
+        "durationValue": {
+          "type": "number",
+          "description": "Numeric duration for the assigned license."
+        },
+        "durationUnit": {
+          "type": "string",
+          "enum": ["minutes", "hours", "days", "weeks", "months", "years", "unlimited"],
+          "description": "Unit for the assigned license duration."
+        },
+        "accessExpiresAt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40,
+          "description": "ISO expiration timestamp or empty string for unlimited."
+        },
+        "accessCode": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 48,
+          "description": "Reference/license code assigned by Administrator."
+        },
+        "banReason": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Reason if suspended by Administrator."
+        },
+        "adminNotes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Notes recorded by Administrator or signup source."
+        },
+        "lastPlatform": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Last platform/website used to sign in."
+        },
+        "maxBrailleDisplayCells": {
+          "type": "number",
+          "description": "Maximum allowed Braille display cells."
+        },
+        "maxPagesPerDocument": {
+          "type": "number",
+          "description": "Maximum allowed pages per document."
+        },
+        "sessionCount": {
+          "type": "number",
+          "description": "Cumulative verified sign-in count."
+        },
+        "lastActiveAt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40,
+          "description": "ISO timestamp of last sign-in or activity."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the directory record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the directory record was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "email",
+        "fullName",
+        "username",
+        "countryCode",
+        "whatsappNumber",
+        "fullWhatsapp",
+        "gender",
+        "dateOfBirth",
+        "city",
+        "country",
+        "cityCountry",
+        "accountType",
+        "organizationName",
+        "providerLabel",
+        "profileId",
+        "status",
+        "proUpgradeStatus",
+        "proUpgradeMessage",
+        "durationValue",
+        "durationUnit",
+        "accessExpiresAt",
+        "accessCode",
+        "banReason",
+        "adminNotes",
+        "lastPlatform",
+        "maxBrailleDisplayCells",
+        "maxPagesPerDocument",
+        "sessionCount",
+        "lastActiveAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudLicenseGrant": {
+      "title": "CloudLicenseGrant",
+      "description": "Admin-issued permanent license assignment keyed by email so users upgraded to Pro before signing in (or after server restarts) automatically keep their plan.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140,
+          "description": "Lowercase email address receiving this permanent license grant."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Optional full name noted by Administrator."
+        },
+        "profileId": {
+          "type": "string",
+          "enum": ["personal-trial", "personal-free", "full-access", "custom"],
+          "description": "Granted SBraille plan preset."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "pending-approval", "banned", "expired"],
+          "description": "Status of the account under this grant."
+        },
+        "durationValue": {
+          "type": "number",
+          "description": "License duration numeric value."
+        },
+        "durationUnit": {
+          "type": "string",
+          "enum": ["minutes", "hours", "days", "weeks", "months", "years", "unlimited"],
+          "description": "License duration unit."
+        },
+        "accessExpiresAt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40,
+          "description": "ISO expiration timestamp or empty string for unlimited."
+        },
+        "accessCode": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 48,
+          "description": "Assigned license reference code."
+        },
+        "maxBrailleDisplayCells": {
+          "type": "number",
+          "description": "Maximum allowed Braille display cells."
+        },
+        "maxPagesPerDocument": {
+          "type": "number",
+          "description": "Maximum allowed pages per document."
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Verified Administrator email that issued or updated the grant."
+        },
+        "adminNotes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional note from Administrator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when grant was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when grant was last updated."
+        }
+      },
+      "required": [
+        "email",
+        "fullName",
+        "profileId",
+        "status",
+        "durationValue",
+        "durationUnit",
+        "accessExpiresAt",
+        "accessCode",
+        "maxBrailleDisplayCells",
+        "maxPagesPerDocument",
+        "grantedBy",
+        "adminNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRoleEntry": {
+      "title": "AdminRoleEntry",
+      "description": "Console-managed allowlist document granting Firestore admin privileges to a specific Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator."
+        }
+      },
+      "required": ["uid"]
+    },
     "CloudBrailleDocument": {
       "title": "CloudBrailleDocument",
       "description": "A user's synced Braille book or draft with translation settings and automatic resume cursor/page state.",
@@ -237,7 +568,19 @@
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/CloudUserProfile" },
-      "description": "Owner-only cloud sync profile for each authenticated SBraille user."
+      "description": "Owner-only cloud sync profile (also readable by verified Administrators so legacy profiles show in Admin Panel)."
+    },
+    "/user_directory/{userId}": {
+      "schema": { "$ref": "#/entities/CloudUserDirectoryEntry" },
+      "description": "Permanent cloud user directory visible to the account owner and verified Administrators."
+    },
+    "/license_grants/{grantId}": {
+      "schema": { "$ref": "#/entities/CloudLicenseGrant" },
+      "description": "Admin-managed permanent Pro/license grants keyed by email so upgrades survive restarts and work before first login."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRoleEntry" },
+      "description": "Console-managed allowlist of additional Administrator UIDs."
     },
     "/users/{userId}/documents/{docId}": {
       "schema": { "$ref": "#/entities/CloudBrailleDocument" },

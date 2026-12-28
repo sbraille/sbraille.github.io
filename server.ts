@@ -1266,23 +1266,26 @@ function buildExecutiveHtmlEmail(
   <div style="max-width:620px;margin:0 auto;background-color:#152036;border:1px solid #334155;border-radius:16px;overflow:hidden;">
     <header style="background-color:#0f172a;padding:24px 26px;border-bottom:1px solid #334155;">
       <div style="font-size:12px;font-weight:700;color:#fbbf24;letter-spacing:0.06em;text-transform:uppercase;">
-        SBraille Team
+        SBraille · <a href="https://sbraille.github.io/" style="color:#fbbf24;text-decoration:none;">sbraille.github.io</a>
       </div>
       <h1 style="margin:8px 0 0 0;font-size:21px;color:#ffffff;font-weight:700;line-height:1.35;">
         ${safeSubject}
       </h1>
+      <div style="margin-top:6px;font-size:12px;color:#cbd5e1;">
+        Every dot, on every device, every where.
+      </div>
     </header>
     <main style="padding:26px;">
       ${codeBlock}
       <div>${paragraphsHtml}</div>
       <div style="margin-top:24px;">
-        <a href="https://sbraille.ai.studio/" style="display:inline-block;padding:12px 22px;background-color:#f59e0b;color:#0f172a;font-size:14px;font-weight:800;text-decoration:none;border-radius:10px;">Open SBraille</a>
+        <a href="https://sbraille.github.io/" style="display:inline-block;padding:12px 22px;background-color:#f59e0b;color:#0f172a;font-size:14px;font-weight:800;text-decoration:none;border-radius:10px;">Visit SBraille (sbraille.github.io)</a>
       </div>
     </main>
     <footer style="background-color:#0f172a;padding:20px 26px;border-top:1px solid #334155;font-size:12px;color:#cbd5e1;text-align:center;line-height:1.7;">
-      <strong style="color:#f8fafc;">The SBraille Team</strong><br />
+      <strong style="color:#f8fafc;">The SBraille Team</strong> · Every dot, on every device, every where.<br />
       Need help? Reply anytime at <a href="mailto:rjssz@live.com" style="color:#fbbf24;text-decoration:underline;">rjssz@live.com</a> or WhatsApp +92 300 5155202<br />
-      <a href="https://sbraille.ai.studio/" style="color:#38bdf8;text-decoration:underline;">sbraille.ai.studio</a>
+      <a href="https://sbraille.github.io/" style="color:#38bdf8;text-decoration:underline;">sbraille.github.io</a>
     </footer>
   </div>
 </body>
@@ -7308,7 +7311,8 @@ async function startServer() {
       `------------------------------------------------------------------------`,
       `Warm regards,`,
       `Shahid Sohail Zafar`,
-      `Lead Developer & Author, SBraille v1.0`,
+      `Lead Developer & Author, SBraille v1.0 — Every dot, on every device, every where.`,
+      `Official Website: https://sbraille.github.io/`,
       `Official E-Mail: rjssz@live.com • WhatsApp: +92 300 5155202`,
       `Sent on: ${formatPktTimestampForEmail(new Date().toISOString())}`
     );
