@@ -2656,6 +2656,7 @@ async function startServer() {
 
   const ALLOWED_USER_CORS_ORIGINS = new Set([
     'https://sbraille.ai.studio',
+    'https://sbraille-1.ai.studio',
     'https://sbraille.github.io',
     'https://localhost',
     'http://localhost',

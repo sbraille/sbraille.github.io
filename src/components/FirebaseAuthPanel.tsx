@@ -49,12 +49,13 @@ interface FirebaseAuthPanelProps {
   compact?: boolean;
   onError?: (message: string) => void;
   onStatus?: (message: string) => void;
+  onOpenAdminLogin?: () => void;
   googleButtonId?: string;
 }
 
 const PRIMARY_TABS: Array<{ id: 'signin' | 'signup' | 'email-link'; label: string }> = [
   { id: 'signin', label: 'Sign In' },
-  { id: 'signup', label: 'Create Account' },
+  { id: 'signup', label: 'Sign Up' },
   { id: 'email-link', label: 'Email Link' },
 ];
 
@@ -90,6 +91,7 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
   compact = false,
   onError,
   onStatus,
+  onOpenAdminLogin,
   googleButtonId = 'sbraille-google-signin-btn',
 }) => {
   const [mode, setMode] = useState<FirebaseAuthMode>('signin');
@@ -637,7 +639,7 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
         </div>
       )}
 
-      {mode !== 'verify-email' && mode !== 'complete-link' && (
+      {mode === 'signin' && (
         <>
           <button
             id={googleButtonId}
@@ -652,41 +654,8 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
 
           <div className="flex items-center gap-3 text-xs text-slate-400" aria-hidden="true">
             <span className="h-px flex-1 bg-slate-800" />
-            <span>or use your email</span>
+            <span>or sign in with email</span>
             <span className="h-px flex-1 bg-slate-800" />
-          </div>
-
-          <div
-            role="tablist"
-            aria-label="Email account options"
-            className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800"
-          >
-            {PRIMARY_TABS.map((tab, idx) => {
-              const selected = activeTabId === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  ref={(el) => {
-                    tabRefs.current[idx] = el;
-                  }}
-                  id={`${googleButtonId}-tab-${tab.id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  aria-controls={`${googleButtonId}-panel-${tab.id}`}
-                  tabIndex={selected ? 0 : -1}
-                  onClick={() => switchMode(tab.id, `Switched to ${tab.label}.`)}
-                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                  className={`min-h-[44px] py-2 px-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${
-                    selected
-                      ? 'bg-amber-400 text-slate-950'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
           </div>
         </>
       )}
@@ -783,19 +752,63 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
             <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{busy ? 'Signing in...' : 'Sign In'}</span>
           </button>
+
+          <div
+            className={`pt-3 border-t border-slate-800 grid gap-2 ${
+              onOpenAdminLogin ? 'grid-cols-3' : 'grid-cols-2'
+            }`}
+            aria-label="More account options"
+          >
+            <button
+              type="button"
+              id={`${googleButtonId}-open-signup`}
+              onClick={() => switchMode('signup', 'Opened Sign Up form.')}
+              aria-label="Sign up for a new free SBraille account"
+              className="min-h-[44px] px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 text-xs sm:text-sm font-semibold transition cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+            >
+              Sign Up
+            </button>
+            <button
+              type="button"
+              id={`${googleButtonId}-open-email-link`}
+              onClick={() => switchMode('email-link', 'Opened Email Link sign-in.')}
+              className="min-h-[44px] px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 text-xs sm:text-sm font-semibold transition cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+            >
+              Email Link
+            </button>
+            {onOpenAdminLogin && (
+              <button
+                type="button"
+                id={`${googleButtonId}-open-admin-login`}
+                onClick={onOpenAdminLogin}
+                aria-label="Open Administrator username login"
+                className="min-h-[44px] px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-400/50 text-amber-300 text-xs sm:text-sm font-semibold transition cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+              >
+                Admin Login
+              </button>
+            )}
+          </div>
         </form>
       )}
 
-      {/* Create Free Account */}
+      {/* Structured Sign Up Form (only rendered after pressing Sign Up) */}
       {mode === 'signup' && (
         <form
           id={`${googleButtonId}-panel-signup`}
-          role="tabpanel"
-          aria-labelledby={`${googleButtonId}-tab-signup`}
           onSubmit={handleEmailSignUp}
           noValidate
           className="space-y-3.5"
         >
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
+            <h3 className="text-base font-bold text-white">Create Free Account</h3>
+            <button
+              type="button"
+              onClick={() => switchMode('signin', 'Returned to sign in.')}
+              className="text-xs font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-4 cursor-pointer min-h-[36px] px-2"
+            >
+              Back to Sign In
+            </button>
+          </div>
           <fieldset className="space-y-3 border-0 p-0 m-0">
             <legend className="text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">
               Account Details
@@ -1264,12 +1277,20 @@ export const FirebaseAuthPanel: React.FC<FirebaseAuthPanelProps> = ({
       {mode === 'email-link' && (
         <form
           id={`${googleButtonId}-panel-email-link`}
-          role="tabpanel"
-          aria-labelledby={`${googleButtonId}-tab-email-link`}
           onSubmit={handleSendEmailLink}
           noValidate
           className="space-y-3.5"
         >
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
+            <h3 className="text-base font-bold text-white">Email Link Sign-In</h3>
+            <button
+              type="button"
+              onClick={() => switchMode('signin', 'Returned to sign in.')}
+              className="text-xs font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-4 cursor-pointer min-h-[36px] px-2"
+            >
+              Back to Sign In
+            </button>
+          </div>
           <p className="text-sm text-slate-300 leading-relaxed">
             Sign in with no password. Enter your email and we will send a one-tap link straight to your inbox.
           </p>

@@ -23,7 +23,8 @@ import {
 } from '../utils/brailleDisplayCatalog';
 import { TactileBrailleCell } from './TactileBrailleCell';
 import { RefreshableBrailleHardwareStrip } from './RefreshableBrailleHardwareStrip';
-import { ChevronLeft, ChevronRight, BookOpen, Lock } from 'lucide-react';
+import { detectTactileFiguresInPages } from '../utils/embosserEngine';
+import { ChevronLeft, ChevronRight, BookOpen, Lock, Image as ImageIcon } from 'lucide-react';
 
 interface BrailleDisplayProps {
   mode: DisplayMode;
@@ -201,6 +202,32 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
   const previewBookPages = useMemo(
     () => (limitEmbossingDisplayToFirstPage && book.pages.length > 0 ? [book.pages[0]] : book.pages),
     [limitEmbossingDisplayToFirstPage, book.pages]
+  );
+
+  // Detect inline & full-page tactile figures across the book for quick jumping on single-line and multi-line Braille displays
+  const tactileFigures = useMemo(
+    () => detectTactileFiguresInPages(previewBookPages),
+    [previewBookPages]
+  );
+  const [activeFigureIdx, setActiveFigureIdx] = useState<number>(0);
+  const safeFigureIdx = tactileFigures.length > 0 ? Math.min(activeFigureIdx, tactileFigures.length - 1) : 0;
+  const currentTactileFigure = tactileFigures[safeFigureIdx] || null;
+
+  const jumpToTactileFigure = useCallback(
+    (nextIdx: number) => {
+      if (tactileFigures.length === 0) return;
+      const wrapped = ((nextIdx % tactileFigures.length) + tactileFigures.length) % tactileFigures.length;
+      const fig = tactileFigures[wrapped];
+      setActiveFigureIdx(wrapped);
+      if (fig.pageNumber !== effectiveCurrentPage) {
+        onPageChange(fig.pageNumber);
+      }
+      screenReader.announce(
+        `Figure ${fig.figureNumber} of ${tactileFigures.length}: ${fig.caption}, page ${fig.pageNumber}, line ${fig.lineIndex + 1}, ${fig.lineCount} lines tall.`,
+        'assertive'
+      );
+    },
+    [tactileFigures, effectiveCurrentPage, onPageChange]
   );
 
   // For Embossing Display Mode sub-views (Dots, ASCII, Dual, Grid, Stream), limit preview to Page 1 on Free accounts
@@ -797,6 +824,35 @@ export const BrailleDisplay: React.FC<BrailleDisplayProps> = ({
                 {settings.margins.left > 0 ? ` · ${settings.margins.left}-cell left margin hidden` : ''}
               </span>
             </div>
+
+            {tactileFigures.length > 0 && currentTactileFigure && (
+              <div
+                className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-400/40 text-amber-200 text-[11px] font-semibold"
+                role="region"
+                aria-label="Tactile figures navigation"
+              >
+                <ImageIcon className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => jumpToTactileFigure(safeFigureIdx - 1)}
+                  aria-label="Jump to previous tactile figure"
+                  className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-200 cursor-pointer min-h-[24px]"
+                >
+                  Prev
+                </button>
+                <span className="tabular-nums whitespace-nowrap">
+                  Fig {currentTactileFigure.figureNumber} ({safeFigureIdx + 1}/{tactileFigures.length}) · P{currentTactileFigure.pageNumber}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => jumpToTactileFigure(safeFigureIdx + 1)}
+                  aria-label="Jump to next tactile figure"
+                  className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-200 cursor-pointer min-h-[24px]"
+                >
+                  Next
+                </button>
+              </div>
+            )}
 
             <div className="flex items-center gap-1.5 shrink-0">
               <div className="flex items-center gap-1">

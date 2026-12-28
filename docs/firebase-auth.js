@@ -40,7 +40,8 @@ const FIREBASE_CONFIG = {
 
 const PENDING_EMAIL_LINK_KEY = "sbraille_pending_email_link_v1";
 const PENDING_SIGNUP_PROFILE_KEY = "sbraille_pending_signup_profile_v1";
-const API_BASE = "https://sbraille.ai.studio";
+const API_BASE = "https://sbraille-1.ai.studio";
+const ADMIN_SESSION_KEY = "sbraille_web_admin_session_v1";
 
 const app = initializeApp(FIREBASE_CONFIG);
 const auth = getAuth(app);
@@ -199,13 +200,21 @@ function initAuthPanel() {
   const primaryAuthWrap = document.getElementById("auth-primary-controls");
   const googleBtn = document.getElementById("google-signin-btn");
 
+  const cardHeadingEl = document.getElementById("auth-card-heading");
+  const cardSubtitleEl = document.getElementById("auth-card-subtitle");
+  const launchWorkspaceBtn = document.getElementById("auth-launch-workspace-btn");
   const panelSignin = document.getElementById("panel-signin");
   const panelSignup = document.getElementById("panel-signup");
   const panelLink = document.getElementById("panel-email-link");
+  const panelAdmin = document.getElementById("panel-admin");
   const panelReset = document.getElementById("panel-reset");
   const panelVerify = document.getElementById("panel-verify");
   const panelCompleteLink = document.getElementById("panel-complete-link");
-  const tabs = Array.prototype.slice.call(document.querySelectorAll("#auth-tabs [role='tab']"));
+  const openSignupBtn = document.getElementById("open-signup-btn");
+  const openEmailLinkBtn = document.getElementById("open-email-link-btn");
+  const openAdminLoginBtn = document.getElementById("open-admin-login-btn");
+  const adminUsernameInput = document.getElementById("admin-login-username");
+  const adminPasswordInput = document.getElementById("admin-login-password");
 
   const signinEmail = document.getElementById("signin-email");
   const signinPass = document.getElementById("signin-password");
@@ -398,29 +407,50 @@ function initAuthPanel() {
   function showMode(mode, focusTarget) {
     currentMode = mode;
     clearAllInvalid();
-    const showPrimary = mode !== "verify" && mode !== "complete-link";
+    const showPrimary = mode === "signin";
     if (primaryAuthWrap) primaryAuthWrap.hidden = !showPrimary;
     if (panelSignin) panelSignin.hidden = mode !== "signin";
     if (panelSignup) panelSignup.hidden = mode !== "signup";
     if (panelLink) panelLink.hidden = mode !== "email-link";
+    if (panelAdmin) panelAdmin.hidden = mode !== "admin";
     if (panelReset) panelReset.hidden = mode !== "reset";
     if (panelVerify) panelVerify.hidden = mode !== "verify";
     if (panelCompleteLink) panelCompleteLink.hidden = mode !== "complete-link";
+
+    if (cardHeadingEl) {
+      if (mode === "admin") cardHeadingEl.textContent = "Admin Login";
+      else if (mode === "signup") cardHeadingEl.textContent = "Sign up for SBraille";
+      else if (mode === "email-link") cardHeadingEl.textContent = "Email link sign-in";
+      else if (mode === "reset") cardHeadingEl.textContent = "Reset password";
+      else cardHeadingEl.textContent = "Sign in to SBraille";
+    }
+    if (cardSubtitleEl) {
+      if (mode === "admin") cardSubtitleEl.textContent = "Enter your administrator username and password.";
+      else if (mode === "signup") cardSubtitleEl.textContent = "Create one free account for all your devices.";
+      else cardSubtitleEl.textContent = "Use one account across web, Windows, Linux, macOS, and Android.";
+    }
 
     if (mode === "signup" && !challengeToken && challengeFallbackExpected === null) {
       loadMathChallenge(false);
     }
 
-    const activeTabMode = mode === "reset" ? "signin" : mode;
-    tabs.forEach((t) => {
-      const selected = t.dataset.auth === activeTabMode;
-      t.setAttribute("aria-selected", selected ? "true" : "false");
-      t.tabIndex = selected ? 0 : -1;
-    });
-
     if (focusTarget) {
       window.setTimeout(() => focusTarget.focus(), 50);
     }
+  }
+
+  function renderAdminSignedIn(username) {
+    formsView.hidden = true;
+    signedInView.hidden = false;
+    if (cardHeadingEl) cardHeadingEl.textContent = "Admin Session Active";
+    if (cardSubtitleEl) cardSubtitleEl.textContent = "Signed in with administrator privileges.";
+    if (welcomeUserEl) welcomeUserEl.textContent = `Signed in as Administrator (${username})`;
+    if (userMetaEl) userMetaEl.textContent = "Username login · Ready to open the SBraille Admin Panel.";
+    if (launchWorkspaceBtn) {
+      launchWorkspaceBtn.href = `${API_BASE}/?admin=1`;
+      launchWorkspaceBtn.textContent = "Open Admin Panel";
+    }
+    announce(`Signed in as administrator ${username}.`);
   }
 
   function renderSignedIn(user) {
@@ -467,27 +497,83 @@ function initAuthPanel() {
     renderSignedIn(user);
   }
 
-  // Tab click + arrow key navigation
-  tabs.forEach((tab, idx) => {
-    tab.addEventListener("click", () => {
-      const target = tab.dataset.auth || "signin";
+  // Secondary account mode buttons (Sign Up, Email Link, Admin Login)
+  if (openSignupBtn) {
+    openSignupBtn.addEventListener("click", () => {
       setFeedback("", "");
-      showMode(target);
-      announce(`Switched to ${tab.textContent.trim()}.`);
+      showMode("signup", document.getElementById("signup-heading") || signupName);
+      announce("Opened Sign Up form.");
     });
-    tab.addEventListener("keydown", (e) => {
-      let nextIdx = -1;
-      if (e.key === "ArrowRight" || e.key === "ArrowDown") nextIdx = (idx + 1) % tabs.length;
-      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") nextIdx = (idx - 1 + tabs.length) % tabs.length;
-      else if (e.key === "Home") nextIdx = 0;
-      else if (e.key === "End") nextIdx = tabs.length - 1;
-      if (nextIdx >= 0) {
-        e.preventDefault();
-        tabs[nextIdx].focus();
-        tabs[nextIdx].click();
+  }
+  if (openEmailLinkBtn) {
+    openEmailLinkBtn.addEventListener("click", () => {
+      setFeedback("", "");
+      showMode("email-link", linkEmail);
+      announce("Opened Email Link sign-in.");
+    });
+  }
+  if (openAdminLoginBtn) {
+    openAdminLoginBtn.addEventListener("click", () => {
+      setFeedback("", "");
+      showMode("admin", adminUsernameInput);
+      announce("Opened Admin Login.");
+    });
+  }
+
+  // Dedicated Admin Login (Username + Password only — NO forgot password or sign up)
+  if (panelAdmin) {
+    panelAdmin.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      clearAllInvalid();
+      const usernameVal = ((adminUsernameInput && adminUsernameInput.value) || "").trim();
+      const passVal = (adminPasswordInput && adminPasswordInput.value) || "";
+      if (!usernameVal) {
+        setInvalid(adminUsernameInput, true);
+        setFeedback("Please enter your administrator username.", "err");
+        if (adminUsernameInput) adminUsernameInput.focus();
+        return;
+      }
+      if (!passVal) {
+        setInvalid(adminPasswordInput, true);
+        setFeedback("Please enter your administrator password.", "err");
+        if (adminPasswordInput) adminPasswordInput.focus();
+        return;
+      }
+      setBusy(true);
+      setFeedback("", "");
+      try {
+        const res = await fetch(`${API_BASE}/api/admin/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: usernameVal, password: passVal }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.token) {
+          setInvalid(adminPasswordInput, true);
+          setFeedback(data.error || "Invalid administrator username or password.", "err");
+          return;
+        }
+        try {
+          sessionStorage.setItem(
+            ADMIN_SESSION_KEY,
+            JSON.stringify({
+              token: data.token,
+              username: data.username || usernameVal,
+              expiresAt: data.expiresAt || "",
+            })
+          );
+        } catch {}
+        if (adminPasswordInput) adminPasswordInput.value = "";
+        setFeedback("Admin login successful.", "ok");
+        renderAdminSignedIn(data.username || usernameVal);
+      } catch {
+        setFeedback("Unable to reach the admin sign-in server. Please check your internet connection.", "err");
+      } finally {
+        setBusy(false);
       }
     });
-  });
+  }
 
   // Password show/hide toggles
   formsView.querySelectorAll("[data-toggle-password]").forEach((btn) => {
@@ -944,13 +1030,18 @@ function initAuthPanel() {
     });
   }
 
-  // Sign Out
+  // Sign Out (clears both standard account and Admin session)
   const signOutBtn = document.getElementById("auth-signout-btn");
   if (signOutBtn) {
     signOutBtn.addEventListener("click", async () => {
+      try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch {}
       try {
         await signOut(auth);
       } catch {}
+      if (launchWorkspaceBtn) {
+        launchWorkspaceBtn.href = `${API_BASE}/`;
+        launchWorkspaceBtn.textContent = "Open Web App";
+      }
       renderSignedOut();
       showMode("signin");
       setFeedback("You have been signed out.", "ok");
@@ -991,7 +1082,24 @@ function initAuthPanel() {
     } else if (user && !user.emailVerified && currentMode === "verify") {
       pendingVerifyUser = user;
     } else {
-      renderSignedOut();
+      let activeAdminUsername = "";
+      try {
+        const raw = sessionStorage.getItem(ADMIN_SESSION_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const notExpired = !parsed.expiresAt || new Date(parsed.expiresAt).getTime() > Date.now();
+          if (parsed.token && parsed.username && notExpired) {
+            activeAdminUsername = parsed.username;
+          } else if (!notExpired) {
+            sessionStorage.removeItem(ADMIN_SESSION_KEY);
+          }
+        }
+      } catch {}
+      if (activeAdminUsername) {
+        renderAdminSignedIn(activeAdminUsername);
+      } else {
+        renderSignedOut();
+      }
     }
   });
 }

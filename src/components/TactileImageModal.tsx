@@ -20,10 +20,13 @@ import {
   exportTactileSvg,
   loadImageElement,
   renderTactilePreviewCanvas,
+  TACTILE_DEVICE_PRESETS,
   TACTILE_MODE_INFO,
+  TactileBookPlacement,
   TactileConversionMode,
   TactileConversionOptions,
-  TactileConversionResult
+  TactileConversionResult,
+  TactileTargetDevicePreset
 } from '../utils/tactileImageEngine';
 import { screenReader } from '../utils/screenReaderAssistant';
 import { saveExportToLibraryOrDownload } from '../utils/sbrailleLibraryStore';
@@ -40,6 +43,9 @@ interface TactileImageModalProps {
     widthCells: number;
     heightLines: number;
     resolution: '6dot' | '8dot';
+    placement?: TactileBookPlacement;
+    includeCaption?: boolean;
+    targetPreset?: TactileTargetDevicePreset;
   }) => void;
 }
 
@@ -64,6 +70,22 @@ export const TactileImageModal: React.FC<TactileImageModalProps> = ({
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [previewStyle, setPreviewStyle] = useState<'paper' | 'dark'>('paper');
   const [copied, setCopied] = useState<boolean>(false);
+  const [targetPreset, setTargetPreset] = useState<TactileTargetDevicePreset>('index-v5');
+  const [placement, setPlacement] = useState<TactileBookPlacement>('inline');
+  const [includeCaption, setIncludeCaption] = useState<boolean>(true);
+
+  const applyDevicePreset = (presetId: TactileTargetDevicePreset) => {
+    setTargetPreset(presetId);
+    const preset = TACTILE_DEVICE_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    setOptions((prev) => ({
+      ...prev,
+      resolution: preset.recommendedResolution,
+      mode: preset.recommendedMode,
+      widthCells: Math.min(safeMaxWidth, preset.maxWidthCells, preset.recommendedWidthCells)
+    }));
+    screenReader.announce(`Applied tactile preset: ${preset.label}`, 'polite');
+  };
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -232,7 +254,10 @@ export const TactileImageModal: React.FC<TactileImageModalProps> = ({
       caption: (options.caption || '').trim(),
       widthCells: result.widthCells,
       heightLines: result.heightLines,
-      resolution: result.resolution
+      resolution: result.resolution,
+      placement,
+      includeCaption,
+      targetPreset
     });
     onClose();
   };
@@ -369,11 +394,70 @@ export const TactileImageModal: React.FC<TactileImageModalProps> = ({
               </div>
             )}
 
+            {/* Target Embosser / Braille Display Preset */}
+            <div className="space-y-1.5">
+              <label htmlFor="tactile-device-preset" className="block text-xs font-semibold text-slate-200">
+                Target Embosser or Braille Display
+              </label>
+              <select
+                id="tactile-device-preset"
+                value={targetPreset}
+                onChange={(e) => applyDevicePreset(e.target.value as TactileTargetDevicePreset)}
+                className="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2.5 text-sm text-white min-h-[44px] focus:outline-none"
+              >
+                {TACTILE_DEVICE_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.label}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-slate-400">
+                {TACTILE_DEVICE_PRESETS.find((p) => p.id === targetPreset)?.description}
+              </p>
+            </div>
+
+            {/* Placement inside Braille Book */}
+            <div className="space-y-1.5">
+              <div className="text-xs font-semibold text-slate-200">Insert Placement in Braille Book</div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {([
+                  ['inline', 'Inline at cursor'],
+                  ['full-page', 'Full page'],
+                  ['end', 'End of book']
+                ] as const).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    aria-pressed={placement === val}
+                    onClick={() => setPlacement(val)}
+                    className={`px-2 py-2 rounded-xl border text-xs font-semibold min-h-[40px] cursor-pointer transition ${
+                      placement === val
+                        ? 'bg-emerald-500/15 border-emerald-400 text-emerald-100'
+                        : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-slate-500'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Caption / Alt-Text */}
             <div className="space-y-1.5">
-              <label htmlFor="tactile-caption" className="block text-xs font-semibold text-slate-200">
-                Image Caption / Tactile Title (optional)
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="tactile-caption" className="block text-xs font-semibold text-slate-200">
+                  Figure Title / Tactile Caption
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includeCaption}
+                    onChange={(e) => setIncludeCaption(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded accent-amber-400"
+                  />
+                  <span>Include label</span>
+                </label>
+              </div>
               <input
                 id="tactile-caption"
                 type="text"

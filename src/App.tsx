@@ -1798,42 +1798,67 @@ export default function App() {
       widthCells: number;
       heightLines: number;
       resolution: '6dot' | '8dot';
+      placement?: 'inline' | 'full-page' | 'end';
+      includeCaption?: boolean;
+      targetPreset?: string;
     }) => {
-      const captionLine = payload.caption ? `[Tactile Image: ${payload.caption}]` : '';
-      const rawBlockAscii = captionLine
-        ? `${captionLine}\n${payload.asciiText}`
-        : payload.asciiText;
-      const rawBlockUnicode = captionLine
-        ? `${captionLine}\n${payload.unicodeText}`
-        : payload.unicodeText;
+      const placement = payload.placement || 'inline';
+      const existingText = editorMode === 'braille' ? directInputTextRef.current : rawAscii;
+      const existingCount = (existingText.match(/\[(?:Figure\s+\d+|Tactile Image)\s*:/gi) || []).length;
+      const figureNumber = existingCount + 1;
+      const captionLine =
+        payload.includeCaption === false
+          ? ''
+          : payload.caption
+          ? `[Figure ${figureNumber}: ${payload.caption}]`
+          : `[Figure ${figureNumber}: Tactile Diagram]`;
 
-      // Insert tactile cells directly at the end of the active document and keep Braille dots & ASCII synced
-      setRawAscii((prev) => {
-        const sep = prev.length > 0 && !prev.endsWith('\n') ? '\n\n' : prev.length > 0 ? '\n' : '';
-        return `${prev}${sep}${rawBlockAscii}\n`;
-      });
+      const coreAscii = captionLine ? `${captionLine}\n${payload.asciiText}` : payload.asciiText;
+      const coreUnicode = captionLine ? `${captionLine}\n${payload.unicodeText}` : payload.unicodeText;
+      const rawBlockAscii = placement === 'full-page' ? `\f\n${coreAscii}\n\f\n` : coreAscii;
+      const rawBlockUnicode = placement === 'full-page' ? `\f\n${coreUnicode}\n\f\n` : coreUnicode;
+
+      const spliceAtCursor = (source: string, block: string, cursorIdx: number): string => {
+        if (placement === 'end' || source.length === 0) {
+          const sep = source.length > 0 && !source.endsWith('\n') ? '\n\n' : source.length > 0 ? '\n' : '';
+          return `${source}${sep}${block}\n`;
+        }
+        const safeIdx = Math.max(0, Math.min(source.length, cursorIdx));
+        const before = source.slice(0, safeIdx);
+        const after = source.slice(safeIdx);
+        const leadSep = before.length > 0 && !before.endsWith('\n') ? '\n\n' : before.length > 0 && placement === 'full-page' ? '\n' : '';
+        const trailSep = after.length > 0 && !after.startsWith('\n') ? '\n\n' : '\n';
+        return `${before}${leadSep}${block}${trailSep}${after}`;
+      };
+
+      const cursorIdx = savedCursorIndexRef.current || 0;
+
+      // Insert tactile block inline or as dedicated plate while keeping Braille dots & ASCII synced
+      setRawAscii((prev) => spliceAtCursor(prev, rawBlockAscii, cursorIdx));
 
       if (editorMode === 'braille') {
         const chosenBlock = directBrailleFormat === 'ascii' ? rawBlockAscii : rawBlockUnicode;
-        setDirectInputText((prev) => {
-          const sep = prev.length > 0 && !prev.endsWith('\n') ? '\n\n' : prev.length > 0 ? '\n' : '';
-          return `${prev}${sep}${chosenBlock}\n`;
-        });
+        setDirectInputText((prev) => spliceAtCursor(prev, chosenBlock, cursorIdx));
       } else {
         // Switch cleanly to Direct Braille mode so tactile cells stay crisp & unmangled by print translation
         setEditorMode('braille');
         setDirectInputText(() => {
-          const sep = rawAscii.length > 0 && !rawAscii.endsWith('\n') ? '\n\n' : rawAscii.length > 0 ? '\n' : '';
           const base = directBrailleFormat === 'ascii' ? rawAscii : asciiToUnicodeEditable(rawAscii);
           const chosenBlock = directBrailleFormat === 'ascii' ? rawBlockAscii : rawBlockUnicode;
-          return `${base}${sep}${chosenBlock}\n`;
+          return spliceAtCursor(base, chosenBlock, Math.min(base.length, cursorIdx));
         });
       }
 
       setHasActiveDocument(true);
       setSaveStatus('saving');
+      const placeDesc =
+        placement === 'full-page'
+          ? 'on a dedicated full page'
+          : placement === 'end'
+          ? 'at the end of your document'
+          : 'inline at the cursor';
       screenReader.announce(
-        `Inserted ${payload.widthCells} by ${payload.heightLines} tactile image${payload.caption ? `: ${payload.caption}` : ''} into your document.`,
+        `Inserted Figure ${figureNumber}${payload.caption ? ` (${payload.caption})` : ''}, ${payload.widthCells} by ${payload.heightLines} tactile image, ${placeDesc}.`,
         'assertive'
       );
     },

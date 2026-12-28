@@ -756,9 +756,44 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
       }
 
       if (!res.ok || !data.user || !data.userToken) {
+        // Fallback: also check dedicated /api/admin/login for environment/claimed administrator credentials
+        try {
+          const adminRes = await fetch('/api/admin/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: cleanId, password: loginPassword }),
+          });
+          const adminData = await adminRes.json().catch(() => ({}));
+          if (adminRes.ok && adminData.token) {
+            try {
+              sessionStorage.setItem(
+                'sbraille_admin_session_v1',
+                JSON.stringify({
+                  token: adminData.token,
+                  username: adminData.username || cleanId,
+                  expiresAt: adminData.expiresAt || new Date(Date.now() + 4 * 3600 * 1000).toISOString(),
+                })
+              );
+            } catch {
+              // Ignore storage error
+            }
+            setLoginPassword('');
+            setStatusMessage(`Signed in as Administrator (${adminData.username || cleanId}).`);
+            screenReader.announce(
+              `Signed in as Administrator ${adminData.username || cleanId}. Opening Admin Panel.`,
+              'assertive'
+            );
+            if (onOpenAdminPanel) {
+              onOpenAdminPanel();
+            }
+            return;
+          }
+        } catch {
+          // Fall through to standard error message
+        }
         const msg =
           data.error ||
-          'Invalid username or password. Please verify your credentials or create a free Personal Account.';
+          'Invalid administrator username or password.';
         setErrorMsg(msg);
         screenReader.announce(msg, 'assertive');
         return;
@@ -3350,26 +3385,125 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                   aria-labelledby="sbraille-google-signin-heading"
                   className="p-6 sm:p-7 rounded-2xl bg-slate-950 border border-slate-800 space-y-5"
                 >
-                  <div className="space-y-2">
-                    <h2
-                      id="sbraille-google-signin-heading"
-                      className="font-display text-2xl font-bold text-white leading-tight text-balance"
-                    >
-                      Sign in or create account
-                    </h2>
-                    <p className="text-sm text-slate-300 leading-relaxed">
-                      One permanent SBraille account works across sbraille.ai.studio, sbraille.github.io, Windows, Linux,
-                      and Android. Choose Google, Email &amp; Password, or a one-tap Email Link.
-                    </p>
-                  </div>
+                  {!showDirectAccountLogin ? (
+                    <>
+                      <div className="space-y-2">
+                        <h2
+                          id="sbraille-google-signin-heading"
+                          className="font-display text-2xl font-bold text-white leading-tight text-balance"
+                        >
+                          Sign in to SBraille
+                        </h2>
+                        <p className="text-sm text-slate-300 leading-relaxed">
+                          One account works across sbraille.github.io, SBraille Web, Windows, Linux, macOS, and Android.
+                        </p>
+                      </div>
 
-                  <FirebaseAuthPanel
-                    onAuthenticated={handleFirebaseAuthenticated}
-                    requireVerifiedEmail
-                    onError={setErrorMsg}
-                    onStatus={setStatusMessage}
-                    googleButtonId="sbraille-google-signin-btn"
-                  />
+                      <FirebaseAuthPanel
+                        onAuthenticated={handleFirebaseAuthenticated}
+                        requireVerifiedEmail
+                        onError={setErrorMsg}
+                        onStatus={setStatusMessage}
+                        onOpenAdminLogin={() => {
+                          setErrorMsg('');
+                          setStatusMessage('');
+                          setShowDirectAccountLogin(true);
+                          setTimeout(() => loginInputRef.current?.focus(), 60);
+                          screenReader.announce('Opened Admin Login screen. Enter username and password.', 'polite');
+                        }}
+                        googleButtonId="sbraille-google-signin-btn"
+                      />
+                    </>
+                  ) : (
+                    <form
+                      onSubmit={handleUsernamePasswordLogin}
+                      className="space-y-4"
+                      aria-labelledby="sbraille-admin-login-heading"
+                    >
+                      <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
+                        <h2
+                          id="sbraille-admin-login-heading"
+                          className="font-display text-2xl font-bold text-white leading-tight"
+                        >
+                          Admin Login
+                        </h2>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setErrorMsg('');
+                            setStatusMessage('');
+                            setShowDirectAccountLogin(false);
+                            screenReader.announce('Returned to standard sign in.', 'polite');
+                          }}
+                          className="text-xs font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-4 cursor-pointer min-h-[36px] px-2"
+                        >
+                          Back to Sign In
+                        </button>
+                      </div>
+
+                      <p className="text-sm text-slate-300 leading-relaxed">
+                        Sign in using your assigned administrator username and password.
+                      </p>
+
+                      <div>
+                        <label
+                          htmlFor="sbraille-login-identifier"
+                          className="block text-sm font-semibold text-slate-100 mb-1.5"
+                        >
+                          Administrator Username
+                        </label>
+                        <input
+                          ref={loginInputRef}
+                          id="sbraille-login-identifier"
+                          type="text"
+                          required
+                          autoComplete="username"
+                          value={loginIdentifier}
+                          onChange={(e) => setLoginIdentifier(e.target.value)}
+                          placeholder="Enter admin username"
+                          className="w-full min-h-[48px] px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="sbraille-login-password"
+                          className="block text-sm font-semibold text-slate-100 mb-1.5"
+                        >
+                          Password
+                        </label>
+                        <div className="relative">
+                          <input
+                            id="sbraille-login-password"
+                            type={showLoginPassword ? 'text' : 'password'}
+                            required
+                            autoComplete="current-password"
+                            value={loginPassword}
+                            onChange={(e) => setLoginPassword(e.target.value)}
+                            placeholder="Enter admin password"
+                            className="w-full min-h-[48px] pl-3.5 pr-12 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowLoginPassword((prev) => !prev)}
+                            aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1 cursor-pointer"
+                          >
+                            {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="w-full min-h-[50px] py-3 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-slate-950 font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer"
+                      >
+                        <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>{submitting ? 'Signing In...' : 'Sign In as Admin'}</span>
+                      </button>
+                    </form>
+                  )}
 
                   <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700">
                     <input
@@ -3426,91 +3560,6 @@ export const WelcomeAccessModal: React.FC<WelcomeAccessModalProps> = ({
                       .
                     </span>
                   </div>
-
-                  <div className="pt-1 flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setErrorMsg('');
-                        setStatusMessage('');
-                        setShowDirectAccountLogin((prev) => {
-                          const next = !prev;
-                          if (next) {
-                            setTimeout(() => loginInputRef.current?.focus(), 60);
-                          }
-                          return next;
-                        });
-                      }}
-                      className="text-[11px] font-medium text-slate-500 hover:text-slate-300 underline cursor-pointer"
-                    >
-                      {showDirectAccountLogin ? 'Hide sign-in form' : 'Account sign-in'}
-                    </button>
-                  </div>
-
-                  {showDirectAccountLogin && (
-                    <form
-                      onSubmit={handleUsernamePasswordLogin}
-                      className="pt-3 border-t border-slate-800 space-y-3"
-                    >
-                      <div>
-                        <label
-                          htmlFor="sbraille-login-identifier"
-                          className="block text-xs font-bold text-slate-200 mb-1"
-                        >
-                          Username or E-Mail
-                        </label>
-                        <input
-                          ref={loginInputRef}
-                          id="sbraille-login-identifier"
-                          type="text"
-                          required
-                          autoComplete="username"
-                          value={loginIdentifier}
-                          onChange={(e) => setLoginIdentifier(e.target.value)}
-                          placeholder="Enter username or email"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
-                        />
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="sbraille-login-password"
-                          className="block text-xs font-bold text-slate-200 mb-1"
-                        >
-                          Password
-                        </label>
-                        <div className="relative">
-                          <input
-                            id="sbraille-login-password"
-                            type={showLoginPassword ? 'text' : 'password'}
-                            required
-                            autoComplete="current-password"
-                            value={loginPassword}
-                            onChange={(e) => setLoginPassword(e.target.value)}
-                            placeholder="Enter password"
-                            className="w-full pl-3.5 pr-12 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowLoginPassword((prev) => !prev)}
-                            aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1 cursor-pointer"
-                          >
-                            {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                          </button>
-                        </div>
-                      </div>
-
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className="w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
-                      >
-                        <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>{submitting ? 'Signing In...' : 'Sign In'}</span>
-                      </button>
-                    </form>
-                  )}
                 </section>
               </div>
               </div>

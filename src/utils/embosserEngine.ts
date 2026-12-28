@@ -3899,6 +3899,15 @@ export interface EmbossPayloadOptions {
   mandatoryLastLineAscii?: string;
 }
 
+export interface TactileBookFigure {
+  index: number;
+  figureNumber: number;
+  caption: string;
+  pageNumber: number;
+  lineIndex: number;
+  lineCount: number;
+}
+
 export interface BuiltEmbossPayload {
   bytes: Uint8Array;
   rawText: string;
@@ -3909,6 +3918,78 @@ export interface BuiltEmbossPayload {
   totalSheets: number;
   estimatedSeconds: number;
   byteLength: number;
+  tactilePageCount: number;
+  tactileFigureCount: number;
+}
+
+const TACTILE_MARKER_RE = /\[(Figure\s+(\d+)|Tactile Image)(?:\s*:\s*([^\]]*))?\]/i;
+
+function isHighDensityTactileLine(line: string): boolean {
+  if (!line || line.length < 6) return false;
+  const unicodeBraille = (line.match(/[\u2801-\u28ff]/g) || []).length;
+  if (unicodeBraille >= 6) return true;
+  const trimmed = line.replace(/\s+/g, '');
+  if (trimmed.length < 8) return false;
+  const graphicAscii = (trimmed.match(/[=#\-_:|/\\+*.,'`^~()[\]{}]/g) || []).length;
+  return graphicAscii / trimmed.length >= 0.72 && trimmed.length >= 10;
+}
+
+/**
+ * Scans formatted Braille book pages for inline or full-page tactile figures
+ * so embossers (Index V5, Braillo, ViewPlus Tiger) and refreshable Braille displays
+ * can protect graphic sheets from bleed-through and jump directly between figures.
+ */
+export function detectTactileFiguresInPages(pages: FormattedBook['pages']): TactileBookFigure[] {
+  const figures: TactileBookFigure[] = [];
+  let seq = 0;
+
+  for (const page of pages || []) {
+    const lines = page.unicodeLines?.length ? page.unicodeLines : page.lines || [];
+    for (let i = 0; i < lines.length; i++) {
+      const rawLine = lines[i] || '';
+      const markerMatch = TACTILE_MARKER_RE.exec(rawLine);
+      if (markerMatch) {
+        seq += 1;
+        const explicitNum = markerMatch[2] ? parseInt(markerMatch[2], 10) : seq;
+        const caption = (markerMatch[3] || '').trim() || `Tactile Figure ${explicitNum}`;
+        let span = 1;
+        while (i + span < lines.length && (lines[i + span] || '').trim().length > 0 && span < 42) {
+          span += 1;
+        }
+        figures.push({
+          index: seq - 1,
+          figureNumber: explicitNum,
+          caption,
+          pageNumber: page.pageNumber,
+          lineIndex: i,
+          lineCount: span,
+        });
+        i += Math.max(0, span - 1);
+        continue;
+      }
+      // Also detect untagged multi-line tactile dot art blocks
+      if (isHighDensityTactileLine(rawLine)) {
+        let span = 1;
+        while (i + span < lines.length && isHighDensityTactileLine(lines[i + span] || '') && span < 42) {
+          span += 1;
+        }
+        if (span >= 3) {
+          seq += 1;
+          figures.push({
+            index: seq - 1,
+            figureNumber: seq,
+            caption: `Tactile Graphic ${seq}`,
+            pageNumber: page.pageNumber,
+            lineIndex: i,
+            lineCount: span,
+          });
+          i += span - 1;
+        }
+      }
+    }
+  }
+
+  return figures;
 }
 
 /**
@@ -4111,7 +4192,12 @@ export function buildEmbosserResetBytes(ejectPage = true): Uint8Array {
 /**
  * Generates hardware escape init sequence for all supported embosser families.
  */
-export function buildHardwareInitHeader(model: EmbosserDeviceModel, settings: PageLayoutSettings, config: EmbosserConfig): string {
+export function buildHardwareInitHeader(
+  model: EmbosserDeviceModel,
+  settings: PageLayoutSettings,
+  config: EmbosserConfig,
+  hasTactileGraphics = false
+): string {
   if (!config.sendHardwareInit) return '';
   const profile = getEmbosserProtocolProfile(model);
   if (profile.isSwellGraphics) return '';
@@ -4125,7 +4211,9 @@ export function buildHardwareInitHeader(model: EmbosserDeviceModel, settings: Pa
     const bt = config.eightDot && model.supports8Dot ? 1 : 0;
     const dp = config.interpoint && model.supportsInterpoint ? 2 : 1;
     const mc = Math.min(99, Math.max(1, config.copies));
-    return `\x1bDBT${bt},DP${dp},CH${chNum},LP${lpNum},MC${mc};`;
+    // Standard Index V5 5.0mm line spacing (LS50) ensures raised tactile graphic dots align evenly without overlapping
+    const lsClause = hasTactileGraphics ? ',LS50' : '';
+    return `\x1bDBT${bt},DP${dp},CH${chNum},LP${lpNum},MC${mc}${lsClause};`;
   }
   if (profile.id === 'braillo') {
     const ch = String(chNum).padStart(2, '0');
@@ -4226,11 +4314,24 @@ export function buildEmbossPayload(
     ? Math.max(10, (options.maxCharsPerLine || 40) + leftMarginAllowance)
     : Math.max(10, (settings.charsPerLine || 40) + leftMarginAllowance);
 
+  const tactileFigures = detectTactileFiguresInPages(selectedPages);
+  const tactilePageSet = new Set(tactileFigures.map((f) => f.pageNumber));
+  const hasTactileGraphics = tactileFigures.length > 0;
+
   const previewPages: { pageNumber: number; side: 'Front' | 'Back'; lines: string[] }[] = [];
   const renderedSingleCopyPages: string[] = [];
 
-  selectedPages.forEach((page, idx) => {
-    const isBackSide = useInterpoint && idx % 2 === 1;
+  let sheetSideIdx = 0;
+  selectedPages.forEach((page) => {
+    const pageHasTactile = tactilePageSet.has(page.pageNumber);
+    // On interpoint runs (Index V5, Braillo, etc.), start tactile plates on a fresh Front side
+    // and leave the reverse blank so raised diagrams never suffer back-side bleed-through.
+    if (useInterpoint && pageHasTactile && sheetSideIdx % 2 === 1) {
+      renderedSingleCopyPages.push('');
+      sheetSideIdx += 1;
+    }
+
+    const isBackSide = useInterpoint && sheetSideIdx % 2 === 1;
     const clampedLines = page.lines.slice(0, maxLines).map((l) => l.slice(0, maxChars));
 
     const processedLines = applyInterpointMirror(clampedLines, settings, isBackSide, config.mirrorMargins);
@@ -4240,12 +4341,18 @@ export function buildEmbossPayload(
       lines: processedLines
     });
     renderedSingleCopyPages.push(processedLines.join(eol));
+    sheetSideIdx += 1;
+
+    if (useInterpoint && pageHasTactile) {
+      renderedSingleCopyPages.push('');
+      sheetSideIdx += 1;
+    }
   });
 
   const pageSeparator = config.formFeedBetweenPages ? `${eol}\x0c` : eol;
 
   // If hardware init handles copies (e.g., Index MC parameter), send body once; otherwise duplicate copies (collated or uncollated)
-  const initHeader = buildHardwareInitHeader(model, settings, { ...config, copies });
+  const initHeader = buildHardwareInitHeader(model, settings, { ...config, copies }, hasTactileGraphics);
   const hardwareHandlesCopies = Boolean(config.sendHardwareInit && model.initType === 'index-v5');
   let repeatedCopies: string;
   if (hardwareHandlesCopies || copies <= 1) {
@@ -4293,7 +4400,9 @@ export function buildEmbossPayload(
     totalPagesAllCopies,
     totalSheets,
     estimatedSeconds,
-    byteLength: bytes.length
+    byteLength: bytes.length,
+    tactilePageCount: tactilePageSet.size,
+    tactileFigureCount: tactileFigures.length,
   };
 }
 

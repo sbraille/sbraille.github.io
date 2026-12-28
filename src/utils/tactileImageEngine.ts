@@ -556,19 +556,117 @@ export function exportTactilePngDataUrl(result: TactileConversionResult, caption
   return canvas.toDataURL('image/png');
 }
 
+export type TactileTargetDevicePreset =
+  | 'index-v5'
+  | 'viewplus-tiger'
+  | 'braillo'
+  | 'swell-paper'
+  | 'braille-display'
+  | 'universal-brf';
+
+export type TactileBookPlacement = 'inline' | 'full-page' | 'end';
+
+export interface TactileDevicePresetInfo {
+  id: TactileTargetDevicePreset;
+  label: string;
+  description: string;
+  recommendedResolution: TactileDotResolution;
+  recommendedMode: TactileConversionMode;
+  recommendedWidthCells: number;
+  maxWidthCells: number;
+}
+
+export const TACTILE_DEVICE_PRESETS: TactileDevicePresetInfo[] = [
+  {
+    id: 'index-v5',
+    label: 'Index V5 (FanFold-D / Everest-D / Basic-D / BrailleBox)',
+    description: 'Optimized 6-dot tactile outlines with standard 5mm spacing for Index V5 embossers.',
+    recommendedResolution: '6dot',
+    recommendedMode: 'edges',
+    recommendedWidthCells: 34,
+    maxWidthCells: 42
+  },
+  {
+    id: 'viewplus-tiger',
+    label: 'ViewPlus Tiger / Columbia / Delta',
+    description: 'High-detail 8-dot graphics tuned for Tiger embossers and dot-plus printers.',
+    recommendedResolution: '8dot',
+    recommendedMode: 'floyd-steinberg',
+    recommendedWidthCells: 36,
+    maxWidthCells: 44
+  },
+  {
+    id: 'braillo',
+    label: 'Braillo Interpoint Press (200 / 300 / 400 / 600)',
+    description: 'Bold 6-dot single-pass outlines engineered for high-speed tractor-fed presses.',
+    recommendedResolution: '6dot',
+    recommendedMode: 'edges',
+    recommendedWidthCells: 34,
+    maxWidthCells: 42
+  },
+  {
+    id: 'swell-paper',
+    label: 'Swell Paper / PIAF / Zyfuse (Vector SVG)',
+    description: 'Crisp high-contrast raised outlines for thermal swell-paper heaters.',
+    recommendedResolution: '6dot',
+    recommendedMode: 'edges',
+    recommendedWidthCells: 32,
+    maxWidthCells: 42
+  },
+  {
+    id: 'braille-display',
+    label: 'Refreshable Braille Display (Dot Pad / Monarch / Canute / 32–40 Cell)',
+    description: 'High-detail 8-dot Unicode graphic sized cleanly for refreshable tactile & Braille displays.',
+    recommendedResolution: '8dot',
+    recommendedMode: 'edges',
+    recommendedWidthCells: 28,
+    maxWidthCells: 32
+  },
+  {
+    id: 'universal-brf',
+    label: 'Universal 6-Dot BRF (All Embossers)',
+    description: 'Safe 6-dot ASCII-compatible block that opens in every Braille embosser & editor.',
+    recommendedResolution: '6dot',
+    recommendedMode: 'edges',
+    recommendedWidthCells: 30,
+    maxWidthCells: 40
+  }
+];
+
+export function countExistingTactileFigures(text: string): number {
+  if (!text) return 0;
+  const matches = text.match(/\[(?:Figure\s+\d+|Tactile Image)\s*:/gi);
+  return matches ? matches.length : 0;
+}
+
 /**
  * Formats the converted tactile graphic ready for insertion directly inside an SBraille document.
  */
 export function formatTactileForDocument(
   result: TactileConversionResult,
-  options: { format: 'unicode' | 'ascii'; caption?: string }
+  options: {
+    format: 'unicode' | 'ascii';
+    caption?: string;
+    figureNumber?: number;
+    includeCaption?: boolean;
+    placement?: TactileBookPlacement;
+  }
 ): string {
   const body = options.format === 'ascii' ? result.asciiText : result.unicodeText;
   const trimmedCaption = (options.caption || '').trim();
-  if (!trimmedCaption) {
-    return `\n${body}\n`;
+  const shouldCaption = options.includeCaption !== false;
+  const label = shouldCaption
+    ? options.figureNumber && options.figureNumber > 0
+      ? `[Figure ${options.figureNumber}: ${trimmedCaption || 'Tactile Diagram'}]`
+      : trimmedCaption
+      ? `[Tactile Image: ${trimmedCaption}]`
+      : '[Tactile Image]'
+    : '';
+  const inner = label ? `${label}\n${body}` : body;
+  if (options.placement === 'full-page') {
+    return `\f\n${inner}\n\f\n`;
   }
-  return `\n[Tactile Image: ${trimmedCaption}]\n${body}\n`;
+  return `\n${inner}\n`;
 }
 
 /**

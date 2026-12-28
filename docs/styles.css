@@ -45,6 +45,10 @@ html[data-theme="light"] {
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html {
   scroll-behavior: smooth;
   font-size: 16px;
@@ -2803,5 +2807,98 @@ details.faq-item[open] summary::after {
     max-width: none;
   }
 }
+/* Clean Auth Secondary Actions & Dedicated Mode Headers */
+.auth-secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+}
 
+.auth-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
 
+.auth-secondary-btn:hover,
+.auth-secondary-btn:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent-hover);
+}
+
+.auth-secondary-btn.is-admin {
+  border-color: rgba(245, 158, 11, 0.45);
+  color: var(--accent-hover);
+}
+
+.auth-mode-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+
+.auth-mode-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.auth-admin-note {
+  font-size: 0.86rem;
+  color: var(--text-subtle);
+  line-height: 1.5;
+}
+
+.welcome-hub-simple {
+  align-items: center;
+}
+
+.welcome-simple-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 8px 4px;
+}
+
+.welcome-simple-title {
+  font-size: clamp(2rem, 3.8vw, 3rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.welcome-simple-lead {
+  font-size: 1.04rem;
+  line-height: 1.65;
+  color: var(--text-muted);
+  max-width: 54ch;
+}
+
+@media (max-width: 720px) {
+  .auth-secondary-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

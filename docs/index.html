@@ -96,26 +96,16 @@
     </header>
 
     <main id="main">
-      <!-- 1. AI Studio-Style Welcome & Sign-In Screen (First on Home Page) -->
+      <!-- 1. Calm, Simple SBraille Welcome & Sign-In Screen -->
       <section class="welcome-hub" id="account" aria-labelledby="welcome-main-heading">
         <div class="container">
-          <div class="welcome-hub-grid">
-            <!-- Left Column: Unified SBraille Welcome Screen -->
-            <div class="welcome-panel">
-              <div class="welcome-meta">
-                <strong>Version 1.0</strong>
-                <span aria-hidden="true">·</span>
-                <span>Screen-Reader First</span>
-                <span aria-hidden="true">·</span>
-                <span>Created by Shahid Sohail Zafar</span>
-              </div>
-
-              <div>
-                <h1 id="welcome-main-heading" class="welcome-title">Every dot, on every device, every where.</h1>
-              </div>
-
-              <p class="welcome-lead">
-                SBraille is a calm, offline-ready Braille transcriber, tactile graphics converter, and hardware publishing suite built for blind readers, students, educators, and Braille presses — working naturally alongside NVDA, JAWS, Narrator, TalkBack, VoiceOver, and Orca.
+          <div class="welcome-hub-grid welcome-hub-simple">
+            <!-- Left Column: Essential Welcome Info & Rotating Welcome Voice -->
+            <div class="welcome-simple-panel">
+              <p class="kicker">SBraille Version 1.0 · By Shahid Sohail Zafar</p>
+              <h1 id="welcome-main-heading" class="welcome-simple-title">Every dot, on every device, every where.</h1>
+              <p class="welcome-simple-lead">
+                Accessible, offline-ready Braille publishing with 372 tables, 260 embossers, and 73 refreshable Braille displays — built Braille-first for screen readers.
               </p>
 
               <!-- Rotating 5-Voice Natural Studio Welcome Audio Controls -->
@@ -138,103 +128,35 @@
                 </span>
               </div>
 
-              <!-- Primary Action Row -->
               <div class="welcome-cta-row">
                 <a class="btn btn-primary" href="downloads.html">Download Installers</a>
                 <a class="btn btn-secondary" href="guide.html">User Guide</a>
-                <a class="btn-link" href="#demo-videos">Watch Studio Demos</a>
-              </div>
-
-              <p class="welcome-build-line tabular">
-                <span id="latest-build-stamp" data-built-at="2026-12-28T09:03:58.286Z">Latest installer build: <strong>v1.0.9</strong></span>
-                <span aria-hidden="true">·</span>
-                <a href="downloads.html">View all platform downloads</a>
-              </p>
-
-              <!-- Unified 4-Item Coverage Summary -->
-              <div class="welcome-proof-strip" aria-label="SBraille coverage summary">
-                <div>
-                  <div class="welcome-proof-val">372</div>
-                  <div class="welcome-proof-lbl">Braille tables · 331 languages</div>
-                </div>
-                <div>
-                  <div class="welcome-proof-val">260</div>
-                  <div class="welcome-proof-lbl">Embossers · 33 brands</div>
-                </div>
-                <div>
-                  <div class="welcome-proof-val">73</div>
-                  <div class="welcome-proof-lbl">Braille displays · 19 brands</div>
-                </div>
-                <div>
-                  <div class="welcome-proof-val">Offline</div>
-                  <div class="welcome-proof-lbl">Daily check · auto sign-in</div>
-                </div>
-              </div>
-
-              <!-- Side-by-Side Edition Comparison (mirrors AI Studio welcome screen) -->
-              <div class="welcome-editions" aria-label="SBraille edition comparison">
-                <article class="edition-card">
-                  <div class="edition-head">
-                    <h2 class="edition-name">Personal Edition</h2>
-                    <span class="edition-tag">Free Forever</span>
-                  </div>
-                  <ul class="edition-list">
-                    <li><strong>Unlimited pages</strong> when typing manually with 6-Key Perkins entry</li>
-                    <li><strong>Any 1 page of your choice</strong> at a time for imported files (unlimited daily use)</li>
-                    <li><strong>All display views included</strong> (up to 32 Braille cells, Page, 6-Dot, ASCII &amp; Print)</li>
-                    <li><strong>Clean single-sided embossing &amp; saving</strong> with zero forced footer lines</li>
-                  </ul>
-                </article>
-
-                <article class="edition-card edition-card-pro">
-                  <div class="edition-head">
-                    <h2 class="edition-name">Full Pro &amp; Institutional</h2>
-                    <span class="edition-tag">1-Day Free Trial</span>
-                  </div>
-                  <ul class="edition-list">
-                    <li><strong>Unlimited multi-page books</strong> exported &amp; embossed together in one go</li>
-                    <li><strong>Custom Braille Table Editor</strong> to adjust or add dot rules for any language</li>
-                    <li><strong>Sighted Proofreading PDFs</strong>, PEF press files &amp; double-sided interpoint</li>
-                    <li>Verifies license online once every 24 hours (Automatic Sign-In supported)</li>
-                  </ul>
-                </article>
-              </div>
-
-              <!-- Quick Section Links -->
-              <div class="welcome-quick-links">
-                <div class="welcome-quick-links-left">
-                  <a href="#demo-videos">English &amp; Urdu Demos</a>
-                  <span aria-hidden="true">·</span>
-                  <a href="features.html">Urdu Grade 2 &amp; Features</a>
-                  <span aria-hidden="true">·</span>
-                  <a href="plans.html">Plans &amp; Pricing</a>
-                </div>
-                <a href="https://wa.me/923005155202" target="_blank" rel="noopener noreferrer">WhatsApp: +92 300 5155202</a>
+                <a class="btn-link" href="#demo-videos">Watch Demos</a>
               </div>
             </div>
 
-            <!-- Right Column: Permanent Account Sign-In Card (Preserves 100% of firebase-auth.js IDs) -->
+            <!-- Right Column: Simple Sign-In Card (Sign Up & Admin Login stay collapsed until selected) -->
             <section class="auth-card welcome-auth-card" aria-labelledby="auth-card-heading">
               <div class="welcome-auth-head">
-                <h2 id="auth-card-heading">Sign in or create account</h2>
-                <p>
-                  One permanent SBraille account works across sbraille.github.io, SBraille Web, Windows, Linux, and Android. Choose Google, Email &amp; Password, or a one-tap Email Link.
-                </p>
+                <h2 id="auth-card-heading">Sign in to SBraille</h2>
+                <p id="auth-card-subtitle">Use one account across web, Windows, Linux, macOS, and Android.</p>
               </div>
 
+              <!-- Shown ONLY when already signed in -->
               <div id="auth-signed-in-view" class="auth-signed-in" hidden>
                 <p class="auth-status auth-status-ok" id="auth-welcome-user" role="status" aria-live="polite"></p>
                 <p class="auth-plan-meta" id="auth-user-meta"></p>
-                <p class="auth-hint">Your account stays remembered automatically on this device.</p>
                 <div class="auth-btn-row">
-                  <a class="btn btn-primary" href="https://sbraille-1.ai.studio/" rel="noopener noreferrer">Launch Workspace</a>
-                  <button type="button" class="btn btn-secondary" id="auth-signout-btn">Sign Out</button>
+                  <a class="btn btn-primary" id="auth-launch-workspace-btn" href="https://sbraille-1.ai.studio/" rel="noopener noreferrer">Open Web App</a>
+                  <button type="button" class="btn btn-secondary" id="auth-signout-btn" aria-label="Sign out of your SBraille account">Sign Out</button>
                 </div>
               </div>
 
+              <!-- Shown ONLY when signed out -->
               <div id="auth-forms-view">
                 <p class="auth-status" id="auth-feedback" role="status" aria-live="polite"></p>
 
+                <!-- Primary Sign-In View (simple & clean by default) -->
                 <div id="auth-primary-controls">
                   <button type="button" class="btn-google" id="google-signin-btn">
                     <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -246,16 +168,11 @@
                     <span>Continue with Google</span>
                   </button>
 
-                  <div class="auth-divider" aria-hidden="true"><span>or use your email</span></div>
-
-                  <div class="tablist auth-tablist auth-tablist-3" id="auth-tabs" role="tablist" aria-label="Email account options">
-                    <button type="button" class="tab-btn" id="tab-signin" role="tab" aria-selected="true" aria-controls="panel-signin" data-auth="signin">Sign In</button>
-                    <button type="button" class="tab-btn" id="tab-signup" role="tab" aria-selected="false" aria-controls="panel-signup" tabindex="-1" data-auth="signup">Create Account</button>
-                    <button type="button" class="tab-btn" id="tab-email-link" role="tab" aria-selected="false" aria-controls="panel-email-link" tabindex="-1" data-auth="email-link">Email Link</button>
-                  </div>
+                  <div class="auth-divider" aria-hidden="true"><span>or sign in with email</span></div>
                 </div>
 
-                <form id="panel-signin" class="auth-form" role="tabpanel" aria-labelledby="tab-signin" novalidate>
+                <!-- 1. Standard Email & Password Sign-In Form -->
+                <form id="panel-signin" class="auth-form" novalidate>
                   <label class="auth-field" for="signin-email">
                     <span>Email Address</span>
                     <input type="email" id="signin-email" autocomplete="email" placeholder="name@example.com" required />
@@ -271,9 +188,21 @@
                     </div>
                   </div>
                   <button type="submit" class="btn btn-primary auth-submit" id="signin-submit-btn">Sign In</button>
+
+                  <div class="auth-secondary-actions" aria-label="More account options">
+                    <button type="button" class="auth-secondary-btn" id="open-signup-btn" aria-label="Sign up for a new free SBraille account">Sign Up</button>
+                    <button type="button" class="auth-secondary-btn" id="open-email-link-btn">Email Link</button>
+                    <button type="button" class="auth-secondary-btn is-admin" id="open-admin-login-btn" aria-label="Open Administrator username login">Admin Login</button>
+                  </div>
                 </form>
 
-                <form id="panel-signup" class="auth-form" role="tabpanel" aria-labelledby="tab-signup" hidden novalidate>
+                <!-- 2. Structured Sign-Up Form (ONLY shown when Sign Up button is pressed) -->
+                <form id="panel-signup" class="auth-form" hidden novalidate>
+                  <div class="auth-mode-header">
+                    <h3 id="signup-heading" class="auth-mode-title" tabindex="-1">Create Free Account</h3>
+                    <button type="button" class="auth-text-btn" data-back-to-signin>Back to Sign In</button>
+                  </div>
+
                   <fieldset class="auth-fieldset">
                     <legend class="auth-legend">Account Details</legend>
                     <label class="auth-field" for="signup-name">
@@ -316,7 +245,7 @@
                   </fieldset>
 
                   <fieldset class="auth-fieldset">
-                    <legend class="auth-legend">Contact &amp; Personal Details</legend>
+                    <legend class="auth-legend">Contact &amp; Role</legend>
                     <div class="auth-field">
                       <label for="signup-whatsapp">WhatsApp Number <span class="auth-req" aria-hidden="true">*</span></label>
                       <div class="auth-whatsapp-row">
@@ -418,13 +347,18 @@
                       <button type="button" class="auth-text-btn" id="refresh-captcha-btn">New question</button>
                     </div>
                     <input type="text" inputmode="numeric" id="signup-captcha-answer" autocomplete="off" placeholder="Type the number" aria-describedby="signup-captcha-hint" required />
-                    <span class="auth-hint" id="signup-captcha-hint">Simple spoken math question to block bots — no visual puzzles.</span>
+                    <span class="auth-hint" id="signup-captcha-hint">Simple spoken math question — no visual puzzles.</span>
                   </div>
                   <button type="submit" class="btn btn-primary auth-submit" id="signup-submit-btn">Create Free Account</button>
                 </form>
 
-                <form id="panel-email-link" class="auth-form" role="tabpanel" aria-labelledby="tab-email-link" hidden novalidate>
-                  <p class="auth-hint">Sign in with no password. Enter your email and we will send a one-tap link straight to your inbox.</p>
+                <!-- 3. Passwordless Email Link Form -->
+                <form id="panel-email-link" class="auth-form" hidden novalidate>
+                  <div class="auth-mode-header">
+                    <h3 class="auth-mode-title">Sign In with Email Link</h3>
+                    <button type="button" class="auth-text-btn" data-back-to-signin>Back to Sign In</button>
+                  </div>
+                  <p class="auth-hint">Enter your email and we will send a one-tap sign-in link to your inbox.</p>
                   <label class="auth-field" for="link-email">
                     <span>Email Address</span>
                     <input type="email" id="link-email" autocomplete="email" placeholder="name@example.com" required />
@@ -432,19 +366,45 @@
                   <button type="submit" class="btn btn-primary auth-submit" id="link-submit-btn">Send Sign-In Link</button>
                 </form>
 
+                <!-- 4. Dedicated Admin Login (Username + Password ONLY — NO Forgot Password or Sign Up) -->
+                <form id="panel-admin" class="auth-form" hidden novalidate>
+                  <div class="auth-mode-header">
+                    <h3 id="admin-login-heading" class="auth-mode-title" tabindex="-1">Admin Login</h3>
+                    <button type="button" class="auth-text-btn" data-back-to-signin>Back to Sign In</button>
+                  </div>
+                  <p class="auth-admin-note">Administrator sign-in using your assigned username and password.</p>
+                  <label class="auth-field" for="admin-login-username">
+                    <span>Administrator Username</span>
+                    <input type="text" id="admin-login-username" autocomplete="username" placeholder="Enter admin username" required />
+                  </label>
+                  <div class="auth-field">
+                    <label for="admin-login-password">Password</label>
+                    <div class="auth-pw-wrap">
+                      <input type="password" id="admin-login-password" autocomplete="current-password" placeholder="Enter admin password" required />
+                      <button type="button" class="auth-pw-toggle" data-toggle-password="admin-login-password" aria-pressed="false" aria-label="Show admin password">Show</button>
+                    </div>
+                  </div>
+                  <button type="submit" class="btn btn-primary auth-submit" id="admin-login-submit-btn">Sign In as Admin</button>
+                </form>
+
+                <!-- 5. Forgot Password Form (Standard Users Only — never shown on Admin Login) -->
                 <form id="panel-reset" class="auth-form" hidden novalidate>
-                  <p class="auth-hint">Enter your account email and we will send a secure link to reset your password.</p>
+                  <div class="auth-mode-header">
+                    <h3 class="auth-mode-title">Reset Password</h3>
+                    <button type="button" class="auth-text-btn" data-back-to-signin>Back to Sign In</button>
+                  </div>
+                  <p class="auth-hint">Enter your account email and we will send a link to reset your password.</p>
                   <label class="auth-field" for="reset-email">
                     <span>Email Address</span>
                     <input type="email" id="reset-email" autocomplete="email" placeholder="name@example.com" required />
                   </label>
                   <button type="submit" class="btn btn-primary auth-submit" id="reset-submit-btn">Send Reset Link</button>
-                  <button type="button" class="auth-text-btn auth-back-btn" data-back-to-signin>Back to Sign In</button>
                 </form>
 
+                <!-- 6. Email Verification Step -->
                 <div id="panel-verify" class="auth-form auth-step-panel" hidden>
                   <h3 id="verify-heading" tabindex="-1" class="auth-step-title">Verify your email address</h3>
-                  <p class="auth-hint">Open the verification link sent to <strong id="verify-target-email">your email</strong> (check Spam or Junk if you do not see it), then press the button below.</p>
+                  <p class="auth-hint">Open the verification link sent to <strong id="verify-target-email">your email</strong> (check Spam or Junk if needed), then press the button below.</p>
                   <button type="button" class="btn btn-primary auth-submit" id="verify-check-btn">I Verified — Continue</button>
                   <div class="auth-link-row">
                     <button type="button" class="auth-text-btn" id="verify-resend-btn">Resend email</button>
@@ -452,21 +412,16 @@
                   </div>
                 </div>
 
+                <!-- 7. Cross-device Email Link Confirmation -->
                 <form id="panel-complete-link" class="auth-form auth-step-panel" hidden novalidate>
                   <h3 class="auth-step-title">Confirm your email address</h3>
-                  <p class="auth-hint">Type the email address where you received the sign-in link to finish signing in safely.</p>
+                  <p class="auth-hint">Type the email address where you received the sign-in link to finish signing in.</p>
                   <label class="auth-field" for="complete-link-email">
                     <span>Email Address</span>
                     <input type="email" id="complete-link-email" autocomplete="email" placeholder="name@example.com" required />
                   </label>
                   <button type="submit" class="btn btn-primary auth-submit" id="complete-link-btn">Complete Sign-In</button>
                 </form>
-
-                <ul class="welcome-auth-points">
-                  <li>Free Personal Edition unlocked immediately after signing in</li>
-                  <li>Exports &amp; drafts save directly to your local SBraille Library folder</li>
-                  <li>Spoken math check on sign-up — zero visual CAPTCHAs</li>
-                </ul>
               </div>
             </section>
           </div>
