@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var APP_URL = "https://sbraille.ai.studio/";
+  var APP_URL = "https://sbraille-1.ai.studio/";
   var SITE_URL = "https://sbraille.github.io/";
   var WHATSAPP_NUMBER = "923005155202";
   var SUPPORT_EMAIL = "rjssz@live.com";
@@ -12,7 +12,7 @@
       title: "BrailleNote Touch Plus, Braille Sense 6 & Standalone Displays",
       note: "Built-in browsers like KeyWeb hide automatic install banners — use the Android APK or Google Chrome for full offline use.",
       steps: [
-        "Download SBraille-1.0.0-Android.apk from the Direct Downloads section above, or copy the web link below.",
+        "Download the latest Android APK (.apk) from the Direct Downloads section above, or copy the web link below.",
         "To install the APK on BrailleNote Touch Plus or Braille Sense 6, open the downloaded file and allow \"Install unknown apps\" once.",
         "For browser install, open Google Chrome (BrailleNote / Braille Sense / APH Monarch) or Microsoft Edge (ElBraille / InsideOne+), paste the link, and select \"Install app\" or \"Add to Home screen\".",
         "If KeyWeb blocks Home screen icons, download the Universal Launcher (.html) below."
@@ -49,9 +49,9 @@
     },
     windows: {
       title: "Windows 10 & 11 (NVDA, JAWS, Narrator & ElBraille)",
-      note: "Recommended: install SBraille-nsis-1.0.0-Windows.exe for an accessible setup wizard plus Desktop and Start Menu shortcuts.",
+      note: "Recommended: install the Windows Setup (.exe) for an accessible setup wizard plus Desktop and Start Menu shortcuts.",
       steps: [
-        "Download SBraille-nsis-1.0.0-Windows.exe (Setup) or SBraille-portable-1.0.0-Windows.exe (no install needed) above.",
+        "Download the latest Windows Setup (.exe) or Portable (.exe) build above.",
         "Run the installer — every wizard screen is keyboard and screen-reader accessible with NVDA, JAWS, and Narrator.",
         "If Windows SmartScreen shows an unsigned-app warning once, select \"More info\", then \"Run anyway\".",
         "Launch SBraille from your Desktop or Start Menu shortcut. Chromium accessibility is forced on automatically."
@@ -76,8 +76,8 @@
       title: "Linux & Chromebook (Orca & ChromeVox)",
       note: "Standalone Linux .AppImage and .deb packages are ready in Direct Downloads above, plus browser install for ChromeOS.",
       steps: [
-        "On Ubuntu/Debian Linux, download and install SBraille-1.0.0-Linux.deb for an automatic Applications menu shortcut.",
-        "On any Linux distribution, download SBraille-1.0.0-Linux.AppImage, make it executable, and run it.",
+        "On Ubuntu/Debian Linux, download and install the latest Linux .deb package for an automatic Applications menu shortcut.",
+        "On any Linux distribution, download the latest Linux .AppImage, make it executable, and run it.",
         "On Chromebook, open SBraille in Chrome and choose \"Install SBraille\" from the address bar or menu."
       ],
       image: "assets/windows.jpg",
@@ -767,14 +767,23 @@
       }
     }
 
+    function findAssetByPattern(assetsMap, pattern) {
+      if (!assetsMap) return null;
+      var keys = Object.keys(assetsMap);
+      for (var i = 0; i < keys.length; i++) {
+        if (pattern.test(keys[i])) return assetsMap[keys[i]];
+      }
+      return null;
+    }
+
     function applyAssetMeta(assetsMap) {
       if (!assetsMap) return;
-      var winNsis = assetsMap["SBraille-nsis-1.0.0-Windows.exe"];
-      var winPort = assetsMap["SBraille-portable-1.0.0-Windows.exe"];
-      var android = assetsMap["SBraille-1.0.0-Android.apk"];
-      var linDeb = assetsMap["SBraille-1.0.0-Linux.deb"];
-      var linApp = assetsMap["SBraille-1.0.0-Linux.AppImage"];
-      var macDmg = assetsMap["SBraille-1.0.0-macOS.dmg"];
+      var winNsis = findAssetByPattern(assetsMap, /^SBraille-nsis-[\d.]+-Windows\.exe$/i);
+      var winPort = findAssetByPattern(assetsMap, /^SBraille-portable-[\d.]+-Windows\.exe$/i);
+      var android = findAssetByPattern(assetsMap, /^SBraille-[\d.]+-Android\.apk$/i);
+      var linDeb = findAssetByPattern(assetsMap, /^SBraille-[\d.]+-Linux\.deb$/i);
+      var linApp = findAssetByPattern(assetsMap, /^SBraille-[\d.]+-Linux\.AppImage$/i);
+      var macDmg = findAssetByPattern(assetsMap, /^SBraille-[\d.]+-macOS\.dmg$/i);
 
       var winEl = document.getElementById("asset-meta-windows");
       if (winEl && (winNsis || winPort)) {
@@ -823,29 +832,51 @@
       })
       .catch(function () {});
 
-    // 2. Live GitHub Releases API check for the newest uploaded asset timestamp & sizes
+    // 2. Live GitHub Releases API check across recent releases so each platform always picks its newest uploaded asset
     if (stampEl) {
-      fetch("https://api.github.com/repos/sbraille/sbraille.github.io/releases/latest", {
+      fetch("https://api.github.com/repos/sbraille/sbraille.github.io/releases?per_page=10", {
         cache: "no-store",
         headers: { Accept: "application/vnd.github+json" }
       })
         .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (rel) {
-          if (!rel || !Array.isArray(rel.assets) || rel.assets.length === 0) return;
-          var latestIso = rel.published_at || "";
+        .then(function (releases) {
+          if (!Array.isArray(releases) || releases.length === 0) return;
+          var patterns = [
+            /^SBraille-nsis-[\d.]+-Windows\.exe$/i,
+            /^SBraille-portable-[\d.]+-Windows\.exe$/i,
+            /^SBraille-[\d.]+-Android\.apk$/i,
+            /^SBraille-[\d.]+-Linux\.deb$/i,
+            /^SBraille-[\d.]+-Linux\.AppImage$/i,
+            /^SBraille-[\d.]+-macOS\.dmg$/i
+          ];
+          var latestIso = "";
+          var latestTag = "";
           var map = {};
-          rel.assets.forEach(function (a) {
-            if (!a || !a.name) return;
-            var u = a.updated_at || a.created_at || "";
-            if (u && (!latestIso || new Date(u).getTime() > new Date(latestIso).getTime())) {
-              latestIso = u;
+          var filled = {};
+          releases.forEach(function (rel) {
+            if (!rel || rel.draft || !Array.isArray(rel.assets) || rel.assets.length === 0) return;
+            if (!latestTag) {
+              latestTag = rel.tag_name || "";
+              latestIso = rel.published_at || "";
             }
-            map[a.name] = {
-              size: formatBytesMb(a.size),
-              updatedAt: u
-            };
+            rel.assets.forEach(function (a) {
+              if (!a || !a.name) return;
+              var u = a.updated_at || a.created_at || "";
+              if (u && (!latestIso || new Date(u).getTime() > new Date(latestIso).getTime())) {
+                latestIso = u;
+              }
+              for (var p = 0; p < patterns.length; p++) {
+                if (patterns[p].test(a.name) && !filled[p]) {
+                  filled[p] = true;
+                  map[a.name] = {
+                    size: formatBytesMb(a.size),
+                    updatedAt: u
+                  };
+                }
+              }
+            });
           });
-          applyBuildTimestamp(latestIso, null, rel.tag_name);
+          if (latestTag || latestIso) applyBuildTimestamp(latestIso, null, latestTag);
           applyAssetMeta(map);
         })
         .catch(function () {});

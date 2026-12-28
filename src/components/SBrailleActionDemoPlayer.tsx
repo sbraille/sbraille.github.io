@@ -46,8 +46,8 @@ interface ManifestData {
   ur?: { totalSec: number; scenes: Record<string, { durationSec: number; voiceUsed: string; sfxProfile?: string }> };
 }
 
-const OFFLINE_VIDEO_CACHE = 'sbraille-offline-demo-videos-v2';
-const OFFLINE_MEDIA_CACHE = 'sbraille-offline-media-cache-v2';
+const OFFLINE_VIDEO_CACHE = 'sbraille-offline-demo-videos-v3';
+const OFFLINE_MEDIA_CACHE = 'sbraille-offline-media-cache-v3';
 
 const SCENE_CHORDS = [
   [130.81, 196.0, 261.63, 329.63],
@@ -177,12 +177,14 @@ export const SBrailleActionDemoPlayer: React.FC<SBrailleActionDemoPlayerProps> =
         }
       });
 
-    // Purge old cached videos and check/warm v2 offline cache when online
+    // Purge old cached videos and check/warm v3 offline cache when online
     (async () => {
       if (typeof caches === 'undefined') return;
       try {
         await caches.delete('sbraille-offline-demo-videos');
         await caches.delete('sbraille-offline-media-cache');
+        await caches.delete('sbraille-offline-demo-videos-v2');
+        await caches.delete('sbraille-offline-media-cache-v2');
         const videoCache = await caches.open(OFFLINE_VIDEO_CACHE);
         const hasEn = !!(await videoCache.match(`/demo-video/${DEMO_VIDEO_FILES.en}`));
         const hasUr = !!(await videoCache.match(`/demo-video/${DEMO_VIDEO_FILES.ur}`));
@@ -517,11 +519,11 @@ export const SBrailleActionDemoPlayer: React.FC<SBrailleActionDemoPlayerProps> =
           </div>
           {isUr ? (
             <p className="text-xs sm:text-sm text-slate-300" dir="rtl" lang="ur">
-              مکمل تعارف اور منفرد خصوصیات، ونڈوز، اینڈرائیڈ، میک، لینکس، آئی فون، ویب، فری، پرو اور پے ایز یو گو پلانز، رابطہ اور sbraille.ai.studio — مختلف آوازوں، ساؤنڈ ایفیکٹس اور میوزک کے ساتھ۔
+              مکمل تعارف اور منفرد خصوصیات، ٹیکٹائل گرافکس، ونڈوز، اینڈرائیڈ، میک، لینکس، آئی فون، ویب، پلانز اور sbraille.github.io — واضح اسٹوڈیو آوازوں، تیز ساؤنڈ ایفیکٹس اور متوازن میوزک کے ساتھ۔
             </p>
           ) : (
             <p className="text-xs sm:text-sm text-slate-300">
-              Proper introduction with unique SBraille features, demos for Windows, Android, macOS, Linux, iPhone/iPad &amp; Web, Free / Pro / Pay-As-You-Go plans, contact details &amp; sbraille.ai.studio — with rotating studio voices, sound effects &amp; background music.
+              Complete walkthrough with tactile graphics, Windows, Android, macOS, Linux, iPhone/iPad &amp; Web demos, Free / Pro / Pay-As-You-Go plans, contact details &amp; sbraille.github.io — with louder crisp sound effects and clear balanced background music.
             </p>
           )}
         </div>

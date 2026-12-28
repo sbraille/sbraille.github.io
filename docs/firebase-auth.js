@@ -57,7 +57,7 @@ function getSafeContinueUrl() {
     const host = (window.location.hostname || "").toLowerCase();
     if (
       origin.startsWith("https://") &&
-      (host === "sbraille.github.io" || host === "sbraille.ai.studio")
+      (host === "sbraille.github.io" || host === "sbraille.ai.studio" || host === "sbraille-1.ai.studio")
     ) {
       return `${origin}/`;
     }
@@ -431,7 +431,7 @@ function initAuthPanel() {
       welcomeUserEl.textContent = `Signed in as ${name}`;
     }
     if (userMetaEl) {
-      userMetaEl.textContent = `${user.email || ""} · ${getProviderLabel(user)} · Synced across sbraille.ai.studio & sbraille.github.io`;
+      userMetaEl.textContent = `${user.email || ""} · ${getProviderLabel(user)} · Synced across sbraille.github.io & SBraille Web`;
     }
     announce(`Signed in to SBraille as ${name}. Your account is remembered on this device.`);
   }

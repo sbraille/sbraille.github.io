@@ -1,131 +1,131 @@
 {
-  "version": "2.0-studio",
-  "generatedAt": "2026-12-27T08:37:40.470Z",
+  "version": "3.0-studio-enhanced-audio",
+  "generatedAt": "2026-12-28T08:51:43.772Z",
   "fps": 12,
   "resolution": "1280x720",
   "sceneCount": 11,
   "en": {
-    "totalSec": 274.05,
+    "totalSec": 287.17,
     "scenes": {
       "demo-01": {
-        "durationSec": 33.23,
+        "durationSec": 34.44,
         "voiceUsed": "Kore",
         "sfxProfile": "intro-chime"
       },
       "demo-02": {
-        "durationSec": 21.27,
+        "durationSec": 22.28,
         "voiceUsed": "Charon",
         "sfxProfile": "ui-ticks"
       },
       "demo-03": {
-        "durationSec": 21.29,
+        "durationSec": 22.28,
         "voiceUsed": "Aoede",
         "sfxProfile": "perkins-bell"
       },
       "demo-04": {
-        "durationSec": 19.48,
+        "durationSec": 20.46,
         "voiceUsed": "Fenrir",
         "sfxProfile": "touch-chords"
       },
       "demo-05": {
-        "durationSec": 21.08,
+        "durationSec": 22.07,
         "voiceUsed": "Zephyr",
         "sfxProfile": "display-ripple"
       },
       "demo-06": {
-        "durationSec": 17.37,
+        "durationSec": 18.35,
         "voiceUsed": "Puck",
         "sfxProfile": "offline-ping"
       },
       "demo-07": {
-        "durationSec": 22.46,
+        "durationSec": 23.46,
         "voiceUsed": "Leda",
         "sfxProfile": "urdu-shimmer"
       },
       "demo-08": {
-        "durationSec": 23.23,
+        "durationSec": 24.23,
         "voiceUsed": "Orus",
         "sfxProfile": "save-chime"
       },
       "demo-09": {
-        "durationSec": 22.07,
+        "durationSec": 23.08,
         "voiceUsed": "Kore",
         "sfxProfile": "embosser-feed"
       },
       "demo-10": {
-        "durationSec": 34.65,
+        "durationSec": 35.65,
         "voiceUsed": "Charon",
         "sfxProfile": "pricing-chime"
       },
       "demo-11": {
-        "durationSec": 37.92,
+        "durationSec": 40.87,
         "voiceUsed": "Orus",
         "sfxProfile": "closing-swell"
       }
     },
-    "file": "SBraille_v1_Complete_Studio_English_v2.mp4",
-    "sizeBytes": 8247910
+    "file": "SBraille_v1_Complete_Studio_English_v3.mp4",
+    "sizeBytes": 8625958
   },
   "ur": {
-    "totalSec": 250.95,
+    "totalSec": 264.09,
     "scenes": {
       "demo-01": {
-        "durationSec": 35.74,
+        "durationSec": 36.96,
         "voiceUsed": "Kore",
         "sfxProfile": "intro-chime"
       },
       "demo-02": {
-        "durationSec": 18.85,
+        "durationSec": 19.86,
         "voiceUsed": "Charon",
         "sfxProfile": "ui-ticks"
       },
       "demo-03": {
-        "durationSec": 18.26,
+        "durationSec": 19.24,
         "voiceUsed": "Aoede",
         "sfxProfile": "perkins-bell"
       },
       "demo-04": {
-        "durationSec": 17.8,
+        "durationSec": 18.8,
         "voiceUsed": "Fenrir",
         "sfxProfile": "touch-chords"
       },
       "demo-05": {
-        "durationSec": 18.3,
+        "durationSec": 19.28,
         "voiceUsed": "Zephyr",
         "sfxProfile": "display-ripple"
       },
       "demo-06": {
-        "durationSec": 20.11,
+        "durationSec": 21.11,
         "voiceUsed": "Puck",
         "sfxProfile": "offline-ping"
       },
       "demo-07": {
-        "durationSec": 23.23,
+        "durationSec": 24.23,
         "voiceUsed": "Leda",
         "sfxProfile": "urdu-shimmer"
       },
       "demo-08": {
-        "durationSec": 17.64,
+        "durationSec": 18.64,
         "voiceUsed": "Orus",
         "sfxProfile": "save-chime"
       },
       "demo-09": {
-        "durationSec": 18.26,
+        "durationSec": 19.26,
         "voiceUsed": "Kore",
         "sfxProfile": "embosser-feed"
       },
       "demo-10": {
-        "durationSec": 32.4,
+        "durationSec": 33.4,
         "voiceUsed": "Charon",
         "sfxProfile": "pricing-chime"
       },
       "demo-11": {
-        "durationSec": 30.36,
+        "durationSec": 33.31,
         "voiceUsed": "Orus",
         "sfxProfile": "closing-swell"
       }
     },
-    "file": "SBraille_v1_Complete_Studio_Urdu_v2.mp4",
-    "sizeBytes": 7246670
+    "file": "SBraille_v1_Complete_Studio_Urdu_v3.mp4",
+    "sizeBytes": 7661876
   }
 }

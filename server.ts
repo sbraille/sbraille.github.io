@@ -3644,8 +3644,8 @@ async function startServer() {
   const serveFreshDemoVideoDownload = (lang: 'ur' | 'en', res: express.Response) => {
     const fileName =
       lang === 'en'
-        ? 'SBraille_v1_Complete_Studio_English_v2.mp4'
-        : 'SBraille_v1_Complete_Studio_Urdu_v2.mp4';
+        ? 'SBraille_v1_Complete_Studio_English_v3.mp4'
+        : 'SBraille_v1_Complete_Studio_Urdu_v3.mp4';
     const candidates = [
       path.join(DEMO_VIDEO_DIR, fileName),
       path.join(DIST_DEMO_VIDEO_DIR, fileName),

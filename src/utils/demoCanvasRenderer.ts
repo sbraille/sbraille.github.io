@@ -299,7 +299,7 @@ function drawIntroUniqueScene(
   const uniques = isUr
     ? [
         { t: 'صفر ڈبل آواز', s: 'اسکرین ریڈر سے کبھی ٹکراؤ نہیں' },
-        { t: 'قدرتی خوش آمدید و اللہ حافظ', s: 'ہر بار بدلتی ہوئی اسٹوڈیو آوازیں' },
+        { t: 'ٹیکٹائل گرافکس SVG', s: 'تصاویر کو ابھرے ہوئے ڈاٹس میں بدلیں' },
         { t: '۳۷۲ آف لائن ٹیبلز', s: '۳۳۱ عالمی زبانیں بشمول اردو گریڈ ۲' },
         { t: '۲۶۰ ایمبوسرز و ۷۳ ڈسپلے', s: 'مکمل ہارڈویئر سپورٹ بغیر سیٹ اپ' },
         { t: 'سیل ۱ سے صاف آغاز', s: 'ہیڈر اور صفحہ نمبر ڈیفالٹ بند' },
@@ -307,7 +307,7 @@ function drawIntroUniqueScene(
       ]
     : [
         { t: 'Zero Double-Speaking', s: 'Clean harmony with NVDA, JAWS & TalkBack' },
-        { t: 'Rotating Studio Voices', s: 'Warm Welcome & Allah Hafiz farewell audio' },
+        { t: 'Tactile Graphics to SVG', s: 'JPG/PNG diagrams to raised dots & swell paper' },
         { t: '372 Offline Tables', s: '331 languages + Urdu Grade 2 Dot-5' },
         { t: '260 Embossers · 73 Displays', s: 'Default Index FanFold-D V5 built in' },
         { t: 'Flush-Left Cell 1 Default', s: 'Header & page# OFF · 28 clean lines' },
@@ -1043,44 +1043,45 @@ function drawExportLibraryScene(
     { name: 'Proofreading.pdf', color: '#EF4444', label: 'Proofreading PDF' },
     { name: 'Book_Urdu.brf', color: '#38BDF8', label: 'BRF Ready' },
     { name: 'Lesson.dbt', color: '#A78BFA', label: 'DBT File' },
+    { name: 'Tactile_Map.svg', color: '#34D399', label: 'Tactile SVG' },
   ];
 
   files.forEach((f, i) => {
-    const prog = easeOutCubic((t - i * 0.14) / 0.42);
+    const prog = easeOutCubic((t - i * 0.12) / 0.36);
     const fx = 104 + prog * 470;
-    const fy = 152 + i * 124;
+    const fy = 132 + i * 102;
     ctx.save();
     ctx.globalAlpha = prog < 0.96 ? 1 : 0.3;
-    roundRectPath(ctx, fx, fy, 260, 86, 14);
+    roundRectPath(ctx, fx, fy, 260, 82, 14);
     ctx.fillStyle = '#111C33';
     ctx.fill();
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = f.color;
     ctx.stroke();
 
-    roundRectPath(ctx, fx + 18, fy + 18, 48, 50, 8);
+    roundRectPath(ctx, fx + 18, fy + 16, 48, 50, 8);
     ctx.fillStyle = f.color;
     ctx.fill();
     ctx.fillStyle = '#0F172A';
     ctx.textAlign = 'center';
     ctx.direction = 'ltr';
     ctx.font = `900 12px ${fonts.sans}`;
-    ctx.fillText(f.name.split('.')[1].toUpperCase(), fx + 42, fy + 44);
+    ctx.fillText(f.name.split('.')[1].toUpperCase(), fx + 42, fy + 42);
 
     ctx.textAlign = 'left';
     ctx.fillStyle = '#FFFFFF';
     ctx.font = `800 16px ${fonts.sans}`;
-    ctx.fillText(f.label, fx + 82, fy + 36);
+    ctx.fillText(f.label, fx + 82, fy + 34);
     ctx.fillStyle = '#94A3B8';
     ctx.font = `600 13px ${fonts.mono}`;
-    ctx.fillText(f.name, fx + 82, fy + 60);
+    ctx.fillText(f.name, fx + 82, fy + 58);
     ctx.restore();
   });
 
   const lx = 736;
-  const ly = 132;
+  const ly = 122;
   const lw = 446;
-  const lh = 416;
+  const lh = 442;
   roundRectPath(ctx, lx, ly - 18, 170, 38, 12);
   ctx.fillStyle = accent;
   ctx.fill();
@@ -1095,27 +1096,27 @@ function drawExportLibraryScene(
   ctx.textAlign = 'left';
   ctx.fillStyle = '#FFFFFF';
   ctx.font = `900 24px ${fonts.sans}`;
-  ctx.fillText('SBraille Library', lx + 30, ly + 46);
+  ctx.fillText('SBraille Library', lx + 30, ly + 44);
   ctx.fillStyle = '#FDBA74';
   ctx.font = `600 13px ${fonts.mono}`;
-  ctx.fillText('Documents/SBraille Library (Desktop)', lx + 30, ly + 74);
-  ctx.fillText('Downloads/SBraille Library (Android)', lx + 30, ly + 96);
+  ctx.fillText('Documents/SBraille Library (Desktop)', lx + 30, ly + 72);
+  ctx.fillText('Downloads/SBraille Library (Android)', lx + 30, ly + 94);
 
   files.forEach((f, i) => {
-    const landed = clamp01((t - 0.36 - i * 0.14) / 0.12);
-    const sy = ly + 132 + i * 62;
-    roundRectPath(ctx, lx + 28, sy, lw - 56, 48, 10);
+    const landed = clamp01((t - 0.30 - i * 0.12) / 0.12);
+    const sy = ly + 120 + i * 54;
+    roundRectPath(ctx, lx + 28, sy, lw - 56, 44, 10);
     ctx.fillStyle = landed > 0.5 ? '#064E3B' : '#1E293B';
     ctx.fill();
     ctx.strokeStyle = landed > 0.5 ? '#34D399' : '#334155';
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = `700 14.5px ${fonts.mono}`;
-    ctx.fillText(`${landed > 0.5 ? '✓ Saved: ' : 'Saving... '}${f.name}`, lx + 46, sy + 25);
+    ctx.font = `700 14px ${fonts.mono}`;
+    ctx.fillText(`${landed > 0.5 ? '✓ Saved: ' : 'Saving... '}${f.name}`, lx + 46, sy + 23);
   });
 
-  roundRectPath(ctx, lx + 28, ly + 324, lw - 56, 66, 12);
+  roundRectPath(ctx, lx + 28, ly + 350, lw - 56, 66, 12);
   ctx.fillStyle = '#172554';
   ctx.fill();
   ctx.strokeStyle = '#60A5FA';
@@ -1123,7 +1124,7 @@ function drawExportLibraryScene(
   ctx.stroke();
   ctx.fillStyle = '#BFDBFE';
   ctx.font = `800 14px ${fonts.sans}`;
-  ctx.fillText('Temp/ — Auto-Saved Working Drafts', lx + 48, ly + 349);
+  ctx.fillText('Temp/ — Auto-Saved Working Drafts', lx + 48, ly + 375);
   ctx.fillStyle = '#93C5FD';
   ctx.textAlign = isUr ? 'right' : 'left';
   ctx.direction = isUr ? 'rtl' : 'ltr';
@@ -1131,7 +1132,7 @@ function drawExportLibraryScene(
   ctx.fillText(
     isUr ? 'فائل ایپ کے اندر نہیں کھلتی، سیدھی محفوظ ہوتی ہے' : 'Saved directly — never opens inline inside app',
     isUr ? lx + lw - 48 : lx + 48,
-    ly + 373
+    ly + 399
   );
 }
 
@@ -1420,8 +1421,8 @@ function drawClosingScene(
   });
 
   // Big Download Website Hero Banner
-  roundRectPath(ctx, 180, 232, 920, 108, 22);
-  const dlGrad = ctx.createLinearGradient(180, 232, 1100, 340);
+  roundRectPath(ctx, 180, 224, 920, 120, 22);
+  const dlGrad = ctx.createLinearGradient(180, 224, 1100, 344);
   dlGrad.addColorStop(0, '#F59E0B');
   dlGrad.addColorStop(1, '#FBBF24');
   ctx.fillStyle = dlGrad;
@@ -1430,15 +1431,18 @@ function drawClosingScene(
   ctx.textAlign = 'center';
   ctx.direction = isUr ? 'rtl' : 'ltr';
   ctx.fillStyle = '#0F172A';
-  ctx.font = `800 ${isUr ? 20 : 17}px ${isUr ? fonts.urdu : fonts.sans}`;
+  ctx.font = `800 ${isUr ? 19 : 16}px ${isUr ? fonts.urdu : fonts.sans}`;
   ctx.fillText(
-    isUr ? 'تمام ڈیوائسز کے لیے سافٹ ویئر ابھی ڈاؤن لوڈ کریں:' : 'DOWNLOAD SBRAILLE FOR EVERY PLATFORM AT:',
+    isUr ? 'آفیشل ویب سائٹ اور تمام ڈیوائسز کے ڈاؤن لوڈ:' : 'OFFICIAL WEBSITE & DOWNLOADS FOR EVERY PLATFORM:',
     640,
-    264
+    254
   );
   ctx.direction = 'ltr';
   ctx.font = `900 40px ${fonts.mono}`;
-  ctx.fillText(SBRAILLE_DOWNLOAD_SITE, 640, 308);
+  ctx.fillText(SBRAILLE_DOWNLOAD_SITE, 640, 297);
+  ctx.font = `700 14.5px ${fonts.mono}`;
+  ctx.fillStyle = '#1E293B';
+  ctx.fillText('Live Web App: sbraille-1.ai.studio  ·  Releases v1.0.8+', 640, 329);
 
   // Contact Details Card
   roundRectPath(ctx, 180, 364, 920, 206, 22);

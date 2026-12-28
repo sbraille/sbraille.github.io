@@ -17,29 +17,37 @@
 
     <header class="site-header">
       <div class="header-inner">
-        <a class="brand" href="index.html">SBraille</a>
+        <a class="brand" href="index.html" aria-label="SBraille home">
+          <span class="brand-mark" aria-hidden="true">
+            <span class="brand-dot is-dim"></span>
+            <span class="brand-dot"></span>
+            <span class="brand-dot"></span>
+            <span class="brand-dot is-dim"></span>
+            <span class="brand-dot"></span>
+            <span class="brand-dot is-dim"></span>
+          </span>
+          <span>SBraille</span>
+        </a>
         <nav class="nav-links" aria-label="Primary navigation">
-          <a href="index.html">Home</a>
           <a href="features.html">Features</a>
           <a href="downloads.html" aria-current="page">Downloads</a>
           <a href="plans.html">Plans</a>
-          <a href="guide.html">User Guide</a>
+          <a href="guide.html">Guide</a>
           <a href="contact.html">Contact</a>
         </nav>
         <div class="header-actions">
-          <a class="btn btn-primary header-cta" href="https://sbraille.ai.studio/" rel="noopener noreferrer">Launch App</a>
+          <a class="btn btn-primary header-cta" href="https://sbraille-1.ai.studio/" rel="noopener noreferrer">Open Web App</a>
           <button type="button" class="menu-toggle" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-nav">Menu</button>
         </div>
       </div>
       <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation" hidden>
         <div class="mobile-nav-list">
-          <a href="index.html">Home</a>
           <a href="features.html">Features</a>
           <a href="downloads.html" aria-current="page">Downloads</a>
           <a href="plans.html">Plans</a>
-          <a href="guide.html">User Guide</a>
+          <a href="guide.html">Guide</a>
           <a href="contact.html">Contact</a>
-          <a class="mobile-launch" href="https://sbraille.ai.studio/" rel="noopener noreferrer">Launch SBraille Web App</a>
+          <a class="mobile-launch" href="https://sbraille-1.ai.studio/" rel="noopener noreferrer">Open Web App</a>
         </div>
       </nav>
     </header>
@@ -115,7 +123,7 @@
               </p>
               <p class="download-card-meta tabular" id="asset-meta-macos"></p>
               <div class="download-card-actions">
-                <a class="btn btn-secondary" href="https://sbraille.ai.studio/" rel="noopener noreferrer">Open in Safari</a>
+                <a class="btn btn-secondary" href="https://sbraille-1.ai.studio/" rel="noopener noreferrer">Open in Safari</a>
                 <a class="btn btn-secondary" href="https://github.com/sbraille/sbraille.github.io/releases/latest" target="_blank" rel="noopener noreferrer">Check Releases</a>
               </div>
             </article>
@@ -146,7 +154,7 @@
               <p class="installer-note" id="installer-note"></p>
               <ol class="installer-steps" id="installer-steps"></ol>
               <div class="installer-actions">
-                <a class="btn btn-primary" href="https://sbraille.ai.studio/" rel="noopener noreferrer">Open Web App</a>
+                <a class="btn btn-primary" href="https://sbraille-1.ai.studio/" rel="noopener noreferrer">Open Web App</a>
                 <button type="button" class="btn btn-secondary" id="copy-app-link-btn">Copy Link for Chrome</button>
                 <button type="button" class="btn btn-secondary" id="copy-bookmark-btn">Copy Bookmark</button>
                 <button type="button" class="btn btn-secondary" id="download-universal-btn">Universal Launcher (.html)</button>
@@ -239,12 +247,12 @@
                 </tr>
               </thead>
               <tbody>
-                <tr><td><strong>BrailleNote Touch Plus 32 / 18</strong></td><td>Android 8.1 / KeySoft</td><td>Install <code>SBraille-1.0.0-Android.apk</code> or Chrome → Add to Home screen</td></tr>
+                <tr><td><strong>BrailleNote Touch Plus 32 / 18</strong></td><td>Android 8.1 / KeySoft</td><td>Install <code>SBraille-1.0.x-Android.apk</code> or Chrome → Add to Home screen</td></tr>
                 <tr><td><strong>BrailleNote Touch 32 / 18 (Original)</strong></td><td>Android 4.4 / KeySoft</td><td>Use Chrome if available; Save Offline caches core files</td></tr>
                 <tr><td><strong>Braille Sense 6 / 6 Mini</strong></td><td>Android 10 / HIMS OS</td><td>Install Android APK or Chrome → Install app</td></tr>
                 <tr><td><strong>Braille Sense Polaris</strong></td><td>Android 5.1 / Polaris</td><td>Google Chrome → menu → Add to Home screen</td></tr>
-                <tr><td><strong>ElBraille 40 / 14</strong></td><td>Windows 10 / 11 + JAWS</td><td>Install <code>SBraille-nsis-1.0.0-Windows.exe</code></td></tr>
-                <tr><td><strong>InsideOne / InsideOne+</strong></td><td>Windows 10 / 11</td><td>Install <code>SBraille-nsis-1.0.0-Windows.exe</code></td></tr>
+                <tr><td><strong>ElBraille 40 / 14</strong></td><td>Windows 10 / 11 + JAWS</td><td>Install <code>SBraille-nsis-1.0.x-Windows.exe</code></td></tr>
+                <tr><td><strong>InsideOne / InsideOne+</strong></td><td>Windows 10 / 11</td><td>Install <code>SBraille-nsis-1.0.x-Windows.exe</code></td></tr>
                 <tr><td><strong>APH Monarch (10×32)</strong></td><td>Android 12+ / Monarch</td><td>Install Android APK or Chrome → Install app</td></tr>
                 <tr><td><strong>Eurobraille b.note</strong></td><td>Linux / Eurobraille</td><td>Built-in browser or pair with Chrome/Edge</td></tr>
               </tbody>
@@ -257,7 +265,7 @@
     <footer class="site-footer">
       <div class="container footer-inner">
         <div class="footer-meta-stack">
-          <p class="footer-copyright">© <span id="footer-year">2026</span> SBraille</p>
+          <p class="footer-copyright">© <span id="footer-year">2026</span> SBraille · Created by Shahid Sohail Zafar</p>
           <div class="footer-update-row">
             <span class="tabular">Last updated: <strong id="footer-last-updated" data-updated="2026-12-28T07:56:35.117Z">28 Dec 2026, 12:56 pm PKT</strong></span>
             <button type="button" class="footer-update-btn" id="footer-check-updates-btn">Check for Updates</button>
@@ -265,13 +273,10 @@
           </div>
         </div>
         <div class="footer-links">
-          <a href="index.html">Home</a>
-          <a href="features.html">Features</a>
-          <a href="downloads.html">Downloads</a>
-          <a href="plans.html">Plans</a>
-          <a href="guide.html">User Guide</a>
-          <a href="contact.html">Contact</a>
           <a href="https://github.com/sbraille/sbraille.github.io" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/sbraille/sbraille.github.io/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a>
+          <a href="https://wa.me/923005155202" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+          <a href="mailto:rjssz@live.com">Email</a>
           <button type="button" class="theme-toggle" id="theme-toggle-btn">Switch to Light Theme</button>
         </div>
       </div>

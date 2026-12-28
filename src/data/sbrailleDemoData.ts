@@ -49,11 +49,11 @@ export interface DemoSceneItem {
 }
 
 export const DEMO_VIDEO_FILES = {
-  en: 'SBraille_v1_Complete_Studio_English_v2.mp4',
-  ur: 'SBraille_v1_Complete_Studio_Urdu_v2.mp4',
+  en: 'SBraille_v1_Complete_Studio_English_v3.mp4',
+  ur: 'SBraille_v1_Complete_Studio_Urdu_v3.mp4',
 } as const;
 
-export const SBRAILLE_DOWNLOAD_SITE = 'sbraille.ai.studio';
+export const SBRAILLE_DOWNLOAD_SITE = 'sbraille.github.io';
 export const SBRAILLE_CONTACT_WHATSAPP = '+92 300 5155202';
 export const SBRAILLE_CONTACT_EMAIL = 'rjssz@live.com';
 
@@ -70,8 +70,8 @@ export const SBRAILLE_DEMO_SCENES: DemoSceneItem[] = [
     platformBadgeUr: 'باقاعدہ اسٹوڈیو تعارف',
     titleEn: 'Welcome to SBraille v1.0 — Built Braille-First',
     titleUr: 'ایس بریل ۱.۰ میں خوش آمدید — نابینا صارفین کے لیے منفرد',
-    captionEn: 'Zero double-speaking, rotating welcome & Allah Hafiz voices, 372 offline tables & 260 embossers.',
-    captionUr: 'اسکرین ریڈر سے کوئی ڈبل آواز نہیں، قدرتی خوش آمدید اور اللہ حافظ آوازیں، ۳۷۲ آف لائن ٹیبلز۔',
+    captionEn: 'Zero double-speaking, tactile graphics, 372 offline tables, 260 embossers & 73 displays.',
+    captionUr: 'اسکرین ریڈر سے کوئی ڈبل آواز نہیں، ٹیکٹائل گرافکس، ۳۷۲ آف لائن ٹیبلز اور ۲۶۰ ایمبوسرز۔',
     narrationEn:
       'Welcome to SBraille version one, thoughtfully crafted by Shahid Sohail Zafar for blind users, students, educators, and Braille presses worldwide. What makes SBraille truly unique? It is built Braille-first with zero double-speaking alongside your screen reader, rotating natural welcome and Allah Hafiz farewell voices, three hundred seventy-two offline Braille tables, two hundred sixty embosser profiles, and complete offline independence.',
     narrationUr:
@@ -243,10 +243,10 @@ export const SBRAILLE_DEMO_SCENES: DemoSceneItem[] = [
     voiceRoleUr: 'فائل سیفٹی · اورس',
     platformBadgeEn: 'Dedicated SBraille Library Folder',
     platformBadgeUr: 'مخصوص ایس بریل لائبریری فولڈر',
-    titleEn: 'Direct Save — Proofreading PDF, BRF & DBT',
-    titleUr: 'ایس بریل لائبریری میں براہِ راست محفوظ',
-    captionEn: 'Every export saves directly to SBraille Library — never opens inline. Temp drafts stay safe inside.',
-    captionUr: 'پروف ریڈنگ پی ڈی ایف، بی آر ایف اور ڈی بی ٹی سیدھے فولڈر میں محفوظ ہوتے ہیں۔',
+    titleEn: 'Direct Save — PDF, BRF, DBT & Tactile SVG',
+    titleUr: 'ایس بریل لائبریری — پی ڈی ایف، بی آر ایف، ڈی بی ٹی اور گرافکس',
+    captionEn: 'Every export & tactile SVG diagram saves straight to SBraille Library — never opens inline.',
+    captionUr: 'پروف ریڈنگ پی ڈی ایف، بی آر ایف، ڈی بی ٹی اور ٹیکٹائل ایس وی جی سیدھے فولڈر میں محفوظ۔',
     narrationEn:
       'Your files always stay neatly organized on your device inside a dedicated SBraille Library folder — in Documents on desktop and Downloads on Android. Proofreading PDF, BRF, and DBT exports save straight to disk without opening inside the app, while live working drafts stay protected in the Temp folder.',
     narrationUr:
@@ -316,11 +316,11 @@ export const SBRAILLE_DEMO_SCENES: DemoSceneItem[] = [
     voiceGender: 'male',
     voiceRoleEn: 'Closing · Orus',
     voiceRoleUr: 'اختتامی پیغام · اورس',
-    platformBadgeEn: 'Download at sbraille.ai.studio',
-    platformBadgeUr: 'ڈاؤن لوڈ: sbraille.ai.studio',
-    titleEn: 'Download Now at sbraille.ai.studio',
-    titleUr: 'ابھی ڈاؤن لوڈ کریں: sbraille.ai.studio',
-    captionEn: 'Shahid Sohail Zafar · WhatsApp +92 300 5155202 · Email rjssz@live.com',
+    platformBadgeEn: 'Official Site: sbraille.github.io',
+    platformBadgeUr: 'باقاعدہ ویب سائٹ: sbraille.github.io',
+    titleEn: 'Download Now at sbraille.github.io',
+    titleUr: 'ابھی ڈاؤن لوڈ کریں: sbraille.github.io',
+    captionEn: 'Shahid Sohail Zafar · WhatsApp +92 300 5155202 · Web App: sbraille-1.ai.studio',
     captionUr: 'شاہد سہیل ظفر · واٹس ایپ +92 300 5155202 · ای میل rjssz@live.com',
     narrationEn:
       'Download SBraille today for Windows, Android, macOS, Linux, iPhone, iPad, and Web at sbraille dot ai dot studio. For guidance, a free one-day Pro trial, or international quotes, contact Shahid Sohail Zafar on WhatsApp at plus nine two, three zero zero, five one five five, two zero two, or email r j s s z at live dot com. Every dot, every device, everywhere. Thank you for watching SBraille. Allah Hafiz.',
