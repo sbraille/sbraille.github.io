@@ -27,7 +27,12 @@ import { FooterCopyrightUpdates } from './AppFooter';
 import { screenReader } from '../utils/screenReaderAssistant';
 import { BRAILLE_DISPLAY_CATALOG } from '../utils/brailleDisplayCatalog';
 import { onAuthStateChanged, type User as FirebaseAuthUser } from 'firebase/auth';
-import { auth, signInWithGoogleForCloudSync } from '../firebase';
+import {
+  auth,
+  friendlyFirebaseAuthError,
+  signInWithEmailPassword,
+  signInWithGoogleForCloudSync,
+} from '../firebase';
 import {
   batchImportEmailsToCloudDirectory,
   deleteAdminUserFromCloudDirectory,
@@ -216,6 +221,9 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
   const [cloudImportDurationUnit, setCloudImportDurationUnit] = useState<AccessDurationUnit>('years');
   const [cloudImportNotes, setCloudImportNotes] = useState<string>('');
   const [cloudImporting, setCloudImporting] = useState<boolean>(false);
+  const [cloudEmailOpen, setCloudEmailOpen] = useState<boolean>(false);
+  const [cloudEmailInput, setCloudEmailInput] = useState<string>('akabbraillepress@gmail.com');
+  const [cloudPasswordInput, setCloudPasswordInput] = useState<string>('');
   const [inspectedFile, setInspectedFile] = useState<RetainedUserFile24h | null>(null);
   const [previewEmailAlertId, setPreviewEmailAlertId] = useState<string | null>(null);
   const [togglingSubscription, setTogglingSubscription] = useState<boolean>(false);
@@ -591,10 +599,45 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
       }
       await syncPermanentCloudDirectory(fbUser, false);
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error && !err.message.includes('popup-closed')
-          ? err.message
-          : 'Google sign-in window was closed before connecting.';
+      const msg = friendlyFirebaseAuthError(err);
+      setCloudSyncStatus(msg);
+      announceAssertive(msg);
+    } finally {
+      setCloudSyncBusy(false);
+    }
+  };
+
+  const handleConnectAdminCloudWithEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const emailClean = cloudEmailInput.trim().toLowerCase();
+    if (!emailClean || !cloudPasswordInput) {
+      announceAssertive('Please enter your Admin email address and Firebase password.');
+      return;
+    }
+    setCloudSyncBusy(true);
+    setCloudSyncStatus('');
+    try {
+      const fbUser = await signInWithEmailPassword(emailClean, cloudPasswordInput);
+      setCloudPasswordInput('');
+      if (!fbUser.emailVerified) {
+        const msg = `Please verify ${emailClean} in your inbox first, then try connecting again.`;
+        setCloudSyncStatus(msg);
+        announceAssertive(msg);
+        return;
+      }
+      const verified = await isVerifiedAdminFirebaseUser(fbUser);
+      setCloudAdminUser(fbUser);
+      setCloudAdminVerified(verified);
+      if (!verified) {
+        const msg = `Signed in as ${fbUser.email || emailClean}, which is not an Administrator email. Please use akabbraillepress@gmail.com or rjssz@live.com.`;
+        setCloudSyncStatus(msg);
+        announceAssertive(msg);
+        return;
+      }
+      setCloudEmailOpen(false);
+      await syncPermanentCloudDirectory(fbUser, false);
+    } catch (err: unknown) {
+      const msg = friendlyFirebaseAuthError(err);
       setCloudSyncStatus(msg);
       announceAssertive(msg);
     } finally {
@@ -3474,14 +3517,24 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
 
               <div className="flex flex-wrap items-center gap-2">
                 {!cloudAdminVerified || !cloudAdminUser ? (
-                  <button
-                    type="button"
-                    disabled={cloudSyncBusy}
-                    onClick={handleConnectAdminCloudAccount}
-                    className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-60"
-                  >
-                    {cloudSyncBusy ? 'Connecting...' : 'Connect Admin Google Account'}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      disabled={cloudSyncBusy}
+                      onClick={handleConnectAdminCloudAccount}
+                      className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-60"
+                    >
+                      {cloudSyncBusy ? 'Connecting...' : 'Connect Admin Google Account'}
+                    </button>
+                    <button
+                      type="button"
+                      aria-expanded={cloudEmailOpen}
+                      onClick={() => setCloudEmailOpen((prev) => !prev)}
+                      className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-bold text-xs transition cursor-pointer"
+                    >
+                      {cloudEmailOpen ? 'Hide Email Connect' : 'Connect with Admin Email & Password'}
+                    </button>
+                  </>
                 ) : (
                   <>
                     <button
@@ -3504,6 +3557,43 @@ export const AdminPortalWindow: React.FC<AdminPortalWindowProps> = ({
                 )}
               </div>
             </div>
+
+            {(!cloudAdminVerified || !cloudAdminUser) && cloudEmailOpen && (
+              <form
+                onSubmit={handleConnectAdminCloudWithEmail}
+                className="border-t border-slate-800 pt-3 grid grid-cols-1 sm:grid-cols-3 gap-2 items-end"
+              >
+                <label className="space-y-1 text-xs font-semibold text-slate-200">
+                  <span>Admin Email Address</span>
+                  <input
+                    type="email"
+                    required
+                    value={cloudEmailInput}
+                    onChange={(e) => setCloudEmailInput(e.target.value)}
+                    placeholder="akabbraillepress@gmail.com"
+                    className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                  />
+                </label>
+                <label className="space-y-1 text-xs font-semibold text-slate-200">
+                  <span>Firebase Account Password</span>
+                  <input
+                    type="password"
+                    required
+                    value={cloudPasswordInput}
+                    onChange={(e) => setCloudPasswordInput(e.target.value)}
+                    placeholder="Enter your password"
+                    className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={cloudSyncBusy}
+                  className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer disabled:opacity-60"
+                >
+                  {cloudSyncBusy ? 'Connecting...' : 'Connect Cloud Directory'}
+                </button>
+              </form>
+            )}
 
             {cloudAdminVerified && cloudAdminUser && cloudImportOpen && (
               <form

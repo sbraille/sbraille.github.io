@@ -142,6 +142,10 @@ export function friendlyFirebaseAuthError(error: unknown): string {
       return 'That sign-in link has expired or was already used. Please request a fresh link.';
     case 'auth/requires-recent-login':
       return 'For your security, please sign out and sign in again before changing your password.';
+    case 'auth/unauthorized-domain': {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'this website';
+      return `Google sign-in is not yet allowed on "${host}". Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains, OR use the Connect with Admin Email & Password button below.`;
+    }
     case 'auth/network-request-failed':
       return 'Unable to reach the sign-in service. Please check your internet connection and try again.';
     default:
