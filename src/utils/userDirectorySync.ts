@@ -876,18 +876,24 @@ export function mergeUsersWithCloudDirectory(
   cloudUsers: RegisteredSBrailleUser[]
 ): RegisteredSBrailleUser[] {
   const byEmail = new Map<string, RegisteredSBrailleUser>();
-  const extras: RegisteredSBrailleUser[] = [];
+  const extrasById = new Map<string, RegisteredSBrailleUser>();
 
   for (const u of serverUsers) {
+    if (!u || !u.id) continue;
     const email = normalizeEmail(u.email);
-    if (email) byEmail.set(email, u);
-    else extras.push(u);
+    if (email && !email.endsWith('@cloud.local')) {
+      byEmail.set(email, u);
+    } else {
+      extrasById.set(u.id, u);
+    }
   }
 
   for (const c of cloudUsers) {
+    if (!c || !c.id) continue;
     const email = normalizeEmail(c.email);
     if (!email || email.endsWith('@cloud.local')) {
-      extras.push(c);
+      const prevExtra = extrasById.get(c.id);
+      extrasById.set(c.id, prevExtra ? { ...c, ...prevExtra } : c);
       continue;
     }
     const existing = byEmail.get(email);
@@ -922,5 +928,13 @@ export function mergeUsersWithCloudDirectory(
     });
   }
 
-  return [...Array.from(byEmail.values()), ...extras];
+  // Final id-uniqueness guard so duplicate keys can never be returned even from cached vaults
+  const seenIds = new Set<string>();
+  const result: RegisteredSBrailleUser[] = [];
+  for (const item of [...Array.from(byEmail.values()), ...Array.from(extrasById.values())]) {
+    if (!item || !item.id || seenIds.has(item.id)) continue;
+    seenIds.add(item.id);
+    result.push(item);
+  }
+  return result;
 }

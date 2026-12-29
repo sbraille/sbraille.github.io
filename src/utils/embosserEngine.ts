@@ -2671,20 +2671,6 @@ export const EMBOSSER_CATALOG: EmbosserDeviceModel[] = [
     description: 'Classic cut-sheet double-sided Index Everest-D V2 embosser (80 CPS).'
   },
   {
-    id: 'index-4x4-pro-v3',
-    name: 'Index 4X4 PRO V3 Booklet Maker',
-    brand: 'Index Braille',
-    maxCells: 42,
-    maxLines: 29,
-    speedCps: 100,
-    supportsInterpoint: true,
-    supports8Dot: true,
-    supportsNetwork9100: true,
-    defaultConnection: 'usb',
-    initType: 'index-v5',
-    description: 'Saddle-stitch newspaper and booklet interpoint A3/11×17 Braille embosser (100 CPS).'
-  },
-  {
     id: 'index-braille-box-v4',
     name: 'Index Braille Box V4 Cut-Sheet Press',
     brand: 'Index Braille',
@@ -2727,20 +2713,6 @@ export const EMBOSSER_CATALOG: EmbosserDeviceModel[] = [
     description: 'Series-2 Norwegian 200 CPS continuous fanfold interpoint production embosser.'
   },
   {
-    id: 'braillo-400-sr',
-    name: 'Braillo 400 SR Roll-Fed Production Press',
-    brand: 'Braillo',
-    maxCells: 44,
-    maxLines: 29,
-    speedCps: 400,
-    supportsInterpoint: true,
-    supports8Dot: false,
-    supportsNetwork9100: true,
-    defaultConnection: 'network',
-    initType: 'braillo',
-    description: '400 CPS paper-roll interpoint Braille press with automated sheet cutter and stacker.'
-  },
-  {
     id: 'braillo-440-sw',
     name: 'Braillo 440 SW Magazine & Textbook Press',
     brand: 'Braillo',
@@ -2753,48 +2725,6 @@ export const EMBOSSER_CATALOG: EmbosserDeviceModel[] = [
     defaultConnection: 'network',
     initType: 'braillo',
     description: '440 CPS 4-page signature interpoint roll-fed textbook & magazine press.'
-  },
-  {
-    id: 'braillo-600-s2',
-    name: 'Braillo 600 S2 Continuous Fanfold Press',
-    brand: 'Braillo',
-    maxCells: 44,
-    maxLines: 29,
-    speedCps: 600,
-    supportsInterpoint: true,
-    supports8Dot: false,
-    supportsNetwork9100: true,
-    defaultConnection: 'network',
-    initType: 'braillo',
-    description: '600 CPS ultra-high-volume continuous fanfold national printing house press.'
-  },
-  {
-    id: 'viewplus-premier-80',
-    name: 'ViewPlus Premier 80 Interpoint & Tactile',
-    brand: 'ViewPlus',
-    maxCells: 42,
-    maxLines: 29,
-    speedCps: 80,
-    supportsInterpoint: true,
-    supports8Dot: true,
-    supportsNetwork9100: true,
-    defaultConnection: 'usb',
-    initType: 'none',
-    description: '80 CPS tractor-fed interpoint Braille and 100 DPI Tiger tactile graphics embosser.'
-  },
-  {
-    id: 'viewplus-elite-150',
-    name: 'ViewPlus Elite 150 Production Tactile Press',
-    brand: 'ViewPlus',
-    maxCells: 44,
-    maxLines: 29,
-    speedCps: 150,
-    supportsInterpoint: true,
-    supports8Dot: true,
-    supportsNetwork9100: true,
-    defaultConnection: 'network',
-    initType: 'none',
-    description: '150 CPS double-sided interpoint Braille & high-resolution STEM tactile graphics press.'
   },
   {
     id: 'viewplus-emprint-spotdot-2',
@@ -2851,20 +2781,6 @@ export const EMBOSSER_CATALOG: EmbosserDeviceModel[] = [
     defaultConnection: 'serial',
     initType: 'enabling',
     description: 'Workhorse 40 CPS single-sided school and rehabilitation center tractor-fed embosser.'
-  },
-  {
-    id: 'enabling-thomas-pro',
-    name: 'Enabling Technologies Thomas Pro USB/Network',
-    brand: 'Enabling Technologies',
-    maxCells: 42,
-    maxLines: 28,
-    speedCps: 60,
-    supportsInterpoint: false,
-    supports8Dot: true,
-    supportsNetwork9100: true,
-    defaultConnection: 'usb',
-    initType: 'enabling',
-    description: '60 CPS single-sided wide-format tractor-fed Braille embosser with USB & Ethernet.'
   },
   {
     id: 'enabling-et-interpoint-55',
